@@ -206,7 +206,7 @@ export default function ResultsPage() {
             </div>
           )}
           {meta.provider === 'mock' && (
-            <div className="notice" data-testid="demo-banner">מצב דמו: המחירים והחנויות הם נתוני דמו, לא נתונים אמיתיים.</div>
+            <div className="notice" data-testid="demo-banner">מצב דמו: המחירים, החנויות, המבצעים ומועדוני הלקוחות הם נתוני דמו, לא נתונים אמיתיים.</div>
           )}
           {meta.storesLoading && (
             <div className="notice info" data-testid="stores-loading">
@@ -224,6 +224,12 @@ export default function ResultsPage() {
               לא נמצאו בסביבה (לא נכללו בחישוב): {meta.notFoundNearby.map((n) => n.nameHe).join(', ')}.
             </div>
           )}
+          {/* the user chose clubs: say why they did not change a price, never leave a silent no-op */}
+          {clubs.length > 0 && meta.clubs.chains.length > 0 && meta.clubs.chains.every((c) => !c.clubData) ? (
+            <div className="notice" data-testid="clubs-no-data">לרשתות שבאזור אין נתוני מועדון במקור המחירים, ולכן המועדונים שבחרתם לא השפיעו על המחירים.</div>
+          ) : clubs.length > 0 && last.options.length > 0 && last.options.every((o) => o.clubSavings === 0) ? (
+            <div className="notice" data-testid="clubs-no-effect">המועדונים שבחרתם לא שינו את המחירים כאן: בחנויות שנמצאו אין הנחות מועדון על מוצרי הסל.</div>
+          ) : null}
           {meta.promotionsIncluded === false && (
             <div className="notice" data-testid="no-promos-note">
               המחירים המוצגים אינם כוללים מבצעים או הטבות מועדון.

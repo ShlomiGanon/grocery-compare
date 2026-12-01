@@ -52,6 +52,7 @@ export const ClubsResponseSchema = z.object({
   /** demo mode: the clubs and promotions are made-up data */
   demo: z.boolean(),
 });
+export type ClubsResponse = z.infer<typeof ClubsResponseSchema>;
 
 export const StoreSchema = z.object({
   id: z.string(),

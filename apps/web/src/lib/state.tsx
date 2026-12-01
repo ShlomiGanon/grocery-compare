@@ -5,7 +5,7 @@ import { createApiClient, type ApiClient, type TokenStore } from './api-client';
 import type { CompareResponse } from './types';
 
 /** bump whenever the compare response format or its meaning changes: results saved by another version are discarded, not rendered */
-export const RESULT_VERSION = 6; // 6: partial + pending (time budget); 5: unlocatedOptions + meta.unlocatedStores / borrowedPriceRatio
+export const RESULT_VERSION = 7; // 7: meta.clubs (club data per chain); 6: partial + pending (time budget); 5: unlocatedOptions + meta.unlocatedStores / borrowedPriceRatio
 
 export interface BasketLine {
   productId: string;
