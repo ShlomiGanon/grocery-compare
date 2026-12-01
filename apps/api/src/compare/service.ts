@@ -94,6 +94,8 @@ interface Collected {
   partial: boolean;
   /** stores whose prices were still being fetched when the budget ran out */
   pending: string[];
+  /** how many of the stores in range the comparison considered (basket sources: a bounded area, see areaStores) */
+  considered?: number;
 }
 
 /**
@@ -215,6 +217,7 @@ export class CompareService {
     const { config } = this.deps;
     const basketSource = isBasketProvider(this.deps.data.provider);
     meta.sourceCalls = collected.calls;
+    if (collected.considered !== undefined) meta.fullBasket.candidateStores = collected.considered;
     const progress = { partial: collected.partial, pending: collected.pending };
     if (final && collected.partial)
       this.deps.log?.warn(
@@ -351,7 +354,7 @@ export class CompareService {
     req: CompareRequest,
     source: BasketPriceProvider,
     basket: BasketLine[],
-    candidates: LocatedStoreInfo[],
+    inRadius: LocatedStoreInfo[],
     now: Date,
     borrowedRatio: number,
     budget: Budget,
@@ -362,6 +365,9 @@ export class CompareService {
     const { config } = this.deps;
     const log = this.deps.log;
     const prices = this.deps.prices;
+    // the stores this comparison considers: the same bounded, chain-diverse, nearest-first set the background refresh keeps fresh,
+    // so once that set is cached a repeat comparison needs no source call at all
+    const candidates = areaStores(inRadius, config.REFRESH_STORES_PER_AREA);
     if (!prices) throw new Error('the price cache is not configured for a basket price source');
     const requestsBefore = source.requestCount?.() ?? 0;
     const calls = { compare: 0, totals: 0, productDetails: 0, networkRequests: 0 };
@@ -373,6 +379,7 @@ export class CompareService {
       calls: { ...calls, networkRequests: (source.requestCount?.() ?? 0) - requestsBefore },
       partial: outstanding(),
       pending: [...pending],
+      considered: candidates.length,
     });
 
     const { priced, unreferenced } = await prices.fetcher.sourceProducts(basket.map((b) => ({ id: b.product.id, nameHe: b.product.nameHe })));
@@ -621,6 +628,14 @@ export const branchKey = (s: { chainId: string; name: string; city: string }) =>
  * compare lists (it has prices for the basket) wins, then the cheaper-looking one, then the lower id; often only the OLDER record
  * carries prices, so the newest record is not simply kept.
  */
+/**
+ * The stores a comparison considers in an area, and the background refresh keeps fresh: one record per physical branch, every chain's
+ * nearest branch before any chain's second one, nearest first, at most n (REFRESH_STORES_PER_AREA).
+ */
+export function areaStores<T extends { id: string; chainId: string; name: string; city: string; distanceKm: number }>(stores: T[], n: number): T[] {
+  return chainDiverseOrder(onePerBranch(stores.map((s) => ({ s, missing: 0, cost: s.distanceKm })))).slice(0, n).map((c) => c.s);
+}
+
 export function onePerBranch<T extends { s: { id: string; chainId: string; name: string; city: string }; missing: number; cost: number }>(cands: T[]): T[] {
   const best = new Map<string, T>();
   for (const c of cands) {

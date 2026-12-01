@@ -3,7 +3,7 @@ import type { ProductRegistry } from '../catalog/registry';
 import { backgroundUrgency } from '../providers/priceil/client';
 import { barcodeCode } from '../providers/priceil/priceil-provider';
 import type { StoreRepository } from '../repos/stores';
-import { chainDiverseOrder } from '../compare/service';
+import { areaStores } from '../compare/service';
 import type { PriceFetcher } from './fetcher';
 import type { FetchJob, PriceCacheRepository } from './price-cache';
 
@@ -158,7 +158,7 @@ export class PriceRefresher {
     const ranked = [...entries.values()].sort((a, b) => b.value - a.value);
     for (const [e, entry] of ranked.entries()) {
       const near = await this.d.stores.near(entry.lat, entry.lng, entry.radiusKm, 1000, { cityLevelMinKm: config.CITY_LEVEL_MIN_DISTANCE_KM });
-      const ordered = chainDiverseOrder(near.map((s) => ({ s, missing: 0, cost: s.distanceKm }))).slice(0, config.REFRESH_STORES_PER_AREA).map((c) => c.s);
+      const ordered = areaStores(near, config.REFRESH_STORES_PER_AREA); // exactly the set a comparison of this area considers
       const known = await this.d.cache.read(ordered.map((s) => s.id), entry.productIds);
       ordered.forEach((s, i) => {
         const due = entry.productIds.filter((pid) => {

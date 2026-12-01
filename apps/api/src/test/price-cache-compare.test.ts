@@ -66,6 +66,24 @@ describe('price cache: comparisons read cached (store, product) prices first', (
     await app.close();
   });
 
+  it('a comparison considers the same bounded area the refresh keeps fresh: once it is cached, a repeat needs no source call', async () => {
+    const stores = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, [101, 102]]));
+    const { s, app, req } = await area(stores, { REFRESH_STORES_PER_AREA: '3', PRICEIL_TOP_CANDIDATES: '1', PRICEIL_MAX_TOTAL_CALLS: '1' });
+    const first = (await req()).json();
+    expect(first.meta.candidateStores).toBe(8); // in range
+    expect(first.meta.fullBasket.candidateStores).toBe(3); // considered
+    for (const j of await s.prices.cache.takeDue(10, NOW)) {
+      await s.prices.fetcher.fetchStore(j.storeId, (await s.prices.fetcher.sourceProducts(await s.registry.getProducts(j.productIds))).priced, { urgency: { level: 2 }, waitFinal: true });
+      await s.prices.cache.finish(j, NOW);
+    }
+    const before = s.fake.calls.length;
+    const warm = (await req()).json();
+    expect(s.fake.calls.length).toBe(before);
+    expect(warm).toMatchObject({ partial: false, pending: [] });
+    expect(warm.meta.fullBasket.checkedStores).toBe(3); // full coverage of the considered area
+    await app.close();
+  });
+
   it('stale-while-revalidate: prices older than the TTL are used at once and queued for refresh, not fetched while the user waits', async () => {
     const { s, app, req, totals, oil, sugar } = await area({ 1: [101, 102] }, { PRICE_CACHE_TTL_HOURS: '6' });
     const old = new Date(NOW.getTime() - 7 * 3_600_000);

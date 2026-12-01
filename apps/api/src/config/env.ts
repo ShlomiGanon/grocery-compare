@@ -97,7 +97,7 @@ const EnvSchema = z.object({
   REFRESH_PLAN_MINUTES: z.coerce.number().positive().default(10),
   /** baskets compared within this many days are kept fresh */
   REFRESH_LOG_DAYS: z.coerce.number().positive().default(30),
-  /** stores per compared area the refresh keeps fresh (nearest and most promising first) */
+  /** stores per area: a comparison considers these (one per branch, every chain's nearest branch first, nearest first) and the refresh keeps exactly them fresh */
   REFRESH_STORES_PER_AREA: z.coerce.number().int().min(1).default(40),
   /** a background fetch that keeps failing is given up after this many attempts (until a comparison asks for it again) */
   REFRESH_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(3),
