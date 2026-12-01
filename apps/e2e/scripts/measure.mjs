@@ -101,13 +101,17 @@ async function measureApi() {
 
   const uncached = [];
   let requests = 0;
+  let partial = 0;
   for (const p of places) {
     const [ms, r] = await timed(() => api('POST', '/baskets/compare', body(p), token));
     if (r.status !== 200) throw new Error(`compare failed: HTTP ${r.status} ${JSON.stringify(r.json?.error ?? {})}`);
     uncached.push(ms);
     requests += r.json.meta?.sourceCalls?.networkRequests ?? 0;
+    if (r.json.partial) partial++;
   }
-  record(`API: compare, ${productIds.length} items, uncached (new area each run)`, uncached, MODE === 'real' ? `limited to ${UNCACHED_RUNS} runs; ${requests} PriceIL requests in total` : 'demo data: first compare per city');
+  // `partial` exists from v0.1.0 on (time budget): such answers hold only the stores priced in time
+  const partialNote = `${partial} of ${places.length} answers partial (time budget ran out)`;
+  record(`API: compare, ${productIds.length} items, uncached (new area each run)`, uncached, MODE === 'real' ? `limited to ${UNCACHED_RUNS} runs; ${requests} PriceIL requests in total; ${partialNote}` : `demo data: first compare per city; ${partialNote}`);
 
   const cached = [];
   for (let i = 0; i < RUNS; i++) cached.push((await timed(() => api('POST', '/baskets/compare', body(places[0]), token)))[0]);
