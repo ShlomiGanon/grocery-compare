@@ -13,8 +13,11 @@ Screenshots of every page before the improvements: [docs/screenshots/v0](docs/sc
 
 ## Status
 
-Current version: **v0.5.0 (Phase 5)**: a design brief based on Apple's Human Interface Guidelines now sets the rules for the
-user interface (see Design system below; the app itself is unchanged and is restyled from Phase 6 on). Since v0.4.0 the results can be ordered cheapest (default), nearest or balanced; each store card says
+Current version: **v0.6.0 (Phase 6)**: the interface is restyled per the design brief (Apple's Human Interface Guidelines
+translated to an RTL web app), in light and dark mode. Each store row shows its chain's identity (two brand colours from
+`data/chains.json`; no chain logos, see Design system), the cheapest full basket is labelled "הכי זול", stores with missing items
+appear on the map as hollow grey pins, and location and clubs can be changed in bottom sheets on the results page. Since v0.4.0 the
+results can be ordered cheapest (default), nearest or balanced; each store card says
 how it compares with the cheapest total and the nearest store; stores that lack some items are listed after every full basket,
 marked and with a partial total; and once a comparison has been made, changing a setting updates the results without another tap.
 Loyalty clubs follow the data (Phase 3); real prices come from a price cache kept warm in the background (Phase 2). See the Phase log below.
@@ -161,6 +164,14 @@ pnpm build              # production build
 `pnpm test` also runs the browser tests. They start their own servers with demo data, but they **reuse** servers that are already
 running on ports 3000/4000, so stop the app first (`stop.bat` or `Ctrl+C`), especially if it runs with real prices.
 
+Browser checks (not part of `pnpm test`; they need a demo API and a web build running, as for the measure script):
+
+```bash
+node apps/e2e/scripts/axe.mjs --web <web url>       # axe-core on every page, light and dark, sheets open
+node apps/e2e/scripts/visual.mjs --web <web url>    # the docs/screenshots/v0.6 captures
+node apps/e2e/scripts/fps.mjs --web <web url>       # animation frame rate on a 4x CPU-throttled phone viewport
+```
+
 On a machine with little free memory (Chromium + the Next.js dev server can crash with `0xC0000142`), run them against a
 production build instead, one file at a time:
 
@@ -271,6 +282,57 @@ is indicative only. Map tiles are not timed. The v0.1.0 column was dropped from 
 
 Command: `pnpm measure -- --demo --api <api url> --web <web url>` (or `--real`).
 
+### v0.6.0 (Phase 6): before / after the restyle
+
+Measured 2026-12-02 on demo data with the same script, the same API (in-memory database, demo data) and production web builds:
+v0.5.0 (before; its UI is the v0.4.0 UI) and v0.6.0 (after), one after the other. The comparison itself is unchanged, so the API
+rows are omitted (within 1 ms).
+
+| Action (p50 / p95) | v0.5.0 — demo | **v0.6.0 — demo** |
+|---|---|---|
+| Add product to basket (tap → line shown) | 56 / 77 ms | 56 / 66 ms |
+| Remove product (tap → line gone) | 43 / 56 ms | 43 / 59 ms |
+| Set location with GPS (tap → selected) | 50 / 143 ms | 51 / 144 ms |
+| Change radius → results shown | 516 / 542 ms ‡ | 534 / 547 ms ‡ |
+| Toggle a loyalty club → results shown | 543 / 562 ms ‡ | 559 / 580 ms ‡ |
+| Compare again (tap "רענון" → results) | 108 / 205 ms | 78 / 168 ms |
+| Switch ranking mode → re-ranked results | 513 / 534 ms ‡ | 492 / 505 ms ‡ |
+| Page load `/` (LCP) | 60 / 68 ms | 60 / 72 ms |
+| Page load `/location` (LCP) | 68 / 76 ms | 100 / 104 ms ¶ |
+| Page load `/results`, saved result (LCP) | 144 / 160 ms | 152 / 188 ms |
+| Page load `/store/0` (LCP) | 124 / 184 ms | 144 / 212 ms |
+| Page load `/account` (LCP) | 52 / 68 ms | 56 / 64 ms |
+| First-load JavaScript per route (`next build`) | 104–118 kB | 104–128 kB (`/results` +10 kB, `/store` +6 kB, `/location` and `/account` +5 kB) |
+
+‡ includes the 400 ms auto-refresh debounce. The requests per action are unchanged: 1 compare request and 0 price-source requests
+for every UI comparison, as in v0.4.0.
+¶ Not a slower page: the large title paints at the same time as v0.5.0's first content (60–68 ms). The roomier layout pushed the
+paragraph that was v0.5.0's largest element below the fold, so the LCP is now the clubs card, which needs the `/v1/clubs` answer.
+That card is on screen **sooner** than in v0.5.0 (p50 86 ms vs 121 ms, 10 reloads each), because the answer is now kept for the
+session and shown at hydration.
+
+The JavaScript added is the Lucide icons used, the store-row, sheet and motion code and the chain registry (`data/chains.json`,
+imported without its zod schema). No animation library was added: CSS does the entering, sheet and press motion, and the Web
+Animations API does the two things CSS cannot do alone (layout reordering and count-up), so Framer Motion was not needed and there
+is no bundle delta for it.
+
+**Frame rate** (`apps/e2e/scripts/fps.mjs`): mid-range phone emulation (390×844 touch viewport, CPU slowed 4× through the
+DevTools protocol, Lighthouse's "mid-tier mobile" factor), every animation frame recorded with `requestAnimationFrame`, 3 runs per
+scenario; v0.5.0 measured with the same script for the scenarios it has.
+
+| Scenario | v0.5.0: frames per second / frames over 20 ms / longest | **v0.6.0** |
+|---|---|---|
+| Scroll the results (sticky bar, large title moving into the bar) | 59.5 / 0.8 % / 33 ms | **59.8 / 0.3 % / 33 ms** |
+| Open the location sheet, drag it, close it | – | **55.3 / 2.2 % / 117 ms** |
+| Switch ranking mode (spring reorder + count-up) | 36.5 / 24.6 % / 133 ms | **44.4 / 12.9 % / 150 ms** |
+| Open the results (list entry, 30 ms stagger) | 39.1 / 18.4 % / 333 ms | **38.3 / 20.1 % / 300 ms** |
+
+Scrolling holds 60 fps. The re-ranking and the list entry do **not** hold 60 fps on this emulation, in either version: the dropped
+frames are the main-thread work of those moments (rendering the new result and the page, which v0.5.0 does too), not the
+animations, whose opacity and transform run on the compositor. Phase 6 made the re-ranking smoother than before (the map is no
+longer rebuilt for each result; the count-up no longer re-renders React per frame) and left the list entry where it was. Running the
+same check with GPU rasterisation (`--gpu`) gave the same numbers within 2 fps.
+
 ### v0.4.0 (Phase 4): before / after
 
 Measured 2026-12-01 with the same script against v0.3.0 (exported from its tag) and v0.4.0, one after the other. On v0.4.0 a
@@ -375,7 +437,10 @@ route 122–129 kB (+149 kB Leaflet on Results).
 | Comparison line per store | Working | vs. the cheapest total and the nearest store; over the same items when a store is partial |
 | Loyalty clubs | Working (demo data only) | one rule for both modes: a club changes a price only at a chain with club data, only for members. Demo mode: 3 demo clubs, labelled as demo data. Real prices: no chain has club data (PriceIL supplies none), explained on the Location and results pages; no estimated discounts |
 | Promotions | Demo only | the real data source has no promotions; demo promotions are labelled as demo data |
-| Results map | Working | Leaflet + OpenStreetMap |
+| Results map | Working | Leaflet + OpenStreetMap; filled pins for full baskets, hollow grey pins for stores with missing items |
+| Chain identity in store rows | Working | two brand colours per chain from `data/chains.json` (stripe, tint, name where contrast allows); generic cart icon for every chain (no logo approved) |
+| Location / clubs bottom sheets | Working | on the results page; the results follow the change by themselves |
+| Dark mode | Working | follows the system setting (`prefers-color-scheme`) |
 | Store detail (per item) | Working | |
 | Account: register / login | Working | no logout button, no logged-in indicator |
 | Error messages | Working | Hebrew text for every error code, generic Hebrew fallback ([docs/ERROR_CODES.md](docs/ERROR_CODES.md)) |
@@ -397,15 +462,40 @@ control, grouped inset lists, bottom sheets and pill buttons, with Lucide or Pho
 
 Each value in the brief says where it comes from: a cited HIG page, or a project choice. The HIG states principles for motion,
 not durations, so the 200–350 ms durations, 30 ms stagger, spring and 0.97 press scale are project choices that follow those
-principles. Every UI change from Phase 6 on follows the brief.
+principles. Every UI change from Phase 6 on follows the brief. Phase 6 added three tokens to it (`--tint-on-fill`,
+`--segment-selected`, the elevated sheet colours), each contrast-checked in both modes.
+
+**Chain registry.** [data/chains.json](data/chains.json) lists the 37 chains of the database by chain id: Hebrew and English
+display names, aliases, a `major` flag (the owner's list plus every chain with 30 or more stores), two brand colours each with the
+text colour on it (`color`/`color_on`, `color2`/`color2_on`, every pair at least 4.5:1) and a logo path. `matchChain()` in
+`@grocery/shared` resolves a store's chain by id, then by a whole-word alias in its chain or store name, else generic; tests run it
+over all 37 chains and every distinct store name in the database. A store row shows the chain's two colours as a stripe on its
+leading edge, tints the row with the first (8 % light, 14 % dark), and draws the chain name in that colour only where it reaches
+4.5:1 on the tinted row (otherwise in the normal text colour). Zol uBegadol has no verified colour and is neutral; non-major
+chains have no colours.
+
+**Logo policy.** No chain logo is shown. [docs/BRAND_ASSETS.md](docs/BRAND_ASSETS.md) records each major chain's official logo
+source, its URL, the date and what its published terms say: none grants permission to use the logo, so on 2026-12-02 the owner
+approved none, and nothing was downloaded. Every chain shows the generic Lucide cart icon. The pipeline is kept: setting `logo` in
+`data/chains.json` to a file under `apps/web/public/logos/` shows that logo (28 px in the 36 px container), after written
+permission or legal advice (backlog).
+
+**Screenshots** of the results list and the settings sheet, light and dark, mobile and desktop: [docs/screenshots/v0.6](docs/screenshots/v0.6/README.md).
 
 ## Accessibility status
 
-- **axe-core 4.10.2** (WCAG 2.0/2.1/2.2 A + AA and best practices, mobile viewport, demo data): `/` 0, `/location` 0, `/store/0` 0,
-  `/account` 0 violations; `/results` 1 serious (`link-in-text-block`: the map attribution link, contrast 2.55:1).
-- **Manual findings:** touch targets below 44×44 px (top navigation links down to 17×21 px, basket +/− 32×32); basket +/−/✕ labels
-  do not include the product name; address and basket-name inputs have no label; the map adds 9 keyboard stops before the first result
-  and there is no skip link; grey badges 4.42:1 and input borders 1.25:1 contrast; font sizes in px. (Fixed in Phase 1: server error messages no longer appear in English.)
+- **axe-core 4.10.2, v0.6.0** (WCAG 2.0/2.1/2.2 A + AA and best practices, mobile viewport, demo data, `apps/e2e/scripts/axe.mjs`):
+  0 violations on every page in light and dark mode, including `/results` with the location sheet and the clubs sheet open.
+  v0.5.0 with the same script: `/results` had `link-in-text-block` (the map attribution link) in both modes and, depending on where
+  the pins fall, `target-size` on overlapping map pins; both are gone (the attribution keeps its own colours; partial-store pins are
+  drawn only, not tappable).
+- **Phase 6 fixes of earlier manual findings:** every touch target is at least 44×44 px (navigation links, basket +/−/✕, a 44 px
+  hit area around the smaller pills); the basket +/−/✕ labels include the product name; the address and basket-name inputs have
+  labels; a skip link leads past the navigation; grey badges and input fields use the contrast-checked tokens; text sizes are in
+  `rem`. Still open: the map's own controls add keyboard stops before the first result.
+- **Earlier (v0.0.0):** `/results` 1 serious (`link-in-text-block`, contrast 2.55:1); the manual findings above.
+- **v0.0.0 manual findings** (most fixed in Phase 6, above): touch targets below 44×44 px; basket +/−/✕ labels without the product
+  name; unlabelled inputs; 9 map keyboard stops and no skip link; grey badges 4.42:1 and input borders 1.25:1; font sizes in px.
 - Details: section 6 of [docs/SYSTEM_DISCOVERY_REPORT.md](docs/SYSTEM_DISCOVERY_REPORT.md).
 
 ## API
@@ -436,3 +526,4 @@ Errors use `{ "error": { "code", "message" } }` with a stable code; the list and
 | 2026-12-01 | 3 | feature/03-clubs-real-data | v0.3.0 | Research: PriceIL supplies no club or promotion data for any of its 31 chains (docs/CLUBS_DATA.md); data/clubs.json lists them all with has_club_data: false, no estimated discount rules. One applyClubPricing() for demo and real modes; meta.clubs and /v1/clubs report club data per chain (RESULT_VERSION 7). The club selector shows only chains with club data, explains the rest, and never shows an empty list; demo clubs labelled as demo data. TECHNICAL.md PriceIL section rewritten for the price cache flow |
 | 2026-12-01 | 4 | feature/04-ranking-ux | v0.4.0 | Ranking modes cheapest (default) / nearest / balanced with a deterministic order; a comparison line per store (vs. the cheapest total and the nearest store); stores with missing items listed after every full basket, marked, with a partial total (SHOW_PARTIAL_STORES); auto-refresh after the first comparison (400 ms debounce, one request per burst, newer cancels older, old results dimmed). Requests per action unchanged (1 compare; same price-source requests in every mode, tested); real-data timings measured during a PriceIL outage (re-measured healthy in Phase 5) |
 | 2026-12-01 | 5 | feature/05 (design brief) | v0.5.0 | Design brief docs/DESIGN_BRIEF.md from Apple's HIG (spacing, type scale, colour tokens with contrast checks, components, motion, touch targets; HIG values cited, motion numbers marked as project choices); README Design system section. v0.3.0 and v0.4.0 real-data timings re-measured with PriceIL healthy (cold cache, partial at the 15 s budget on the free plan). No application code changes |
+| 2026-12-02 | 6 | feature/06-visual-identity | v0.6.0 | Chain registry data/chains.json (37 chains by id; names, aliases, major flag, two brand colours per chain, all pairs ≥ 4.5:1) and matchChain(), tested over every chain and store name in grocery.db. docs/BRAND_ASSETS.md: official logo sources and terms of the major chains; none grants permission, so no logo is used (generic cart icon; backlog). Every screen restyled per docs/DESIGN_BRIEF.md in light and dark: large-title navigation bar, grouped inset lists, segmented control, location and clubs bottom sheets, pill buttons, store rows with the chain's two-colour stripe and tint, "הכי זול" as text with a check icon, hollow grey map pins for partial stores. CSS-first motion (no animation library) with reduced-motion fallbacks. axe 0 violations on every page (v0.5.0: 1–2 on /results); 60 fps when scrolling, re-ranking smoother than v0.5.0 but below 60 fps on a 4× throttled phone; page loads within noise except the /location LCP (+32 ms, a later LCP element; content on screen sooner). First-load JS +10 kB on /results |
