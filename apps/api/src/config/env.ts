@@ -28,7 +28,8 @@ const EnvSchema = z.object({
   PRICEIL_BASE_URL: z.string().default('https://api.priceil.dev'),
   /** optional; with a key the paid limit applies (500 / 60 s), without it the free limit (20 / 60 s) */
   PRICEIL_API_KEY: z.string().optional().transform((v) => (v ? v : undefined)),
-  PRICEIL_TIMEOUT_MS: z.coerce.number().default(15000),
+  /** hard timeout of ONE request to PriceIL (each retry gets its own); the whole comparison is bounded by COMPARE_BUDGET_MS */
+  PRICEIL_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
   PRICEIL_MAX_RETRIES: z.coerce.number().default(4),
   /** requests allowed per window; default 20 without a key, 500 with a key */
   PRICEIL_RATE_LIMIT: z.coerce.number().optional(),
@@ -76,6 +77,12 @@ const EnvSchema = z.object({
   CIRCUITY_FACTOR: z.coerce.number().default(1),
   STALE_AFTER_HOURS: z.coerce.number().default(48),
   MAX_CANDIDATE_STORES: z.coerce.number().default(40),
+  /**
+   * Total time a comparison may spend waiting for the price source (ms). When it runs out the API answers with the stores priced so
+   * far, `partial: true` and the `pending` store ids; the unanswered requests keep running and fill the cache. Clients read it from
+   * GET /v1/settings to size their own timeout.
+   */
+  COMPARE_BUDGET_MS: z.coerce.number().int().min(1000).default(15000),
   /** what promo minPurchase is compared to: regular (default) | after_item_promos */
   MIN_PURCHASE_BASIS: z.enum(['regular', 'after_item_promos']).default('regular'),
   PROMO_MAX_STATES: z.coerce.number().default(50000),

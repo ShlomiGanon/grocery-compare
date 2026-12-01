@@ -147,6 +147,11 @@ export interface CallOptions {
   body?: unknown;
   /** cache this response for `ttl` seconds under `key` */
   cache?: { key: string; ttl: number };
+  /**
+   * When the call fails after all retries, fail every identical call (same cache key) at once for this long instead of trying
+   * again: a store whose breakdown keeps timing out must not hold up every following comparison for the whole time budget.
+   */
+  rememberFailureMs?: number;
 }
 
 type Envelope<T> = { success: true; data: T; timestamp: string } | { success: false; statusCode: number; message: string; timestamp: string };
@@ -168,12 +173,18 @@ export class PriceIlClient {
   private readonly fetchImpl: typeof fetch;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly random: () => number;
+  private readonly now: () => number;
+  /** cacheable calls in flight, by cache key: an identical call joins the running one instead of queueing a second request */
+  private readonly inflight = new Map<string, Promise<unknown>>();
+  /** recent failures of calls that asked for it (rememberFailureMs), by cache key */
+  private readonly failures = new Map<string, { until: number; error: unknown }>();
 
   constructor(opts: PriceIlClientOptions) {
     this.o = { baseDelayMs: 500, rateWindowMs: 60_000, ...opts };
     this.fetchImpl = opts.fetchImpl ?? fetch;
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.random = opts.random ?? Math.random;
+    this.now = opts.now ?? Date.now;
     const limit = opts.rateLimit ?? (opts.apiKey ? 500 : 20);
     this.slots = new Semaphore(opts.maxConcurrent ?? 2);
     this.bucket = new TokenBucket(limit, this.o.rateWindowMs, opts.now ?? Date.now, this.sleep);
@@ -230,6 +241,37 @@ export class PriceIlClient {
       }
     }
 
+    if (!opts.cache) return this.send<T>(method, path, opts, started, endpoint, extra);
+    const key = opts.cache.key;
+    const failed = this.failures.get(key);
+    if (failed && failed.until > this.now()) {
+      this.o.log?.info({ priceil: true, method, endpoint, cache: 'recent-failure', ...extra }, `priceil ${method} ${endpoint} failed recently; not retried yet`);
+      throw failed.error;
+    }
+    this.failures.delete(key);
+    const running = this.inflight.get(key) as Promise<T> | undefined;
+    if (running) {
+      this.o.log?.info({ priceil: true, method, endpoint, cache: 'joined', ...extra }, `priceil ${method} ${endpoint} joined the request in flight`);
+      return running;
+    }
+    const p = this.send<T>(method, path, opts, started, endpoint, extra);
+    this.inflight.set(key, p);
+    try {
+      return await p;
+    } catch (e) {
+      if (opts.rememberFailureMs) {
+        if (this.failures.size > 1000) for (const [k, f] of this.failures) if (f.until <= this.now()) this.failures.delete(k);
+        this.failures.set(key, { until: this.now() + opts.rememberFailureMs, error: e });
+      }
+      throw e;
+    } finally {
+      this.inflight.delete(key);
+    }
+  }
+
+  /** one logical call: rate limit, concurrency slot, timeout, retries with backoff; caches the answer when asked */
+  private async send<T>(method: 'GET' | 'POST', path: string, opts: CallOptions, started: number, endpoint: string, extra: Record<string, unknown>): Promise<T> {
+    const cache = this.o.cache;
     const url = new URL(path.replace(/^\//, ''), this.o.baseUrl.replace(/\/?$/, '/'));
     for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined) url.searchParams.set(k, String(v));
     const headers: Record<string, string> = { accept: 'application/json' };

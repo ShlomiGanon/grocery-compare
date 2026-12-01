@@ -214,6 +214,13 @@ export const CompareResponseSchema = z.object({
   /** Stores with no known location (only when preferences.includeUnlocated): ranked by price only, never mixed into `options`. */
   unlocatedOptions: z.array(UnlocatedOptionSchema).default([]),
   meta: CompareMetaSchema,
+  /**
+   * true when the server's time budget for this comparison ran out before every store it wanted to price had answered: `options`
+   * then hold only the stores priced so far. The unanswered requests keep running and fill the cache, so asking again soon is faster.
+   */
+  partial: z.boolean().default(false),
+  /** ids of the stores whose prices were still being fetched when the budget ran out (empty unless `partial`). */
+  pending: z.array(z.string()).default([]),
 });
 export type CompareResponse = z.infer<typeof CompareResponseSchema>;
 
@@ -231,7 +238,7 @@ export function validateCompareResponse(raw: unknown): { ok: true; data: Compare
   if (!obj) problems.push('(root): not an object');
   else if (!meta) problems.push('meta: missing');
   else for (const k of Object.keys(CompareMetaSchema.shape)) if (!(k in meta)) problems.push(`meta.${k}: missing`);
-  if (obj && !('unlocatedOptions' in obj)) problems.push('unlocatedOptions: missing');
+  if (obj) for (const k of ['unlocatedOptions', 'partial', 'pending']) if (!(k in obj)) problems.push(`${k}: missing`);
   for (const list of ['options', 'unlocatedOptions'] as const) {
     if (!obj || !Array.isArray(obj[list])) continue;
     (obj[list] as unknown[]).slice(0, 20).forEach((o, i) => {

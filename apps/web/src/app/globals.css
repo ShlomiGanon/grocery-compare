@@ -70,6 +70,14 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .pin.me { background: #d92d20; }
 .spinner { width: 28px; height: 28px; border: 3px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 24px auto; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* skeleton placeholders while data loads (shimmer; static under reduced motion) */
+.skeleton { background: linear-gradient(90deg, #e9ecf0 25%, #f4f6f8 50%, #e9ecf0 75%); background-size: 200% 100%; animation: shimmer 1.2s ease-in-out infinite; border-radius: 6px; }
+.skeleton-line { height: 14px; margin: 6px 0; }
+.skeleton-circle { width: 30px; height: 30px; border-radius: 50%; flex: none; }
+.skeleton-card { min-height: 110px; }
+.map.skeleton { border: 0; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton, .spinner { animation: none; } }
 .line-detail { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
 .num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; display: inline-block; }
 /* a numeric table cell must stay a table cell (inline-block would collapse the column and break the alignment) */

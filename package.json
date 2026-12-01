@@ -10,7 +10,8 @@
     "test:e2e": "pnpm --filter @grocery/e2e test",
     "typecheck": "pnpm -r typecheck",
     "build": "pnpm -r build",
-    "db:setup": "pnpm --filter @grocery/api db:setup"
+    "db:setup": "pnpm --filter @grocery/api db:setup",
+    "measure": "pnpm --filter @grocery/e2e measure"
   },
   "engines": {
     "node": ">=20"

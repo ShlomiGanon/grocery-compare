@@ -20,7 +20,8 @@ export default defineConfig({
       url: `${API}/v1/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
-      env: { DATABASE_PATH: ':memory:', PORT: '4000', CORS_ORIGINS: WEB, NODE_ENV: 'development', LOG_LEVEL: 'warn', PRICE_PROVIDER: 'mock' },
+      // the whole suite talks to one API within a couple of minutes: lift the per-client rate limits so tests never meet RATE_LIMITED
+      env: { DATABASE_PATH: ':memory:', PORT: '4000', CORS_ORIGINS: WEB, NODE_ENV: 'development', LOG_LEVEL: 'warn', PRICE_PROVIDER: 'mock', RATE_LIMIT_MAX: '10000', COMPARE_RATE_LIMIT_MAX: '10000' },
     },
     {
       command: 'pnpm --filter @grocery/web exec next dev -p 3000',

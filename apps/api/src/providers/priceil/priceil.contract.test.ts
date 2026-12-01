@@ -224,9 +224,10 @@ describe('compare flow (recorded responses, fake PriceIL)', () => {
     const before = s.fake.calls.length;
     const again = await compare(s, app);
     expect(again.res.statusCode).toBe(200);
-    // everything is cached except the one failed breakdown (store 808 answers 404; failures are never cached)
+    // everything is cached, and the one failed breakdown (store 808 answers 404) is not asked again within a minute
     const fresh = s.fake.calls.slice(before);
-    expect(fresh.map((c) => `${c.path}:${c.body?.storeId ?? ''}`)).toEqual(['/basket/total:808']);
+    expect(fresh).toEqual([]);
+    expect(s.logs.filter((l) => l.obj.cache === 'recent-failure').length).toBe(1);
     expect(s.logs.filter((l) => l.obj.cache === 'hit').length).toBeGreaterThan(0);
     await app.close();
   });
@@ -306,8 +307,8 @@ describe('compare flow (recorded responses, fake PriceIL)', () => {
     const app = await appFor(s);
     const eggs = await searchProduct(app, 'ביצים', '12 ביצים L');
     const res = await app.inject({ method: 'POST', url: '/v1/baskets/compare', payload: { items: [{ productId: eggs.id, qty: 1 }], location: PT, radiusKm: 10 } });
-    expect(res.statusCode).toBe(500);
-    expect(res.json().error.code).toBe('INTERNAL');
+    expect(res.statusCode).toBe(502);
+    expect(res.json().error.code).toBe('PROVIDER_UNAVAILABLE');
     await app.close();
   });
 

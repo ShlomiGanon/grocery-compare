@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAppState } from '@/lib/state';
+import { errorText } from '@/lib/errors';
 import type { Club, GeocodeResult, SettingsResponse } from '@/lib/types';
 
 export default function LocationPage() {
@@ -62,7 +63,7 @@ export default function LocationPage() {
       setOptions(r.items);
       if (r.items.length === 0) setError('לא נמצאה כתובת. נסו לנסח אחרת (רחוב, עיר).');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'חיפוש כתובת נכשל');
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }

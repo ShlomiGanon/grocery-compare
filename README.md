@@ -7,11 +7,13 @@ the preferences, and shows the result.
 
 Detailed technical reference (comparison rules, store placement, data-quality notes, every setting): [docs/TECHNICAL.md](docs/TECHNICAL.md).
 System audit this improvement plan is based on: [docs/SYSTEM_DISCOVERY_REPORT.md](docs/SYSTEM_DISCOVERY_REPORT.md).
-Out-of-scope items: [docs/BACKLOG.md](docs/BACKLOG.md).
+Out-of-scope items: [docs/BACKLOG.md](docs/BACKLOG.md). API error codes: [docs/ERROR_CODES.md](docs/ERROR_CODES.md).
+Screenshots of every page before the improvements: [screen shots/first version](<screen shots/first version/README.md>).
 
 ## Status
 
-Current version: **v0.0.0 (Phase 0)** — baseline imported into git, no application changes yet. See the Phase log below.
+Current version: **v0.1.0 (Phase 1)** — a comparison never waits longer than a 15 s budget (partial results instead), every request
+has a timeout, and every error is shown in Hebrew. See the Phase log below.
 
 ## Architecture
 
@@ -24,6 +26,9 @@ Current version: **v0.0.0 (Phase 0)** — baseline imported into git, no applica
 - **Cache:** in-process LRU (default) or Redis when `REDIS_URL` is set.
 - **Background:** no queue. An in-process store sync downloads the branch list on start and every 24 h and geocodes store addresses
   in the background. Prices are fetched **live during each comparison** and cached for 15 minutes.
+- **Time limits:** each PriceIL request times out after 8 s (`PRICEIL_TIMEOUT_MS`); a comparison waits at most 15 s
+  (`COMPARE_BUDGET_MS`) and then answers with the stores priced so far (`partial: true`, `pending: [store ids]`), while the unanswered
+  requests keep filling the cache. The web app waits the budget + 5 s, then shows a Hebrew timeout message with a retry button.
 - **External services:** price provider **PriceIL** (`https://api.priceil.dev`, free plan, **20 requests/minute**); geocoding
   **Nominatim/OpenStreetMap** (or Google Geocoding with a key); map tiles from OpenStreetMap.
 - **Tests:** Vitest (API, `apps/api`), Playwright end-to-end (`apps/e2e`). **Mobile:** none yet (`apps/mobile` holds only a plan).
@@ -122,11 +127,11 @@ production build instead, one file at a time:
 ```bash
 NEXT_PUBLIC_API_URL=http://localhost:4000 pnpm --filter @grocery/web build
 # terminal 1: demo-data API exactly as the tests expect
-DATABASE_PATH=:memory: PRICE_PROVIDER=mock LOG_LEVEL=warn pnpm --filter @grocery/api start:dev
+DATABASE_PATH=:memory: PRICE_PROVIDER=mock LOG_LEVEL=warn RATE_LIMIT_MAX=10000 COMPARE_RATE_LIMIT_MAX=10000 pnpm --filter @grocery/api start:dev
 # terminal 2
 pnpm --filter @grocery/web exec next start -p 3000
 # terminal 3 (the tests reuse the two servers)
-cd apps/e2e && npx playwright test tests/flow.spec.ts --workers=1     # then results-shapes, states, unlocated-settings
+cd apps/e2e && npx playwright test tests/flow.spec.ts --workers=1     # then results-shapes, states, unlocated-settings, safety-net
 ```
 
 ### 5. Troubleshooting
@@ -150,7 +155,8 @@ apps/web        Website (Next.js)
 apps/e2e        Playwright end-to-end tests
 apps/mobile     Plan for a future mobile app
 packages/shared Request/response schemas shared by the API and the website
-docs            TECHNICAL.md, SYSTEM_DISCOVERY_REPORT.md, BACKLOG.md, openapi.json
+docs            TECHNICAL.md, SYSTEM_DISCOVERY_REPORT.md, ERROR_CODES.md, BACKLOG.md, openapi.json
+screen shots    screenshots of every page, one folder per version (first version = v0.0.0)
 ```
 
 ## Environment variables
@@ -167,6 +173,8 @@ The most important ones:
 | `JWT_SECRET` | Token signing secret. **Change it** before putting the app anywhere public | long random string |
 | `CORS_ORIGINS` | Allowed web origins | `http://localhost:3000` |
 | `PRICEIL_API_KEY` | Optional PriceIL key: 500 instead of 20 requests/minute | empty |
+| `PRICEIL_TIMEOUT_MS` | Timeout of one PriceIL request (each retry gets its own) | `8000` |
+| `COMPARE_BUDGET_MS` | Longest a comparison waits for the price source before answering with the stores priced so far | `15000` |
 | `GOOGLE_GEOCODING_KEY` | Optional: locate stores with Google instead of Nominatim (much faster first start) | empty |
 | `REDIS_URL` | Optional shared cache instead of the in-memory LRU | `redis://localhost:6379` |
 | `RATE_LIMIT_MAX` / `COMPARE_RATE_LIMIT_MAX` | API rate limits per minute (all routes / comparison) | `120` / `30` |
@@ -183,6 +191,10 @@ The most important ones:
 | `PRICE_PROVIDER=priceil` | **Real prices** from PriceIL: about 2,000 real branches across Israel. Promotions and club discounts are **not** included (the source does not provide them). |
 
 - **Rate limit:** PriceIL free plan, 20 requests per 60 s (500 with `PRICEIL_API_KEY`). The API queues requests (at most 2 in flight) instead of failing.
+  Identical requests in flight are shared, and a store breakdown that failed after all retries is skipped for 60 s.
+- **Time budget:** a comparison answers within `COMPARE_BUDGET_MS` (15 s). On a cold cache or when PriceIL throttles, the answer is
+  partial (`partial: true`, `pending` store ids) and the results page says so with a refresh button; the pending requests keep running,
+  so a refresh a little later is complete. Partial answers never call an item "not found nearby".
   A cold comparison uses about 6–13 requests.
 - **Cache TTLs:** basket comparisons and store breakdowns 15 min; product searches 1 h; product details 24 h; store-address geocodes permanently (SQLite).
 - **Refresh:** branches are re-synced on start and every 24 h. Prices are not stored; they are fetched during each comparison.
@@ -193,20 +205,42 @@ The most important ones:
 
 ## Performance (measured)
 
-Baseline from [docs/SYSTEM_DISCOVERY_REPORT.md](docs/SYSTEM_DISCOVERY_REPORT.md) (2026-12-01, local Windows machine). From Phase 1 on,
-numbers come from `apps/e2e/scripts/measure.mjs`.
+Measured with `apps/e2e/scripts/measure.mjs` (see the header of that file for how to run it) on a local Windows machine, against a
+production web build and an API started with `COMPARE_RATE_LIMIT_MAX=1000 RATE_LIMIT_MAX=1000`. Times are p50 / p95 (n in brackets).
+Real-data uncached comparisons are limited to 3 runs and UI comparisons to 2 (free PriceIL plan, 20 requests/minute), so their p95 is
+indicative only. Map tiles are not timed.
 
-| Action | Baseline v0.0.0 | Current | How measured |
-|---|---|---|---|
-| Compare, real data (PriceIL), cold | median 11.7 s; 25.0 s / 27.4 s for a 3-item basket; max 59.7 s | same | server log, 9 requests |
-| Compare, real data, cached | 17 ms | same | server log |
-| Compare, demo data, 3 / 10 / 24 items | p50 9.3 / 13.5 / 21.0 ms | same | API benchmark, n = 15 each |
-| Product search, real data | cache hit 17–46 ms; miss 2.1–4.4 s | same | server log |
-| Product search, demo data | p50 ≈ 2 ms | same | API benchmark |
-| Address search (Nominatim) | 68 ms – 2.9 s | same | server log |
-| Tap "compare" → result cards, demo, mobile | 138 ms (960 ms throttled: 4× CPU, 1.6 Mbps) | same | Playwright, production build |
-| Cold home page load, mobile (FCP / LCP) | 464 / 464 ms (864 ms throttled); 20 requests, 150 KB | same | Playwright, production build |
-| First-load JavaScript per route | 122–129 kB (+149 kB Leaflet on Results) | same | `next build` |
+Command: `pnpm measure -- --demo --api <api url> --web <web url>` (or `--real`).
+
+| Action | Baseline v0.0.0 — demo | Baseline v0.0.0 — real | v0.1.0 — demo | v0.1.0 — real | How measured |
+|---|---|---|---|---|---|
+| Product search (API) | 6 / 13 ms (3) | 2.24 / 2.34 s (3, cache miss) | 13 / 14 ms | 2.54 / 2.78 s | measure.mjs |
+| Compare 3 items, uncached (API) | 30 / 56 ms (8) | **39.3 / 49.1 s** (3; 31 PriceIL requests) | 23 / 55 ms | **15.0 / 15.0 s** (3, all partial) | measure.mjs |
+| Compare 3 items, cached (API) | 13 / 17 ms (10) | 14 / 16 ms (5) | 16 / 20 ms | 15.0 / 15.0 s (5, partial; see note) | measure.mjs |
+| Add product to basket (tap → line shown) | 59 / 157 ms (10) | 54 / 98 ms (5) | 60 / 115 ms | 56 / 80 ms | measure.mjs |
+| Remove product (tap → line gone) | 54 / 69 ms (10) | 58 / 61 ms (5) | 60 / 73 ms | 45 / 55 ms | measure.mjs |
+| Set location with GPS (tap → selected) | 67 / 151 ms (10) | 65 / 160 ms (5) | 93 / 242 ms | 52 / 130 ms | measure.mjs |
+| Change radius + compare (tap → results shown) | 157 / 269 ms (10) | 134 ms / **25.6 s** (2) | 217 / 320 ms | 15.1 / 15.1 s (2) | measure.mjs |
+| Toggle a loyalty club + compare | 144 / 186 ms (10) | n/a (no clubs in real data) | 203 / 280 ms | n/a | measure.mjs |
+| Compare again, cached (tap "רענון" → results) | 117 / 165 ms (10) | 144 / 213 ms (5) | 174 / 341 ms | 15.1 / 15.2 s (5, partial) | measure.mjs |
+| Page load `/` (LCP) | 92 / 100 ms | 76 / 108 ms | 84 / 152 ms | 56 / 68 ms | measure.mjs |
+| Page load `/location` (LCP) | 100 / 120 ms | 88 / 108 ms | 92 / 116 ms | 68 / 104 ms | measure.mjs |
+| Page load `/results`, saved result (LCP) | 208 / 232 ms | 160 / 168 ms | 212 / 256 ms | 128 / 128 ms | measure.mjs |
+| Page load `/store/0` (LCP) | 184 / 288 ms | 136 / 160 ms | 184 / 276 ms | 116 / 132 ms | measure.mjs |
+| Page load `/account` (LCP) | 92 / 104 ms | 64 / 76 ms | 88 / 108 ms | 56 / 68 ms | measure.mjs |
+
+**Reading the v0.1.0 real-data column.** It was measured on 2026-12-01 13:15 UTC while PriceIL was unreliable: of 62 store breakdowns
+requested, 32 timed out or returned HTTP 500. No comparison now takes longer than the 15 s budget (baseline: 39–49 s uncached, up to
+minutes when the source throttles), and each answer shows the stores priced so far. The cost: repeat comparisons of the same area stay
+partial at 15 s while a failing store is still being retried (5 attempts × 8 s ≈ 45 s before it counts as failed); coverage grew
+from 0 to 8 of 10 stores across the repeats. The baseline 14 ms "cached" figure was measured on a run where every store answered;
+with failing stores the old code waited for every retry. Making repeats fast under these conditions is Phase 2 (background price
+cache and queue). The demo column moves within run-to-run noise (GPS location set, which Phase 1 did not touch, moved by 26 ms);
+browser comparisons are about 50 ms slower at p50, from the skeleton placeholders and the one-time settings read for the timeout.
+
+Earlier numbers from the system audit ([docs/SYSTEM_DISCOVERY_REPORT.md](docs/SYSTEM_DISCOVERY_REPORT.md)): real-data compare median 11.7 s,
+max 59.7 s (server log, 9 requests); cold home page on a throttled phone (4× CPU, 1.6 Mbps): LCP 864 ms; first-load JavaScript per
+route 122–129 kB (+149 kB Leaflet on Results).
 
 ## Feature status
 
@@ -222,9 +256,10 @@ numbers come from `apps/e2e/scripts/measure.mjs`.
 | Results map | Working | Leaflet + OpenStreetMap |
 | Store detail (per item) | Working | |
 | Account: register / login | Working | no logout button, no logged-in indicator |
+| Error messages | Working | Hebrew text for every error code, generic Hebrew fallback ([docs/ERROR_CODES.md](docs/ERROR_CODES.md)) |
 | Preferences sync across devices | **Not working** | saved to the server, never read back |
 | Auto-refresh when settings change | Not implemented | press "השוואת חנויות" again |
-| Timeouts / partial results | Not implemented | planned for Phase 1 |
+| Timeouts / partial results | Working | 8 s per PriceIL request, 15 s per comparison, client waits budget + 5 s; partial-results banner; skeleton loaders |
 | Ranking modes, partial baskets | Not implemented | planned for Phase 4 |
 | Mobile app | Not implemented | plan in `apps/mobile/README.md` |
 
@@ -234,21 +269,21 @@ numbers come from `apps/e2e/scripts/measure.mjs`.
   `/account` 0 violations; `/results` 1 serious (`link-in-text-block`: the map attribution link, contrast 2.55:1).
 - **Manual findings:** touch targets below 44×44 px (top navigation links down to 17×21 px, basket +/− 32×32); basket +/−/✕ labels
   do not include the product name; address and basket-name inputs have no label; the map adds 9 keyboard stops before the first result
-  and there is no skip link; grey badges 4.42:1 and input borders 1.25:1 contrast; font sizes in px; server error messages appear in English.
+  and there is no skip link; grey badges 4.42:1 and input borders 1.25:1 contrast; font sizes in px. (Fixed in Phase 1: server error messages no longer appear in English.)
 - Details: section 6 of [docs/SYSTEM_DISCOVERY_REPORT.md](docs/SYSTEM_DISCOVERY_REPORT.md).
 
 ## API
 
 All endpoints are under `/v1`; interactive docs at `http://localhost:4000/docs`, OpenAPI file `docs/openapi.json`.
-Errors use `{ "error": { "code", "message" } }`.
+Errors use `{ "error": { "code", "message" } }` with a stable code; the list and HTTP statuses are in [docs/ERROR_CODES.md](docs/ERROR_CODES.md).
 
 | Method & path | Auth | Purpose |
 |---|---|---|
 | `GET /health`, `GET /status` | – | health check; store-data readiness and geocoding progress |
 | `GET /products/search?q=` | – | product autocomplete by name or barcode |
-| `GET /clubs`, `GET /settings` | – | loyalty clubs; user-adjustable setting ranges |
+| `GET /clubs`, `GET /settings` | – | loyalty clubs; user-adjustable setting ranges and the comparison budget (`compare.budgetMs`) |
 | `GET /stores/near`, `GET /geocode?q=` | – | stores in a radius; address → coordinates |
-| `POST /baskets/compare` | – | basket + location + radius + preferences → ranked single-store options |
+| `POST /baskets/compare` | – | basket + location + radius + preferences → ranked single-store options; `partial` + `pending` when the time budget runs out |
 | `POST /auth/anonymous`, `/auth/register`, `/auth/login` | – / Bearer | anonymous start; register (upgrades the anonymous account); login |
 | `GET/POST /baskets`, `GET/PUT/DELETE /baskets/:id` | Bearer | saved baskets |
 | `GET/PUT /me/preferences` | Bearer | saved preferences |
@@ -258,3 +293,4 @@ Errors use `{ "error": { "code", "message" } }`.
 | Date | Phase | Branch | Tag | Summary |
 |---|---|---|---|---|
 | 2026-12-01 | 0 | main | v0.0.0 | Baseline import into git; no application changes. Real-data compare median 11.7 s (max 59.7 s); demo compare p50 9–21 ms |
+| 2026-12-01 | 1 | feature/01-safety-net | v0.1.0 | Time budget (8 s per PriceIL request, 15 s per comparison) with partial results; stable error codes shown in Hebrew; client timeouts; skeleton loaders; measure script; first-version screenshots. Real uncached compare 39.3 s → 15.0 s (partial, PriceIL flaky during the run); demo unchanged within noise |

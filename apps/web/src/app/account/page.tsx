@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useAppState } from '@/lib/state';
+import { errorText } from '@/lib/errors';
 
 export default function AccountPage() {
   const { api } = useAppState();
@@ -17,7 +18,7 @@ export default function AccountPage() {
       const r = mode === 'register' ? await api.register({ email, password }) : await api.login({ email, password });
       setMsg({ kind: 'info', text: `מחובר כ-${r.user.email ?? ''}. הסלים שלכם יסונכרנו בין מכשירים.` });
     } catch (e) {
-      setMsg({ kind: 'err', text: e instanceof Error ? e.message : 'הפעולה נכשלה' });
+      setMsg({ kind: 'err', text: errorText(e) });
     } finally {
       setBusy(false);
     }

@@ -33,14 +33,31 @@ export interface ApiClientOptions {
   baseUrl: string;
   tokens: TokenStore;
   fetchImpl?: typeof fetch;
+  /** timeout of an ordinary request (ms); default 15 s */
+  timeoutMs?: number;
 }
+
+/** the server answers a comparison within its budget (GET /v1/settings → compare.budgetMs); the client waits this much longer */
+const COMPARE_MARGIN_MS = 5000;
+const DEFAULT_BUDGET_MS = 15000;
+/** address lookups go through a slow, rate-limited geocoder with retries on the server */
+const GEOCODE_TIMEOUT_MS = 25000;
 
 export function createApiClient(opts: ApiClientOptions) {
   const doFetch: typeof fetch = opts.fetchImpl ?? ((...a) => fetch(...a));
   const base = opts.baseUrl.replace(/\/$/, '') + '/v1';
+  const defaultTimeout = opts.timeoutMs ?? 15000;
 
-  async function raw<T>(method: string, path: string, body?: unknown, token?: string | null): Promise<T> {
+  // Errors carry a stable `code` (docs/ERROR_CODES.md); the message is for developers only, the UI shows Hebrew text by code.
+  async function raw<T>(method: string, path: string, body?: unknown, token?: string | null, timeoutMs = defaultTimeout): Promise<T> {
+    const ctrl = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      ctrl.abort();
+    }, timeoutMs);
     let res: Response;
+    let text: string;
     try {
       res = await doFetch(base + path, {
         method,
@@ -49,16 +66,19 @@ export function createApiClient(opts: ApiClientOptions) {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: ctrl.signal,
       });
+      text = res.status === 204 ? '' : await res.text();
     } catch {
-      throw new ApiError('NETWORK', 'לא ניתן להתחבר לשרת', 0);
+      throw timedOut ? new ApiError('TIMEOUT', `no answer within ${timeoutMs} ms: ${method} ${path}`, 0) : new ApiError('NETWORK', `cannot reach the server: ${method} ${path}`, 0);
+    } finally {
+      clearTimeout(timer);
     }
     if (res.status === 204) return undefined as T;
-    const text = await res.text();
     const json = text ? safeParse(text) : undefined;
     if (!res.ok) {
       const err = (json as { error?: { code?: string; message?: string } } | undefined)?.error;
-      throw new ApiError(err?.code ?? 'HTTP_' + res.status, err?.message ?? 'שגיאה בשרת (' + res.status + ')', res.status);
+      throw new ApiError(err?.code ?? 'HTTP_' + res.status, err?.message ?? `HTTP ${res.status}`, res.status);
     }
     return json as T;
   }
@@ -71,19 +91,31 @@ export function createApiClient(opts: ApiClientOptions) {
     return r.token;
   }
 
-  async function authed<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function authed<T>(method: string, path: string, body?: unknown, timeoutMs?: number): Promise<T> {
     let token = await ensureToken();
     try {
-      return await raw<T>(method, path, body, token);
+      return await raw<T>(method, path, body, token, timeoutMs);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         await opts.tokens.set(null);
         token = await ensureToken();
-        return raw<T>(method, path, body, token);
+        return raw<T>(method, path, body, token, timeoutMs);
       }
       throw e;
     }
   }
+
+  // the server's comparison budget, read once per session from GET /v1/settings (a failed read falls back to the default)
+  let budgetMs: Promise<number> | null = null;
+  const compareTimeout = async () => {
+    budgetMs ??= authed<SettingsResponse>('GET', '/settings')
+      .then((s) => s.compare?.budgetMs ?? DEFAULT_BUDGET_MS)
+      .catch(() => {
+        budgetMs = null; // try again next time
+        return DEFAULT_BUDGET_MS;
+      });
+    return (await budgetMs) + COMPARE_MARGIN_MS;
+  };
 
   const q = (params: Record<string, string | number>) =>
     Object.entries(params)
@@ -96,14 +128,14 @@ export function createApiClient(opts: ApiClientOptions) {
     clubs: () => authed<ClubsResponse>('GET', '/clubs'),
     /** defaults and allowed ranges of user-adjustable settings (configured on the server) */
     settings: () => authed<SettingsResponse>('GET', '/settings'),
-    geocode: (text: string) => authed<GeocodeResponse>('GET', `/geocode?${q({ q: text })}`),
+    geocode: (text: string) => authed<GeocodeResponse>('GET', `/geocode?${q({ q: text })}`, undefined, GEOCODE_TIMEOUT_MS),
     compare: async (req: CompareRequestInput): Promise<CompareResponse> => {
-      const raw = await authed<unknown>('POST', '/baskets/compare', req);
+      const raw = await authed<unknown>('POST', '/baskets/compare', req, await compareTimeout());
       const check = validateCompareResponse(raw);
       if (!check.ok) {
         // English-only log for developers; the user gets a Hebrew error with a retry button (see the results page)
         console.error('compare response does not match the expected schema', check.problems);
-        throw new ApiError('BAD_RESPONSE', 'התקבלה תשובה בפורמט לא צפוי מהשרת (ייתכן שהאפליקציה והשרת הם בגרסאות שונות).', 200);
+        throw new ApiError('BAD_RESPONSE', 'compare response does not match the expected schema', 200);
       }
       return check.data;
     },

@@ -193,6 +193,9 @@ export interface PriceIlProviderOptions {
   pageSize?: number;
 }
 
+/** a store breakdown that failed after all retries is not asked again for this long: it would hold up every comparison until the time budget runs out */
+const BREAKDOWN_FAILURE_MS = 60_000;
+
 /**
  * PriceIL provider. PriceIL is a basket-comparison API, not a per-chain price feed, so besides the generic
  * PriceProvider surface (chains, stores) it implements BasketPriceProvider: product-group search, one
@@ -404,7 +407,7 @@ export class PriceIlProvider implements BasketPriceProvider {
   /** Per-item breakdown for ONE store. `fallback`: null = exact barcode, "name" = matched by name, "chain" = price borrowed from another branch of the chain. */
   async basketTotal(storeId: string, refs: BasketRef[]): Promise<BasketTotal> {
     const sid = Number(storeId);
-    const r = await this.o.client.post<WireTotal>('/basket/total', { storeId: sid, ...split(refs) }, { cache: { key: `priceil:total:${sid}:${refKey(refs)}`, ttl: this.o.ttl.basket } });
+    const r = await this.o.client.post<WireTotal>('/basket/total', { storeId: sid, ...split(refs) }, { cache: { key: `priceil:total:${sid}:${refKey(refs)}`, ttl: this.o.ttl.basket }, rememberFailureMs: BREAKDOWN_FAILURE_MS });
     const items: BasketTotal['items'] = [];
     for (const it of r.items ?? []) {
       const price = toNumber(it.price);
