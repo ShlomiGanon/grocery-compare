@@ -8,13 +8,15 @@ the preferences, and shows the result.
 Detailed technical reference (comparison rules, store placement, data-quality notes, every setting): [docs/TECHNICAL.md](docs/TECHNICAL.md).
 System audit this improvement plan is based on: [docs/SYSTEM_DISCOVERY_REPORT.md](docs/SYSTEM_DISCOVERY_REPORT.md).
 Out-of-scope items: [docs/BACKLOG.md](docs/BACKLOG.md). API error codes: [docs/ERROR_CODES.md](docs/ERROR_CODES.md).
+Loyalty-club data per chain (what the real source supplies, what the demo does): [docs/CLUBS_DATA.md](docs/CLUBS_DATA.md).
 Screenshots of every page before the improvements: [docs/screenshots/v0](docs/screenshots/v0/README.md).
 
 ## Status
 
-Current version: **v0.2.0 (Phase 2)** — real prices come from a price cache kept warm in the background: a repeat comparison of a
-warm area answers in ~15 ms with every considered store priced, stores already cached appear within ~15 ms through a streaming
-comparison, and a cold comparison never waits longer than the 15 s budget. See the Phase log below.
+Current version: **v0.3.0 (Phase 3)**: loyalty clubs follow the data. A club changes a price only at a chain whose club data the
+source supplies and only for members; the real source (PriceIL) supplies none, so with real prices the Location page says so in
+one sentence and the results page explains why a chosen club had no effect. Demo clubs and promotions are labelled as demo data.
+Real prices come from a price cache kept warm in the background (Phase 2). See the Phase log below.
 
 ## Architecture
 
@@ -181,8 +183,8 @@ apps/web        Website (Next.js)
 apps/e2e        Playwright end-to-end tests
 apps/mobile     Plan for a future mobile app
 packages/shared Request/response schemas shared by the API and the website
-docs            TECHNICAL.md, PRICEIL_NOTES.md, SYSTEM_DISCOVERY_REPORT.md, ERROR_CODES.md, BACKLOG.md, openapi.json
-data            popular-baskets.json (kept fresh by the background price refresh)
+docs            TECHNICAL.md, PRICEIL_NOTES.md, CLUBS_DATA.md, SYSTEM_DISCOVERY_REPORT.md, ERROR_CODES.md, BACKLOG.md, openapi.json
+data            popular-baskets.json (kept fresh by the background price refresh), clubs.json (club data per chain of the real source)
 docs/screenshots  screenshots of every page, one folder per version (v0 = the first version, v0.0.0)
 ```
 
@@ -211,6 +213,7 @@ The most important ones:
 | `REFRESH_STORES_PER_AREA` | Stores a comparison considers per area (every chain's nearest branch first), kept fresh by the refresh | `40` |
 | `REFRESH_MAX_ATTEMPTS` | Background fetches of one store are given up after this many failures | `3` |
 | `POPULAR_BASKETS_FILE` | Popular baskets kept fresh after the compared ones (relative to `apps/api`) | `../../data/popular-baskets.json` |
+| `CLUBS_FILE` | Per chain of the real source, whether it supplies club prices (`has_club_data`; relative to `apps/api`) | `../../data/clubs.json` |
 | `GOOGLE_GEOCODING_KEY` | Optional: locate stores with Google instead of Nominatim (much faster first start) | empty |
 | `REDIS_URL` | Optional shared cache instead of the in-memory LRU | `redis://localhost:6379` |
 | `RATE_LIMIT_MAX` / `COMPARE_RATE_LIMIT_MAX` | API rate limits per minute (all routes / comparison) | `120` / `30` |
@@ -223,8 +226,8 @@ The most important ones:
 
 | Mode | What you get |
 |---|---|
-| `PRICE_PROVIDER=mock` | **Demo mode**: made-up stores and prices, with promotions and loyalty-club discounts, in a few cities; no internet needed. The results page says "מצב דמו". |
-| `PRICE_PROVIDER=priceil` | **Real prices** from PriceIL: about 2,000 real branches across Israel. Promotions and club discounts are **not** included (the source does not provide them). |
+| `PRICE_PROVIDER=mock` | **Demo mode**: made-up stores and prices, with promotions and loyalty-club discounts, in a few cities; no internet needed. The results page says "מצב דמו" and names the promotions and clubs as demo data; the Location page labels the demo clubs as demo data and lists the chains without club data, disabled, as "אין נתוני מועדון לרשת זו". |
+| `PRICE_PROVIDER=priceil` | **Real prices** from PriceIL: about 2,000 real branches across Israel. Promotions and club discounts are **not** included (the source does not provide them, [docs/CLUBS_DATA.md](docs/CLUBS_DATA.md)): every chain is `has_club_data: false` in `data/clubs.json`, the Location page says in one sentence that no chain has club data, and no club ever changes a price. |
 
 - **Rate limit:** PriceIL free plan, 20 requests per 60 s (500 with `PRICEIL_API_KEY`). The API sends at most 18 per rolling minute
   (`PRICEIL_RATE_LIMIT`), at most 2 at once, and queues the rest by priority instead of failing (see Architecture, request queue).
@@ -303,8 +306,8 @@ route 122–129 kB (+149 kB Leaflet on Results).
 | Saved baskets | Working | per account (anonymous accounts included) |
 | Location: GPS or address search | Working | Nominatim by default |
 | Ranking: price + travel cost | Working | single store that carries the whole basket; one combined score |
-| Loyalty clubs | **Demo only** | the real data source has no club prices |
-| Promotions | **Demo only** | the real data source has no promotions |
+| Loyalty clubs | Working (demo data only) | one rule for both modes: a club changes a price only at a chain with club data, only for members. Demo mode: 3 demo clubs, labelled as demo data. Real prices: no chain has club data (PriceIL supplies none), explained on the Location and results pages; no estimated discounts |
+| Promotions | Demo only | the real data source has no promotions; demo promotions are labelled as demo data |
 | Results map | Working | Leaflet + OpenStreetMap |
 | Store detail (per item) | Working | |
 | Account: register / login | Working | no logout button, no logged-in indicator |
@@ -335,9 +338,9 @@ Errors use `{ "error": { "code", "message" } }` with a stable code; the list and
 |---|---|---|
 | `GET /health`, `GET /status` | – | health check; store-data readiness, geocoding progress, price cache and refresh queue |
 | `GET /products/search?q=` | – | product autocomplete by name or barcode |
-| `GET /clubs`, `GET /settings` | – | loyalty clubs; user-adjustable setting ranges; comparison budget and whether streaming pays off (`compare.budgetMs`, `compare.streaming`) |
+| `GET /clubs`, `GET /settings` | – | `{ items, chains, demo }`: the clubs a user can choose (only of chains with club data), every chain with `clubData`, demo flag; user-adjustable setting ranges; comparison budget and whether streaming pays off (`compare.budgetMs`, `compare.streaming`) |
 | `GET /stores/near`, `GET /geocode?q=` | – | stores in a radius; address → coordinates |
-| `POST /baskets/compare` | – | basket + location + radius + preferences → ranked single-store options; `partial` + `pending` when the time budget runs out |
+| `POST /baskets/compare` | – | basket + location + radius + preferences → ranked single-store options; `partial` + `pending` when the time budget runs out; `meta.clubs` = `clubData` per chain in range |
 | `GET /compare/stream?q=` | – | the same comparison as Server-Sent Events: `progress` events (cached stores at once, then more), then `done` or `error`; `q` = the request as base64url JSON |
 | `POST /auth/anonymous`, `/auth/register`, `/auth/login` | – / Bearer | anonymous start; register (upgrades the anonymous account); login |
 | `GET/POST /baskets`, `GET/PUT/DELETE /baskets/:id` | Bearer | saved baskets |
@@ -351,3 +354,4 @@ Errors use `{ "error": { "code", "message" } }` with a stable code; the list and
 | 2026-12-01 | 1 | feature/01-safety-net | v0.1.0 | Time budget (8 s per PriceIL request, 15 s per comparison) with partial results; stable error codes shown in Hebrew; client timeouts; skeleton loaders; measure script; first-version screenshots. Real uncached compare 39.3 s → 15.0 s (partial, PriceIL flaky during the run); demo unchanged within noise |
 | 2026-12-01 | 1 (fix) | fix/early-partial-response | v0.1.1 | A comparison answers as soon as every store answered, failed once or is on the skip list; failing stores are retried in the background, yielding to users' requests; measure script measures true repeats; screenshots moved to docs/screenshots/v0. Real repeat compare 15.0 s → 12 ms (API), 15.1 s → 68 ms (UI, often partial); cold still 15 s (Phase 2) |
 | 2026-12-01 | 2 | feature/02-price-cache | v0.2.0 | Item-level price cache with stale-while-revalidate, prioritized request queue (18/min, tokens spent at send), background refresh by user value, streaming results, 14 kB less JS per page. Real repeat compare 15 ms with 40/40 stores priced (was 15 s partial); first store shown in 14 ms; cold still bounded at 15 s; max 17 PriceIL requests in any 60 s |
+| 2026-12-01 | 3 | feature/03-clubs-real-data | v0.3.0 | Research: PriceIL supplies no club or promotion data for any of its 31 chains (docs/CLUBS_DATA.md); data/clubs.json lists them all with has_club_data: false, no estimated discount rules. One applyClubPricing() for demo and real modes; meta.clubs and /v1/clubs report club data per chain (RESULT_VERSION 7). The club selector shows only chains with club data, explains the rest, and never shows an empty list; demo clubs labelled as demo data. TECHNICAL.md PriceIL section rewritten for the price cache flow |
