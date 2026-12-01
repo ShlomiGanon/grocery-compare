@@ -11,8 +11,9 @@
  * default COMPARE_RATE_LIMIT_MAX (30) allows, so start the measured API with e.g. COMPARE_RATE_LIMIT_MAX=1000 RATE_LIMIT_MAX=1000.
  * Root shortcut: pnpm measure -- --demo
  *
- * --real: every uncached comparison costs about 10 of the 20 requests PriceIL allows per minute on the free plan, so uncached
- * comparisons are limited to 3 and UI comparisons to 2 per action; with so few samples the p95 column is indicative only.
+ * --real: every uncached comparison costs about 10 of the 20 requests PriceIL allows per minute on the free plan, so first comparisons
+ * are limited to 3 areas and UI comparisons to 2 per action; with so few samples the p95 column is indicative only. The areas are
+ * fixed (Tel Aviv, Jerusalem, Haifa): the first run against a fresh server measures cold comparisons, a later run the same areas warm.
  * Each run reports the real HTTP requests the API made (meta.sourceCalls.networkRequests), which shows whether a run was really uncached.
  * The cold path is the "uncached" API row. Before the timed UI comparisons, the basket and radii the UI uses are compared through the
  * API until the answer is complete (at most 5 tries), so the UI rows measure repeats, as for a user who compared the same thing just before.
@@ -98,26 +99,63 @@ async function measureApi() {
   record('API: product search (first query, may hit the source)', search, MODE === 'real' ? 'one sample per query; a cache miss calls PriceIL' : '');
   if (!productIds.length) throw new Error('product search returned nothing; is the database set up?');
 
-  const places = (MODE === 'real' ? [...REAL_PLACES].sort(() => Math.random() - 0.5) : DEMO_PLACES).slice(0, UNCACHED_RUNS);
+  // fixed areas, so a later run measures the same areas once the price cache has warmed (the first run of a fresh server is cold)
+  const places = (MODE === 'real' ? REAL_PLACES : DEMO_PLACES).slice(0, UNCACHED_RUNS);
   const body = ([lat, lng]) => ({ items: productIds.map((productId) => ({ productId, qty: 1 })), location: { lat, lng }, radiusKm: 3, preferences: { clubs: [], distanceWeight: 0.5 }, topN: 5 });
+  /** how much of the area an answer covers: stores fully priced / stores in range, and whether it was partial */
+  const coverage = (rs) => {
+    const checked = rs.reduce((n, r) => n + (r.meta?.fullBasket?.checkedStores ?? 0), 0);
+    const inRange = rs.reduce((n, r) => n + (r.meta?.candidateStores ?? 0), 0);
+    const partial = rs.filter((r) => r.partial).length;
+    return `${partial} of ${rs.length} answers partial; stores priced ${checked} of ${inRange} in range`;
+  };
 
-  const uncached = [];
+  const first = [];
+  const firstAnswers = [];
   let requests = 0;
-  let partial = 0;
   for (const p of places) {
     const [ms, r] = await timed(() => api('POST', '/baskets/compare', body(p), token));
     if (r.status !== 200) throw new Error(`compare failed: HTTP ${r.status} ${JSON.stringify(r.json?.error ?? {})}`);
-    uncached.push(ms);
+    first.push(ms);
+    firstAnswers.push(r.json);
     requests += r.json.meta?.sourceCalls?.networkRequests ?? 0;
-    if (r.json.partial) partial++;
   }
-  // `partial` exists from v0.1.0 on (time budget): such answers hold only the stores priced in time
-  const partialNote = `${partial} of ${places.length} answers partial (time budget ran out)`;
-  record(`API: compare, ${productIds.length} items, uncached (new area each run)`, uncached, MODE === 'real' ? `limited to ${UNCACHED_RUNS} runs; ${requests} PriceIL requests in total; ${partialNote}` : `demo data: first compare per city; ${partialNote}`);
+  record(`API: compare, ${productIds.length} items, first comparison per area (${places.length} areas)`, first, `${MODE === 'real' ? `limited to ${UNCACHED_RUNS} runs; ${requests} PriceIL requests; ` : ''}${coverage(firstAnswers)}`);
 
-  const cached = [];
-  for (let i = 0; i < RUNS; i++) cached.push((await timed(() => api('POST', '/baskets/compare', body(places[0]), token)))[0]);
-  record(`API: compare, ${productIds.length} items, cached (same area again)`, cached);
+  const repeat = [];
+  const repeatAnswers = [];
+  for (let i = 0; i < RUNS; i++) {
+    const [ms, r] = await timed(() => api('POST', '/baskets/compare', body(places[0]), token));
+    repeat.push(ms);
+    repeatAnswers.push(r.json);
+  }
+  record(`API: compare, ${productIds.length} items, repeat (same area again)`, repeat, coverage(repeatAnswers));
+
+  // streaming: time until the first progress event that has a store in it (what the user sees first)
+  const stream = [];
+  for (const p of places) {
+    const t = performance.now();
+    const res = await fetch(`${API}/v1/compare/stream?q=${Buffer.from(JSON.stringify(body(p))).toString('base64url')}`);
+    if (!res.ok || !res.body) break; // a server older than v0.2.0 has no stream
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    let seen = null;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const block = buf.slice(0, i);
+        buf = buf.slice(i + 2);
+        const data = JSON.parse(/^data: (.*)$/m.exec(block)?.[1] ?? 'null');
+        if (seen === null && data?.options?.length) seen = performance.now() - t;
+      }
+    }
+    if (seen !== null) stream.push(seen);
+  }
+  record('API: stream, first store shown (GET /v1/compare/stream)', stream, stream.length ? `${stream.length} of ${places.length} areas showed a store` : 'no store in any stream (or no stream endpoint)');
   return { productQuery: QUERIES[0], place: places[0] };
 }
 
