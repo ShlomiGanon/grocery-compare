@@ -91,7 +91,7 @@ const cfgHandlers = (stores: Record<number, number[]>) => [
   },
 ];
 
-async function priceilCompare(stores: Record<number, number[]>, opts: { fail?: boolean; env?: Record<string, string>; delayTotal?: Record<number, number>; delayCompare?: number } = {}) {
+async function priceilCompare(stores: Record<number, number[]>, opts: { fail?: boolean; env?: Record<string, string>; delayTotal?: Record<number, number>; delayCompare?: number; before?: NonNullable<Parameters<typeof setup>[0]>['handlers'] } = {}) {
   // optional late answers: per-store /basket/total delays and a /basket/compare delay (ms)
   const delayed = cfgHandlers(stores).map((h) => (c: any) => {
     const r = h(c);
@@ -102,7 +102,7 @@ async function priceilCompare(stores: Record<number, number[]>, opts: { fail?: b
   });
   const s = setup({
     env: opts.env,
-    handlers: opts.fail ? [(c) => (c.path === '/basket/compare' ? { status: 503, json: { success: false, statusCode: 503, message: 'down', timestamp: 'x' } } : undefined), ...delayed] : delayed,
+    handlers: [...(opts.before ?? []), ...(opts.fail ? [(c: any) => (c.path === '/basket/compare' ? { status: 503, json: { success: false, statusCode: 503, message: 'down', timestamp: 'x' } } : undefined)] : []), ...delayed],
   });
   await s.stores.upsertStores([{ id: 'c', nameHe: 'רשת' }], Object.keys(stores).map((id, i) => ({ id, chainId: 'c', name: `s${id}`, address: 'x', city: 'פתח תקוה', lat: PT.lat + (i + 1) / 111.2, lng: PT.lng, precision: 'address' as const })));
   const app = await appFor(s);
@@ -201,6 +201,55 @@ describe('compare time budget: partial results instead of an endless wait', () =
     expect(body).toMatchObject({ partial: true, options: [] });
     expect(body.meta.notFoundNearby).toEqual([]);
     expect(body.meta.fullBasket.blockers).toEqual([]);
+    await app.close();
+  });
+
+  // the budget is a ceiling, not the normal response time: answer as soon as every store answered, failed once, or is on the skip list
+  const DOWN = { status: 503, json: { success: false, statusCode: 503, message: 'down', timestamp: 'x' } };
+  const LONG = { COMPARE_BUDGET_MS: '15000' };
+
+  it('responds as soon as every store resolved: one answers, one fails once (pending, retried in the background), long before the budget', async () => {
+    const failStore2 = (c: any) => (c.path === '/basket/total' && c.body.storeId === 2 ? DOWN : undefined);
+    const { app, req } = await priceilCompare({ 1: [101, 102], 2: [101, 102], 3: [101, 102] }, { env: LONG, delayTotal: { 3: 300 }, before: [failStore2] });
+    const t = performance.now();
+    const body = expectFull(await req());
+    const ms = performance.now() - t;
+    expect(ms).toBeGreaterThanOrEqual(250); // waited for the slow store that answers...
+    expect(ms).toBeLessThan(2000); // ...but not for the budget, nor for the failing store's retries
+    expect(body).toMatchObject({ partial: true, pending: ['2'] });
+    expect(body.options.map((o: any) => o.store.id).sort()).toEqual(['1', '3']);
+    await app.close();
+  });
+
+  it('a store on the skip list (every retry failed) does not hold up the next comparison and is not pending', async () => {
+    const failStore2 = (c: any) => (c.path === '/basket/total' && c.body.storeId === 2 ? DOWN : undefined);
+    const { s, app, req } = await priceilCompare({ 1: [101, 102], 2: [101, 102] }, { env: LONG, before: [failStore2] });
+    expectFull(await req());
+    await new Promise((r) => setTimeout(r, 50)); // the background retries of store 2 fail: it goes on the 60 s skip list
+    const t = performance.now();
+    const again = expectFull(await req());
+    expect(performance.now() - t).toBeLessThan(500);
+    expect(again).toMatchObject({ partial: false, pending: [] });
+    expect(again.options.map((o: any) => o.store.id)).toEqual(['1']);
+    expect(s.logs.some((l) => l.obj.cache === 'recent-failure')).toBe(true);
+    await app.close();
+  });
+
+  it('a store still being retried in the background from an earlier comparison makes the next one pending, not slower', async () => {
+    let store2Calls = 0;
+    // store 2: the first attempt fails, the retry hangs for 3 s (then succeeds)
+    const flaky = (c: any) => {
+      if (c.path !== '/basket/total' || c.body.storeId !== 2) return undefined;
+      return ++store2Calls === 1 ? DOWN : undefined;
+    };
+    const { app, req } = await priceilCompare({ 1: [101, 102], 2: [101, 102] }, { env: LONG, before: [flaky], delayTotal: { 2: 3000 } });
+    const first = expectFull(await req());
+    expect(first).toMatchObject({ partial: true, pending: ['2'] });
+    const t = performance.now();
+    const second = expectFull(await req()); // store 2's retry is still running
+    expect(performance.now() - t).toBeLessThan(500);
+    expect(second).toMatchObject({ partial: true, pending: ['2'] });
+    expect(store2Calls).toBe(2); // the second comparison joined the running retry instead of asking again
     await app.close();
   });
 

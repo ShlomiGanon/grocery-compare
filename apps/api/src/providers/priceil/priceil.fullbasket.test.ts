@@ -400,8 +400,9 @@ describe('stores that /basket/compare does not list are still asked (compare onl
     await seed(s);
     const app = await appFor(s);
     const p = await searchProduct(app, 'חלב', 'תנובה חלב 3%');
-    const res = await app.inject({ method: 'POST', url: '/v1/baskets/compare', payload: { items: [{ productId: p.id, qty: 1 }], location: PT, radiusKm: 10 } });
-    return { app, res };
+    const ask = () => app.inject({ method: 'POST', url: '/v1/baskets/compare', payload: { items: [{ productId: p.id, qty: 1 }], location: PT, radiusKm: 10 } });
+    const res = await ask();
+    return { app, res, ask };
   };
 
   it('a milk-only basket whose barcode no nearby store carries by exact barcode still finds the stores that sell milk under another barcode', async () => {
@@ -425,11 +426,18 @@ describe('stores that /basket/compare does not list are still asked (compare onl
     await app.close();
   });
 
-  it('when every breakdown fails the answer is an error, never a false "not found nearby"', async () => {
+  it('when every breakdown fails: first a partial answer (retries run in the background), then an error; never a false "not found nearby"', async () => {
     const s = setup({ handlers: base(() => ({ status: 503, json: { success: false, statusCode: 503, message: 'down', timestamp: 'x' } })) });
-    const { app, res } = await milk(s);
-    expect(res.statusCode).toBe(502);
-    expect(res.json().error.code).toBe('PROVIDER_UNAVAILABLE');
+    const { app, res, ask } = await milk(s);
+    // every store failed once: they are pending while the source retries them in the background
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ partial: true, options: [] });
+    expect(res.json().pending.length).toBeGreaterThan(0);
+    expect(res.json().meta.notFoundNearby).toEqual([]);
+    await new Promise((r) => setTimeout(r, 50)); // the background retries fail too: the stores go on the skip list
+    const again = await ask();
+    expect(again.statusCode).toBe(502);
+    expect(again.json().error.code).toBe('PROVIDER_UNAVAILABLE');
     await app.close();
   });
 });

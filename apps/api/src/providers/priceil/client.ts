@@ -30,6 +30,15 @@ export class PriceIlError extends Error {
   }
 }
 
+/** The first attempt of a call failed and it is being retried in the background (CallOptions.retryInBackground). */
+export class PriceIlRetryingError extends PriceIlError {
+  readonly retrying = true;
+  constructor(readonly firstError: unknown) {
+    super(firstError instanceof PriceIlError ? firstError.status : 0, `${firstError instanceof Error ? firstError.message : 'PriceIL request failed'}; retrying in the background`);
+    this.name = 'PriceIlRetryingError';
+  }
+}
+
 /**
  * Client-side rate limiter with token-bucket semantics (capacity N per window), made strict: it remembers when
  * each token was spent and a token only returns one full window later. So at most N requests are ever issued in ANY
@@ -152,6 +161,17 @@ export interface CallOptions {
    * again: a store whose breakdown keeps timing out must not hold up every following comparison for the whole time budget.
    */
   rememberFailureMs?: number;
+  /**
+   * Answer the caller after the FIRST attempt: when it fails and retries follow, the caller gets a PriceIlRetryingError at once
+   * while the retries go on in the background (a success fills the cache, a final failure the rememberFailureMs list). Used for
+   * store breakdowns, so a failing store never keeps a user's comparison waiting through several timeouts.
+   */
+  retryInBackground?: boolean;
+}
+
+interface InFlight<T> {
+  first: Promise<T>;
+  final: Promise<T>;
 }
 
 type Envelope<T> = { success: true; data: T; timestamp: string } | { success: false; statusCode: number; message: string; timestamp: string };
@@ -175,7 +195,7 @@ export class PriceIlClient {
   private readonly random: () => number;
   private readonly now: () => number;
   /** cacheable calls in flight, by cache key: an identical call joins the running one instead of queueing a second request */
-  private readonly inflight = new Map<string, Promise<unknown>>();
+  private readonly inflight = new Map<string, InFlight<unknown>>();
   /** recent failures of calls that asked for it (rememberFailureMs), by cache key */
   private readonly failures = new Map<string, { until: number; error: unknown }>();
 
@@ -249,28 +269,38 @@ export class PriceIlClient {
       throw failed.error;
     }
     this.failures.delete(key);
-    const running = this.inflight.get(key) as Promise<T> | undefined;
+    const running = this.inflight.get(key) as InFlight<T> | undefined;
     if (running) {
       this.o.log?.info({ priceil: true, method, endpoint, cache: 'joined', ...extra }, `priceil ${method} ${endpoint} joined the request in flight`);
-      return running;
+      return opts.retryInBackground ? running.first : running.final;
     }
-    const p = this.send<T>(method, path, opts, started, endpoint, extra);
-    this.inflight.set(key, p);
-    try {
-      return await p;
-    } catch (e) {
-      if (opts.rememberFailureMs) {
-        if (this.failures.size > 1000) for (const [k, f] of this.failures) if (f.until <= this.now()) this.failures.delete(k);
-        this.failures.set(key, { until: this.now() + opts.rememberFailureMs, error: e });
-      }
-      throw e;
-    } finally {
-      this.inflight.delete(key);
-    }
+
+    // `first` settles with the first attempt: its answer, or (when that attempt failed and retries follow) a PriceIlRetryingError.
+    // `final` is the whole call with every retry. Callers that set retryInBackground only wait for `first`.
+    let settleFirst!: { resolve: (v: T) => void; reject: (e: unknown) => void };
+    const first = new Promise<T>((resolve, reject) => (settleFirst = { resolve, reject }));
+    first.catch(() => undefined); // nobody may be waiting for it
+    const final = this.send<T>(method, path, opts, started, endpoint, extra, (err) => settleFirst.reject(new PriceIlRetryingError(err)));
+    final.then(settleFirst.resolve, settleFirst.reject); // no-ops when `first` already settled
+    this.inflight.set(key, { first, final });
+    void final
+      .then(
+        () => undefined,
+        (e) => {
+          if (!opts.rememberFailureMs) return;
+          if (this.failures.size > 1000) for (const [k, f] of this.failures) if (f.until <= this.now()) this.failures.delete(k);
+          this.failures.set(key, { until: this.now() + opts.rememberFailureMs, error: e });
+        },
+      )
+      .then(() => this.inflight.delete(key));
+    return opts.retryInBackground ? first : final;
   }
 
-  /** one logical call: rate limit, concurrency slot, timeout, retries with backoff; caches the answer when asked */
-  private async send<T>(method: 'GET' | 'POST', path: string, opts: CallOptions, started: number, endpoint: string, extra: Record<string, unknown>): Promise<T> {
+  /**
+   * one logical call: rate limit, concurrency slot, timeout, retries with backoff; caches the answer when asked.
+   * `onRetry` is called once, when the first attempt failed and a retry follows.
+   */
+  private async send<T>(method: 'GET' | 'POST', path: string, opts: CallOptions, started: number, endpoint: string, extra: Record<string, unknown>, onRetry?: (err: unknown) => void): Promise<T> {
     const cache = this.o.cache;
     const url = new URL(path.replace(/^\//, ''), this.o.baseUrl.replace(/\/?$/, '/'));
     for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined) url.searchParams.set(k, String(v));
@@ -323,6 +353,7 @@ export class PriceIlClient {
         release();
       }
       if (attempt === this.o.maxRetries) break;
+      if (attempt === 0) onRetry?.(lastErr);
       const backoff = this.o.baseDelayMs * 2 ** attempt * (0.5 + this.random() * 0.5);
       const wait = Math.max(backoff, retryAfterMs);
       this.o.log?.warn({ priceil: true, method, endpoint, status, reason: reason || undefined, attempt: attempt + 1, retryInMs: Math.round(wait) }, `priceil ${method} ${endpoint} ${status || `network error (${reason})`}; retrying`);
