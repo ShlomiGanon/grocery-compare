@@ -453,3 +453,28 @@ describe('stores that /basket/compare does not list are still asked (compare onl
     await app.close();
   });
 });
+
+describe('ranking modes and partial stores cost no price-source request', () => {
+  it('the same comparison in every mode, with partial stores on or off, sends exactly the same requests to PriceIL', async () => {
+    const cfg: Record<number, StoreCfg> = {
+      1: { km: 1, items: { 101: { price: 3 } } }, // partial
+      2: { km: 2, items: { 101: { price: 12 }, 102: { price: 8 } } },
+      3: { km: 4, items: { 101: { price: 10 }, 102: { price: 9 } } },
+      4: { km: 6, items: { 102: { price: 5 } } }, // partial
+    };
+    const requests: string[][] = [];
+    const orders: string[][] = [];
+    for (const show of ['true', 'false'])
+      for (const rankingMode of ['cheapest', 'nearest', 'balanced']) {
+        const w = world(cfg, { SHOW_PARTIAL_STORES: show });
+        const { body } = await run(w, cfg, { preferences: { rankingMode } });
+        requests.push(w.s.fake.calls.map((c: any) => `${c.method} ${c.path} ${c.body?.storeId ?? ''}`).sort());
+        orders.push(body.options.map((o: any) => o.store.id));
+      }
+    for (const r of requests) expect(r).toEqual(requests[0]);
+    expect(requests[0].length).toBeGreaterThan(0);
+    // what changes is only the order and whether the partial group is listed
+    // cheapest: 3 (₪19) before 2 (₪20); nearest: 2 (2 km) before 3 (4 km); balanced with distanceWeight 0 = by price
+    expect(orders).toEqual([['3', '2', '1', '4'], ['2', '3', '1', '4'], ['3', '2', '1', '4'], ['3', '2'], ['2', '3'], ['3', '2']]);
+  });
+});
