@@ -1,4 +1,4 @@
-# Screenshots — first version (v0.0.0)
+# Screenshots — v0 (first version, v0.0.0)
 
 Every page of the app as it was before the improvement phases, captured on 2026-12-01 from a production build of tag `v0.0.0`,
 with real prices (PriceIL) and the location set to central Jerusalem. Each page in two sizes: `-mobile` (390×844) and `-desktop` (1280×800).

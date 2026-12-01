@@ -14,6 +14,8 @@
  * --real: every uncached comparison costs about 10 of the 20 requests PriceIL allows per minute on the free plan, so uncached
  * comparisons are limited to 3 and UI comparisons to 2 per action; with so few samples the p95 column is indicative only.
  * Each run reports the real HTTP requests the API made (meta.sourceCalls.networkRequests), which shows whether a run was really uncached.
+ * The cold path is the "uncached" API row. Before the timed UI comparisons, the basket and radii the UI uses are compared through the
+ * API until the answer is complete (at most 5 tries), so the UI rows measure repeats, as for a user who compared the same thing just before.
  */
 import { chromium } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
@@ -124,6 +126,34 @@ const lcpInit = () => {
   new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lcp = e.startTime; }).observe({ type: 'largest-contentful-paint', buffered: true });
 };
 
+/** types a query and waits for ITS search answer to be rendered (the search is debounced: the list on screen may still be the previous query's) */
+async function search(page, q) {
+  await page.fill('input[type=search]', ''); // the same text again would not start a new search
+  const answer = page.waitForResponse((r) => r.url().includes('/v1/products/search') && new URL(r.url()).searchParams.get('q') === q);
+  await page.fill('input[type=search]', q);
+  await answer;
+  await page.waitForTimeout(50);
+}
+
+/**
+ * Compares the basket the UI holds (read from the app's saved state) through the API until the answer is complete (not partial), at
+ * most 5 times: the timed UI comparisons that follow are then repeats, as for a user who compared the same thing a moment ago.
+ */
+async function warm(page, radii) {
+  const st = await page.evaluate(() => JSON.parse(localStorage.getItem('gc_state_v1') || '{}'));
+  const { json: auth } = await api('POST', '/auth/anonymous', {});
+  const tries = [];
+  for (const radiusKm of radii) {
+    let n = 0;
+    for (; n < 5; n++) {
+      const r = await api('POST', '/baskets/compare', { items: st.basket.map((l) => ({ productId: l.productId, qty: l.qty })), location: { lat: st.location.lat, lng: st.location.lng }, radiusKm, preferences: { clubs: [], distanceWeight: 0.5 }, topN: 5 }, auth.token);
+      if (r.status === 200 && !r.json.partial) break;
+    }
+    tries.push(`${radiusKm} km: ${n < 5 ? `complete after ${n + 1}` : 'still partial after 5'}`);
+  }
+  return tries.join(', ');
+}
+
 /** waits until a comparison started by `trigger` has finished and its outcome is on screen */
 async function compareFromLocation(page, trigger) {
   const t = performance.now();
@@ -147,7 +177,7 @@ async function measureUi({ productQuery, place }) {
   const add = [];
   const remove = [];
   await page.goto(WEB + '/');
-  await page.fill('input[type=search]', productQuery);
+  await search(page, productQuery);
   await page.waitForSelector('ul.list li button:has-text("הוספה")');
   for (let i = 0; i < RUNS; i++) {
     let t = performance.now();
@@ -164,7 +194,7 @@ async function measureUi({ productQuery, place }) {
 
   // build the measuring basket
   for (const q of QUERIES) {
-    await page.fill('input[type=search]', q);
+    await search(page, q);
     await page.waitForSelector('ul.list li button:has-text("הוספה"), ul.list li button:has-text("בסל")');
     const btn = page.locator('ul.list li button:has-text("הוספה")').first();
     if (await btn.count()) await btn.click();
@@ -181,6 +211,9 @@ async function measureUi({ productQuery, place }) {
   }
   record('UI: set location with GPS (tap → selected)', loc, 'browser geolocation is emulated');
 
+  // the UI comparisons below repeat what was just compared: warm exactly that basket and those radii first
+  const warmNote = await warm(page, [4, 6]);
+
   // radius change + compare → results on screen
   const radius = [];
   for (let i = 0; i < UI_COMPARE_RUNS; i++) {
@@ -189,7 +222,7 @@ async function measureUi({ productQuery, place }) {
     await page.locator('input[type=range]').first().fill(String(4 + (i % 2) * 2));
     radius.push(await compareFromLocation(page, () => page.click('button:has-text("השוואת חנויות")')));
   }
-  record('UI: change radius + compare (tap → results shown)', radius, MODE === 'real' ? `limited to ${UI_COMPARE_RUNS} runs` : '');
+  record('UI: change radius + compare (tap → results shown)', radius, `${MODE === 'real' ? `limited to ${UI_COMPARE_RUNS} runs; ` : ''}warmed (${warmNote})`);
 
   // club toggle + compare (clubs exist only in demo data)
   const club = [];
@@ -208,7 +241,7 @@ async function measureUi({ productQuery, place }) {
   const refresh = [];
   await page.goto(WEB + '/results');
   for (let i = 0; i < RUNS; i++) refresh.push(await compareFromLocation(page, () => page.click('button:has-text("רענון")')));
-  record('UI: compare again, cached (tap "רענון" → results shown)', refresh);
+  record('UI: compare again, cached (tap "רענון" → results shown)', refresh, `warmed (${warmNote})`);
 
   // page loads (largest contentful paint), with the state built above in localStorage
   for (const [route, label] of [['/', 'basket'], ['/location', 'location'], ['/results', 'results (saved result)'], ['/store/0', 'store detail'], ['/account', 'account']]) {

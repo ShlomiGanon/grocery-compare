@@ -407,7 +407,7 @@ export class PriceIlProvider implements BasketPriceProvider {
   /** Per-item breakdown for ONE store. `fallback`: null = exact barcode, "name" = matched by name, "chain" = price borrowed from another branch of the chain. */
   async basketTotal(storeId: string, refs: BasketRef[]): Promise<BasketTotal> {
     const sid = Number(storeId);
-    const r = await this.o.client.post<WireTotal>('/basket/total', { storeId: sid, ...split(refs) }, { cache: { key: `priceil:total:${sid}:${refKey(refs)}`, ttl: this.o.ttl.basket }, rememberFailureMs: BREAKDOWN_FAILURE_MS });
+    const r = await this.o.client.post<WireTotal>('/basket/total', { storeId: sid, ...split(refs) }, { cache: { key: `priceil:total:${sid}:${refKey(refs)}`, ttl: this.o.ttl.basket }, rememberFailureMs: BREAKDOWN_FAILURE_MS, retryInBackground: true });
     const items: BasketTotal['items'] = [];
     for (const it of r.items ?? []) {
       const price = toNumber(it.price);

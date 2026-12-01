@@ -8,12 +8,13 @@ the preferences, and shows the result.
 Detailed technical reference (comparison rules, store placement, data-quality notes, every setting): [docs/TECHNICAL.md](docs/TECHNICAL.md).
 System audit this improvement plan is based on: [docs/SYSTEM_DISCOVERY_REPORT.md](docs/SYSTEM_DISCOVERY_REPORT.md).
 Out-of-scope items: [docs/BACKLOG.md](docs/BACKLOG.md). API error codes: [docs/ERROR_CODES.md](docs/ERROR_CODES.md).
-Screenshots of every page before the improvements: [screen shots/first version](<screen shots/first version/README.md>).
+Screenshots of every page before the improvements: [docs/screenshots/v0](docs/screenshots/v0/README.md).
 
 ## Status
 
-Current version: **v0.1.0 (Phase 1)** — a comparison never waits longer than a 15 s budget (partial results instead), every request
-has a timeout, and every error is shown in Hebrew. See the Phase log below.
+Current version: **v0.1.1 (Phase 1 + fix)** — a comparison answers as soon as every store has answered, failed once or is known
+to be failing, and never waits longer than a 15 s budget (partial results instead); every request has a timeout, and every error is
+shown in Hebrew. See the Phase log below.
 
 ## Architecture
 
@@ -26,9 +27,10 @@ has a timeout, and every error is shown in Hebrew. See the Phase log below.
 - **Cache:** in-process LRU (default) or Redis when `REDIS_URL` is set.
 - **Background:** no queue. An in-process store sync downloads the branch list on start and every 24 h and geocodes store addresses
   in the background. Prices are fetched **live during each comparison** and cached for 15 minutes.
-- **Time limits:** each PriceIL request times out after 8 s (`PRICEIL_TIMEOUT_MS`); a comparison waits at most 15 s
-  (`COMPARE_BUDGET_MS`) and then answers with the stores priced so far (`partial: true`, `pending: [store ids]`), while the unanswered
-  requests keep filling the cache. The web app waits the budget + 5 s, then shows a Hebrew timeout message with a retry button.
+- **Time limits:** each PriceIL request times out after 8 s (`PRICEIL_TIMEOUT_MS`). A comparison answers as soon as every store has
+  answered, failed once, or is on the 60 s skip list; a store that failed once is retried in the background, never inside the user's
+  request. 15 s (`COMPARE_BUDGET_MS`) is only the ceiling: then it answers with the stores priced so far. Stores without a final
+  answer are listed as `pending` with `partial: true`. The web app waits the budget + 5 s, then shows a Hebrew timeout message with a retry button.
 - **External services:** price provider **PriceIL** (`https://api.priceil.dev`, free plan, **20 requests/minute**); geocoding
   **Nominatim/OpenStreetMap** (or Google Geocoding with a key); map tiles from OpenStreetMap.
 - **Tests:** Vitest (API, `apps/api`), Playwright end-to-end (`apps/e2e`). **Mobile:** none yet (`apps/mobile` holds only a plan).
@@ -156,7 +158,7 @@ apps/e2e        Playwright end-to-end tests
 apps/mobile     Plan for a future mobile app
 packages/shared Request/response schemas shared by the API and the website
 docs            TECHNICAL.md, SYSTEM_DISCOVERY_REPORT.md, ERROR_CODES.md, BACKLOG.md, openapi.json
-screen shots    screenshots of every page, one folder per version (first version = v0.0.0)
+docs/screenshots  screenshots of every page, one folder per version (v0 = the first version, v0.0.0)
 ```
 
 ## Environment variables
@@ -191,10 +193,13 @@ The most important ones:
 | `PRICE_PROVIDER=priceil` | **Real prices** from PriceIL: about 2,000 real branches across Israel. Promotions and club discounts are **not** included (the source does not provide them). |
 
 - **Rate limit:** PriceIL free plan, 20 requests per 60 s (500 with `PRICEIL_API_KEY`). The API queues requests (at most 2 in flight) instead of failing.
-  Identical requests in flight are shared, and a store breakdown that failed after all retries is skipped for 60 s.
-- **Time budget:** a comparison answers within `COMPARE_BUDGET_MS` (15 s). On a cold cache or when PriceIL throttles, the answer is
-  partial (`partial: true`, `pending` store ids) and the results page says so with a refresh button; the pending requests keep running,
-  so a refresh a little later is complete. Partial answers never call an item "not found nearby".
+  Identical requests in flight are shared. A store breakdown whose first attempt fails is retried in the background (those retries go
+  only while a quarter of the window stays free, so they never hold up users' requests), and one that failed after all retries is
+  skipped for 60 s.
+- **Time budget:** a comparison answers as soon as every store resolved (answered, failed once, or skipped); `COMPARE_BUDGET_MS`
+  (15 s) is the ceiling. On a cold cache, with failing stores or when PriceIL throttles, the answer is partial (`partial: true`,
+  `pending` store ids) and the results page says so with a refresh button; the pending requests keep running, so a refresh a little
+  later is complete. Partial answers never call an item "not found nearby".
   A cold comparison uses about 6–13 requests.
 - **Cache TTLs:** basket comparisons and store breakdowns 15 min; product searches 1 h; product details 24 h; store-address geocodes permanently (SQLite).
 - **Refresh:** branches are re-synced on start and every 24 h. Prices are not stored; they are fetched during each comparison.
@@ -212,31 +217,32 @@ indicative only. Map tiles are not timed.
 
 Command: `pnpm measure -- --demo --api <api url> --web <web url>` (or `--real`).
 
-| Action | Baseline v0.0.0 — demo | Baseline v0.0.0 — real | v0.1.0 — demo | v0.1.0 — real | How measured |
-|---|---|---|---|---|---|
-| Product search (API) | 6 / 13 ms (3) | 2.24 / 2.34 s (3, cache miss) | 13 / 14 ms | 2.54 / 2.78 s | measure.mjs |
-| Compare 3 items, uncached (API) | 30 / 56 ms (8) | **39.3 / 49.1 s** (3; 31 PriceIL requests) | 23 / 55 ms | **15.0 / 15.0 s** (3, all partial) | measure.mjs |
-| Compare 3 items, cached (API) | 13 / 17 ms (10) | 14 / 16 ms (5) | 16 / 20 ms | 15.0 / 15.0 s (5, partial; see note) | measure.mjs |
-| Add product to basket (tap → line shown) | 59 / 157 ms (10) | 54 / 98 ms (5) | 60 / 115 ms | 56 / 80 ms | measure.mjs |
-| Remove product (tap → line gone) | 54 / 69 ms (10) | 58 / 61 ms (5) | 60 / 73 ms | 45 / 55 ms | measure.mjs |
-| Set location with GPS (tap → selected) | 67 / 151 ms (10) | 65 / 160 ms (5) | 93 / 242 ms | 52 / 130 ms | measure.mjs |
-| Change radius + compare (tap → results shown) | 157 / 269 ms (10) | 134 ms / **25.6 s** (2) | 217 / 320 ms | 15.1 / 15.1 s (2) | measure.mjs |
-| Toggle a loyalty club + compare | 144 / 186 ms (10) | n/a (no clubs in real data) | 203 / 280 ms | n/a | measure.mjs |
-| Compare again, cached (tap "רענון" → results) | 117 / 165 ms (10) | 144 / 213 ms (5) | 174 / 341 ms | 15.1 / 15.2 s (5, partial) | measure.mjs |
-| Page load `/` (LCP) | 92 / 100 ms | 76 / 108 ms | 84 / 152 ms | 56 / 68 ms | measure.mjs |
-| Page load `/location` (LCP) | 100 / 120 ms | 88 / 108 ms | 92 / 116 ms | 68 / 104 ms | measure.mjs |
-| Page load `/results`, saved result (LCP) | 208 / 232 ms | 160 / 168 ms | 212 / 256 ms | 128 / 128 ms | measure.mjs |
-| Page load `/store/0` (LCP) | 184 / 288 ms | 136 / 160 ms | 184 / 276 ms | 116 / 132 ms | measure.mjs |
-| Page load `/account` (LCP) | 92 / 104 ms | 64 / 76 ms | 88 / 108 ms | 56 / 68 ms | measure.mjs |
+| Action | Baseline v0.0.0 — demo | Baseline v0.0.0 — real | v0.1.0 — real | **Current v0.1.1 — demo** | **Current v0.1.1 — real** | How measured |
+|---|---|---|---|---|---|---|
+| Product search (API) | 6 / 13 ms (3) | 2.24 / 2.34 s (3, cache miss) | 2.54 / 2.78 s | 6 / 12 ms | 2.24 / 2.42 s | measure.mjs |
+| Compare 3 items, uncached (API) | 30 / 56 ms (8) | **39.3 / 49.1 s** (3; 31 PriceIL requests) | 15.0 / 15.0 s (all partial) | 9 / 31 ms | **15.0 / 15.0 s** (3, all partial) | measure.mjs |
+| Compare 3 items, repeat (API) | 13 / 17 ms (10) | 14 / 16 ms (5) | 15.0 / 15.0 s (partial) | 8 / 13 ms | **12 / 15 ms** (5) | measure.mjs |
+| Add product to basket (tap → line shown) | 59 / 157 ms (10) | 54 / 98 ms (5) | 56 / 80 ms | 57 / 72 ms | 54 / 85 ms | measure.mjs |
+| Remove product (tap → line gone) | 54 / 69 ms (10) | 58 / 61 ms (5) | 45 / 55 ms | 43 / 54 ms | 45 / 58 ms | measure.mjs |
+| Set location with GPS (tap → selected) | 67 / 151 ms (10) | 65 / 160 ms (5) | 52 / 130 ms | 49 / 117 ms | 50 / 133 ms | measure.mjs |
+| Change radius + compare, repeat (tap → results shown) | 157 / 269 ms (10) | 134 ms / **25.6 s** (2) | 15.1 / 15.1 s | 117 / 240 ms | **115 / 115 ms** (2) | measure.mjs, warmed |
+| Toggle a loyalty club + compare | 144 / 186 ms (10) | n/a (no clubs in real data) | n/a | 126 / 156 ms | n/a | measure.mjs |
+| Compare again (tap "רענון" → results) | 117 / 165 ms (10) | 144 / 213 ms (5) | 15.1 / 15.2 s | 100 / 154 ms | **68 / 121 ms** (5) | measure.mjs, warmed |
+| Page load `/` (LCP) | 92 / 100 ms | 76 / 108 ms | 56 / 68 ms | 60 / 72 ms | 56 / 64 ms | measure.mjs |
+| Page load `/location` (LCP) | 100 / 120 ms | 88 / 108 ms | 68 / 104 ms | 68 / 76 ms | 68 / 72 ms | measure.mjs |
+| Page load `/results`, saved result (LCP) | 208 / 232 ms | 160 / 168 ms | 128 / 128 ms | 140 / 148 ms | 96 / 112 ms | measure.mjs |
+| Page load `/store/0` (LCP) | 184 / 288 ms | 136 / 160 ms | 116 / 132 ms | 112 / 140 ms | 116 / 120 ms | measure.mjs |
+| Page load `/account` (LCP) | 92 / 104 ms | 64 / 76 ms | 56 / 68 ms | 60 / 76 ms | 56 / 68 ms | measure.mjs |
 
-**Reading the v0.1.0 real-data column.** It was measured on 2026-12-01 13:15 UTC while PriceIL was unreliable: of 62 store breakdowns
-requested, 32 timed out or returned HTTP 500. No comparison now takes longer than the 15 s budget (baseline: 39–49 s uncached, up to
-minutes when the source throttles), and each answer shows the stores priced so far. The cost: repeat comparisons of the same area stay
-partial at 15 s while a failing store is still being retried (5 attempts × 8 s ≈ 45 s before it counts as failed); coverage grew
-from 0 to 8 of 10 stores across the repeats. The baseline 14 ms "cached" figure was measured on a run where every store answered;
-with failing stores the old code waited for every retry. Making repeats fast under these conditions is Phase 2 (background price
-cache and queue). The demo column moves within run-to-run noise (GPS location set, which Phase 1 did not touch, moved by 26 ms);
-browser comparisons are about 50 ms slower at p50, from the skeleton placeholders and the one-time settings read for the timeout.
+**Reading the real-data columns.** v0.1.0 (measured 2026-12-01 13:15 UTC, PriceIL failing about half of the store requests) capped every
+comparison at the 15 s budget, but a repeat also waited the full budget while a failing store was retried. v0.1.1 (measured 14:05 UTC)
+answers as soon as every store has answered, failed once or is on the skip list: repeats take 12 ms in the API and 68–115 ms in the
+browser, versus 15 s in v0.1.0. They are often **partial**: on the free plan only 11 store breakdowns succeeded during the whole run, so
+stores that had not answered yet are listed as pending (the warm-up never reached a complete answer in 5 tries). A **cold** comparison
+still ends at the 15 s ceiling: its requests wait in the 20-per-minute queue behind requests of earlier comparisons (see docs/BACKLOG.md;
+Phase 2). The baseline 14 ms repeat was measured on a run where every store answered; with failing stores the old code waited for every
+retry. From v0.1.1 the UI rows are measured as true repeats (the script warms the exact basket and radii first; v0.1.0 UI rows were
+partly cold because of a basket mismatch in the script).
 
 Earlier numbers from the system audit ([docs/SYSTEM_DISCOVERY_REPORT.md](docs/SYSTEM_DISCOVERY_REPORT.md)): real-data compare median 11.7 s,
 max 59.7 s (server log, 9 requests); cold home page on a throttled phone (4× CPU, 1.6 Mbps): LCP 864 ms; first-load JavaScript per
@@ -259,7 +265,7 @@ route 122–129 kB (+149 kB Leaflet on Results).
 | Error messages | Working | Hebrew text for every error code, generic Hebrew fallback ([docs/ERROR_CODES.md](docs/ERROR_CODES.md)) |
 | Preferences sync across devices | **Not working** | saved to the server, never read back |
 | Auto-refresh when settings change | Not implemented | press "השוואת חנויות" again |
-| Timeouts / partial results | Working | 8 s per PriceIL request, 15 s per comparison, client waits budget + 5 s; partial-results banner; skeleton loaders |
+| Timeouts / partial results | Working | answers as soon as every store resolved; 8 s per PriceIL request, 15 s ceiling per comparison, failing stores retried in the background; client waits budget + 5 s; partial-results banner; skeleton loaders |
 | Ranking modes, partial baskets | Not implemented | planned for Phase 4 |
 | Mobile app | Not implemented | plan in `apps/mobile/README.md` |
 
@@ -294,3 +300,4 @@ Errors use `{ "error": { "code", "message" } }` with a stable code; the list and
 |---|---|---|---|---|
 | 2026-12-01 | 0 | main | v0.0.0 | Baseline import into git; no application changes. Real-data compare median 11.7 s (max 59.7 s); demo compare p50 9–21 ms |
 | 2026-12-01 | 1 | feature/01-safety-net | v0.1.0 | Time budget (8 s per PriceIL request, 15 s per comparison) with partial results; stable error codes shown in Hebrew; client timeouts; skeleton loaders; measure script; first-version screenshots. Real uncached compare 39.3 s → 15.0 s (partial, PriceIL flaky during the run); demo unchanged within noise |
+| 2026-12-01 | 1 (fix) | fix/early-partial-response | v0.1.1 | A comparison answers as soon as every store answered, failed once or is on the skip list; failing stores are retried in the background, yielding to users' requests; measure script measures true repeats; screenshots moved to docs/screenshots/v0. Real repeat compare 15.0 s → 12 ms (API), 15.1 s → 68 ms (UI, often partial); cold still 15 s (Phase 2) |

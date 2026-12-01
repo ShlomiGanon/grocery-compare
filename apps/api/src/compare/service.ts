@@ -195,7 +195,12 @@ export class CompareService {
     meta.sourceCalls = collected.calls;
     const progress = { partial: collected.partial, pending: collected.pending };
     if (collected.partial)
-      this.deps.log?.warn({ budgetMs: config.COMPARE_BUDGET_MS, pricedStores: collected.checked.length, pendingStores: collected.pending.length }, 'compare time budget ran out; answering with the stores priced so far');
+      this.deps.log?.warn(
+        { budgetMs: config.COMPARE_BUDGET_MS, budgetRanOut: budget.expired(), pricedStores: collected.checked.length, pendingStores: collected.pending.length },
+        budget.expired()
+          ? 'compare time budget ran out; answering with the stores priced so far'
+          : 'compare answered early with partial results; pending stores are retried in the background',
+      );
     // everything below about "the stores around you" (not found nearby, full-basket counts, blockers) is about LOCATED stores only
     const checkedUnlocated = collected.checked.filter((c) => c.store.locationPrecision === 'unknown');
     const checkedLocated = collected.checked.filter((c) => c.store.locationPrecision !== 'unknown');
@@ -330,17 +335,28 @@ export class CompareService {
     const calls = { compare: 0, totals: 0, productDetails: 0, networkRequests: 0 };
     const pending: string[] = [];
     let timedOut = false;
+    /** some store has not given its final answer yet: the budget ran out, or its first attempt failed and it is retried in the background */
+    const outstanding = () => timedOut || pending.length > 0;
     const finish = (c: Omit<Collected, 'calls' | 'partial' | 'pending'>): Collected => ({
       ...c,
       calls: { ...calls, networkRequests: (source.requestCount?.() ?? 0) - requestsBefore },
-      partial: timedOut,
+      partial: outstanding(),
       pending,
     });
-    /** a store breakdown within the budget: undefined when the budget ran out first (the store is then pending) */
+    /**
+     * A store breakdown within the budget. undefined = the store is pending: the budget ran out first, or its first attempt failed and
+     * the source is retrying it in the background (the comparison answers without waiting for those retries; the next one gets the
+     * result from the cache, or skips the store if every retry failed). Other errors are thrown: the store is skipped.
+     */
     const breakdown = async (s: StoreInfo, refsToPrice: BasketRef[]) => {
-      const r = await budget.race(source.basketTotal(s.id, refsToPrice));
-      if (r.done) return r.value;
-      timedOut = true;
+      try {
+        const r = await budget.race(source.basketTotal(s.id, refsToPrice));
+        if (r.done) return r.value;
+        timedOut = true;
+      } catch (e) {
+        if (!(e as { retrying?: boolean })?.retrying) throw e;
+        log?.info?.({ storeId: s.id }, 'basket total failed once; retried in the background, store pending');
+      }
       pending.push(s.id);
       return undefined;
     };
@@ -433,10 +449,10 @@ export class CompareService {
           else notFound.delete(id);
         }
     }
-    // do not claim "not found" when nothing could be checked; running out of time is not a failure (the answer is partial)
-    if (!fetched.size && calls.totals > 0 && !timedOut) throw new ProviderUnavailableError('the price source did not answer any basket breakdown');
+    // do not claim "not found" when nothing could be checked; stores still outstanding are not a failure (the answer is partial)
+    if (!fetched.size && calls.totals > 0 && !outstanding()) throw new ProviderUnavailableError('the price source did not answer any basket breakdown');
     // an item missing at every store that answered may still be at a store that has not: keep it in the comparison
-    if (timedOut) for (const id of maybeNotFound) if (refIds.has(id)) notFound.delete(id);
+    if (outstanding()) for (const id of maybeNotFound) if (refIds.has(id)) notFound.delete(id);
     const locatedFetched = [...fetched.values()];
     // stores with no known location (asked for by the user): priced AFTER the search above, with their own small call budget, so they
     // never take a breakdown slot from a store whose distance is known; they do not decide "not found nearby"
@@ -468,7 +484,7 @@ export class CompareService {
     const implausible = dropImplausibleBorrowed([...fetched.values()].map((f) => f.found), borrowedRatio);
     if (implausible) {
       log?.info?.({ implausibleBorrowed: implausible }, `${implausible} borrowed prices far above what the stores charge were treated as missing`);
-      if (!timedOut) for (const id of maybeNotFound) if (locatedFetched.every((f) => !f.found.has(id))) notFound.add(id);
+      if (!outstanding()) for (const id of maybeNotFound) if (locatedFetched.every((f) => !f.found.has(id))) notFound.add(id);
     }
     log?.info?.(
       { nationwideStores: rows.length, inRange: inRange.length, unlistedCandidates: unlisted.length, skippedKnownIncomplete, chainsInRange: chainsInRange.size, chainsPriced: triedChains.size, breakdownsRequested: calls.totals, fullBasket: completeCount() },
