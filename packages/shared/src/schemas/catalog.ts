@@ -81,6 +81,10 @@ export const SettingsResponseSchema = z.object({
   }),
   unlocatedStores: z.object({ maxPerComparison: z.number().int() }),
   /** the server answers a comparison within about budgetMs (partial results when it runs out); clients size their timeout from it */
-  compare: z.object({ budgetMs: z.number().int() }),
+  compare: z.object({
+    budgetMs: z.number().int(),
+    /** true when prices are fetched live (real data): GET /v1/compare/stream then shows stores as they arrive */
+    streaming: z.boolean().default(false),
+  }),
 });
 export type SettingsResponse = z.infer<typeof SettingsResponseSchema>;

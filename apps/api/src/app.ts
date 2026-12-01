@@ -40,6 +40,7 @@ import {
 import type { PriceDataService } from './cache/price-data';
 import { CompareService, ProviderUnavailableError } from './compare/service';
 import { PriceIlError } from './providers/priceil/client';
+import { isBasketProvider } from './providers/price-provider';
 import { validateCompareResponse } from '@grocery/shared';
 import type { Env } from './config/env';
 import { borrowedRatioProblem, publicSettings } from './config/settings';
@@ -149,7 +150,8 @@ export async function buildApp(deps: AppDeps) {
   const secured = { security: [{ bearer: [] }] };
   const errs = { 400: ErrorResponseSchema, 401: ErrorResponseSchema };
 
-  const settings = publicSettings(env);
+  // streaming pays off only when prices are fetched live (basket sources); demo data answers at once
+  const settings = publicSettings(env, { streaming: isBasketProvider(deps.data.provider) });
   const compare = new CompareService({
     data: deps.data,
     stores: deps.stores,

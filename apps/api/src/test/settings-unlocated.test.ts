@@ -9,7 +9,7 @@ describe('GET /v1/settings: defaults and allowed ranges come from the environmen
     const ctx = await createTestContext({ empty: true, env: { PRICEIL_MAX_BORROWED_PRICE_RATIO: '4', PRICEIL_MIN_BORROWED_PRICE_RATIO: '2', PRICEIL_MAX_BORROWED_PRICE_RATIO_LIMIT: '8', MAX_UNLOCATED_STORES: '5' } });
     const res = await ctx.app.inject({ url: '/v1/settings' });
     expect(res.statusCode).toBe(200);
-    expect(SettingsResponseSchema.parse(res.json())).toEqual({ borrowedPriceRatio: { default: 4, min: 2, max: 8 }, unlocatedStores: { maxPerComparison: 5 }, compare: { budgetMs: 15000 } });
+    expect(SettingsResponseSchema.parse(res.json())).toEqual({ borrowedPriceRatio: { default: 4, min: 2, max: 8 }, unlocatedStores: { maxPerComparison: 5 }, compare: { budgetMs: 15000, streaming: false } });
     await ctx.close();
   });
 });

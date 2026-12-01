@@ -4,7 +4,45 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { errorCode, errorText } from '@/lib/errors';
+import type { CompareResponse } from '@/lib/types';
 import { dateTime, km, money, storeAddress, useAppState } from '@/lib/state';
+
+/**
+ * Results that arrive while the comparison still runs: in the order the stores first appeared (rows do not jump around as better
+ * stores arrive); re-sorted by the ranking only when the user asks or when loading finishes.
+ */
+function LiveResults({ live, order, onSort }: { live: CompareResponse; order: string[]; onSort: () => void }) {
+  const pos = (id: string) => (order.indexOf(id) < 0 ? order.length : order.indexOf(id));
+  const rows = [...live.options].sort((a, b) => pos(a.store.id) - pos(b.store.id));
+  const sorted = rows.every((o, i) => o.rank === i + 1);
+  return (
+    <div data-testid="live-results">
+      <div className="row spread" style={{ marginBottom: 8 }}>
+        <span className="muted">{rows.length} חנויות עד עכשיו — הרשימה מתעדכנת</span>
+        {!sorted && <button className="small" onClick={onSort}>מיון לפי הדירוג</button>}
+      </div>
+      {rows.map((o) => (
+        <div key={o.store.id} className="card" data-testid="live-card">
+          <div className="row">
+            <div className="rank" aria-label={`דירוג נוכחי ${o.rank}`}>{o.rank}</div>
+            <div className="grow">
+              <strong>{o.store.chainName}</strong> · {o.store.name}
+              <div className="muted">
+                {storeAddress(o.store)}
+                {o.store.locationPrecision === 'city' ? <> · <span className="badge">מיקום משוער</span></> : <> · {km(o.distanceKm)}</>}
+              </div>
+            </div>
+            <div className="total num">{money(o.finalTotal)}</div>
+          </div>
+        </div>
+      ))}
+      <div className="card skeleton-card" aria-hidden="true">
+        <div className="skeleton skeleton-line" style={{ width: '60%' }} />
+        <div className="skeleton skeleton-line" style={{ width: '40%' }} />
+      </div>
+    </div>
+  );
+}
 
 /** placeholder cards in the shape of the results, shown while a comparison runs */
 function ResultsSkeleton() {
@@ -41,6 +79,9 @@ export default function ResultsPage() {
   const started = useRef(false);
   const [elapsed, setElapsed] = useState(0);
   const [mismatch, setMismatch] = useState(false);
+  // streaming: the latest intermediate answer, and the order stores first appeared in (rows never jump while loading)
+  const [live, setLive] = useState<CompareResponse | null>(null);
+  const [order, setOrder] = useState<string[]>([]);
 
   // progress while a (cold) comparison runs: it can take ~30 s when prices are fetched live
   useEffect(() => {
@@ -58,15 +99,21 @@ export default function ResultsPage() {
     setLoading(true);
     setError(null);
     setMismatch(false);
+    setLive(null);
+    setOrder([]);
+    const onProgress = (p: CompareResponse) => {
+      setLive(p);
+      setOrder((o) => [...o, ...p.options.map((x) => x.store.id).filter((id) => !o.includes(id))]);
+    };
     try {
-      const res = await api.compare({
+      const res = await api.compareLive({
         items: basket.map((l) => ({ productId: l.productId, qty: l.qty })),
         location: { lat: location.lat, lng: location.lng },
         radiusKm,
         // borrowedPriceRatio null = the server's configured default
         preferences: { clubs, distanceWeight, includeUnlocated, ...(borrowedPriceRatio !== null ? { borrowedPriceRatio } : {}) },
         topN: 5,
-      });
+      }, onProgress);
       update({ last: res });
       // Best-effort persistence of preferences (do not block or fail the comparison).
       api.savePreferences({ clubs, distanceWeight, radiusKm, includeUnlocated, ...(borrowedPriceRatio !== null ? { borrowedPriceRatio } : {}) }).catch(() => undefined);
@@ -75,6 +122,7 @@ export default function ResultsPage() {
       setMismatch(errorCode(e) === 'BAD_RESPONSE');
     } finally {
       setLoading(false);
+      setLive(null);
     }
   }, [api, basket, location, radiusKm, clubs, distanceWeight, includeUnlocated, borrowedPriceRatio, update]);
 
@@ -112,7 +160,11 @@ export default function ResultsPage() {
               : 'מביאים מחירים עדכניים ממקור הנתונים… התוצאות יוצגו תוך שניות ספורות, גם אם לא כל החנויות יספיקו לענות.'}
             {elapsed >= 3 && <span className="num"> ({elapsed} שנ׳)</span>}
           </p>
-          <ResultsSkeleton />
+          {live && live.options.length > 0 ? (
+            <LiveResults live={live} order={order} onSort={() => setOrder(live.options.map((o) => o.store.id))} />
+          ) : (
+            <ResultsSkeleton />
+          )}
         </div>
       )}
 

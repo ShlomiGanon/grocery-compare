@@ -264,7 +264,7 @@ describe('compare time budget: partial results instead of an endless wait', () =
 
   it('the budget is published in GET /v1/settings for clients to size their timeout', async () => {
     const { app } = await priceilCompare({ 1: [101, 102] }, { env: BUDGET });
-    expect((await app.inject({ url: '/v1/settings' })).json().compare).toEqual({ budgetMs: 1000 });
+    expect((await app.inject({ url: '/v1/settings' })).json().compare).toEqual({ budgetMs: 1000, streaming: true }); // PriceIL: prices are fetched live
     await app.close();
   });
 });
