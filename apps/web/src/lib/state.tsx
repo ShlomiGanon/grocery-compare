@@ -1,11 +1,12 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createApiClient, type ApiClient, type TokenStore } from './api-client';
-import type { CompareResponse } from './types';
+import { ABORTED, createApiClient, type ApiClient, type TokenStore } from './api-client';
+import { errorCode, errorText } from './errors';
+import type { CompareRequestInput, CompareResponse, RankingMode } from './types';
 
 /** bump whenever the compare response format or its meaning changes: results saved by another version are discarded, not rendered */
-export const RESULT_VERSION = 7; // 7: meta.clubs (club data per chain); 6: partial + pending (time budget); 5: unlocatedOptions + meta.unlocatedStores / borrowedPriceRatio
+export const RESULT_VERSION = 8; // 8: ranking modes, partial-basket stores (complete, missingItems), comparisonLine; 7: meta.clubs (club data per chain); 6: partial + pending (time budget); 5: unlocatedOptions + meta.unlocatedStores / borrowedPriceRatio
 
 export interface BasketLine {
   productId: string;
@@ -29,12 +30,16 @@ interface Persisted {
   includeUnlocated: boolean;
   /** the user's borrowed-price ratio; null = the server's default (range and default come from GET /v1/settings) */
   borrowedPriceRatio: number | null;
+  /** how the results are ordered (kept on this device for now) */
+  rankingMode: RankingMode;
   last: CompareResponse | null;
+  /** the request `last` answers (its JSON): an identical request is never sent again by the auto-refresh */
+  lastRequestKey?: string | null;
   /** RESULT_VERSION the saved `last` was produced under */
   lastVersion?: number;
 }
 
-const DEFAULTS: Persisted = { basket: [], location: null, radiusKm: 5, clubs: [], distanceWeight: 0.5, includeUnlocated: false, borrowedPriceRatio: null, last: null, lastVersion: RESULT_VERSION };
+const DEFAULTS: Persisted = { basket: [], location: null, radiusKm: 5, clubs: [], distanceWeight: 0.5, includeUnlocated: false, borrowedPriceRatio: null, rankingMode: 'cheapest', last: null, lastRequestKey: null, lastVersion: RESULT_VERSION };
 const KEY = 'gc_state_v1';
 const TOKEN_KEY = 'gc_token';
 
@@ -61,6 +66,33 @@ const api = createApiClient({
   tokens: tokenStore,
 });
 
+/** the comparison currently running (or the outcome of the last one) */
+export interface CompareRun {
+  loading: boolean;
+  /** the latest intermediate answer while streaming */
+  live: CompareResponse | null;
+  /** Hebrew error text of the last run, if it failed */
+  error: string | null;
+  /** the answer did not match the expected format */
+  mismatch: boolean;
+}
+
+/** how long settings must stay unchanged before the results are refreshed automatically */
+export const AUTO_REFRESH_MS = 400;
+
+/** the comparison request for the current state, or null when it cannot run (no location or an empty basket) */
+export function compareRequest(s: Persisted): CompareRequestInput | null {
+  if (!s.location || s.basket.length === 0) return null;
+  return {
+    items: s.basket.map((l) => ({ productId: l.productId, qty: l.qty })),
+    location: { lat: s.location.lat, lng: s.location.lng },
+    radiusKm: s.radiusKm,
+    // borrowedPriceRatio null = the server's configured default
+    preferences: { clubs: [...s.clubs].sort(), rankingMode: s.rankingMode, distanceWeight: s.distanceWeight, includeUnlocated: s.includeUnlocated, ...(s.borrowedPriceRatio !== null ? { borrowedPriceRatio: s.borrowedPriceRatio } : {}) },
+    topN: 5,
+  };
+}
+
 interface Ctx extends Persisted {
   hydrated: boolean;
   /** a saved result was found but is unusable (older format / invalid): it was discarded, the user should re-run the comparison */
@@ -71,6 +103,12 @@ interface Ctx extends Persisted {
   changeQty: (productId: string, dir: 1 | -1) => void;
   removeLine: (productId: string) => void;
   setBasket: (lines: BasketLine[]) => void;
+  compare: CompareRun;
+  /**
+   * Runs the comparison for the current settings. An identical request already running is joined, not sent again; `force` runs
+   * it even when the saved result already answers it (the explicit "compare" / retry buttons). A newer run cancels an older one.
+   */
+  runCompare: (o?: { force?: boolean }) => void;
 }
 
 const StateCtx = createContext<Ctx | null>(null);
@@ -136,19 +174,21 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  useEffect(() => {
-    // Gate on the `hydrated` STATE, not a ref: it becomes true in the same render as the loaded state, so the defaults are never
-    // written over the saved data (which another tab opening at the same moment would then load and keep).
-    if (!hydrated) return;
+  const persist = useCallback((s: Persisted) => {
     try {
-      const raw = JSON.stringify(state);
+      const raw = JSON.stringify(s);
       if (raw === lastWritten.current) return;
       lastWritten.current = raw;
       localStorage.setItem(KEY, raw);
     } catch {
       /* ignore */
     }
-  }, [state, hydrated]);
+  }, []);
+  useEffect(() => {
+    // Gate on the `hydrated` STATE, not a ref: it becomes true in the same render as the loaded state, so the defaults are never
+    // written over the saved data (which another tab opening at the same moment would then load and keep).
+    if (hydrated) persist(state);
+  }, [state, hydrated, persist]);
 
   const update = useCallback((patch: Partial<Persisted>) => {
     if (patch.last) setLastStale(false); // a fresh valid result replaces the discarded one
@@ -177,9 +217,73 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  // ---- the comparison runner: one at a time, the newest wins; settings changes refresh the results after a short pause ----
+  const [run, setRun] = useState<CompareRun>({ loading: false, live: null, error: null, mismatch: false });
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const running = useRef<{ key: string; ctrl: AbortController } | null>(null);
+
+  const runCompare = useCallback((o: { force?: boolean } = {}) => {
+    const s = stateRef.current;
+    const req = compareRequest(s);
+    if (!req) return;
+    const key = JSON.stringify(req);
+    if (running.current?.key === key) return; // the same comparison is already on its way
+    if (!o.force && s.last && s.lastRequestKey === key) return; // the result on screen already answers it
+    running.current?.ctrl.abort(); // a newer request replaces the older one (its stream is closed)
+    const ctrl = new AbortController();
+    const mine = { key, ctrl };
+    running.current = mine;
+    setRun({ loading: true, live: null, error: null, mismatch: false });
+    const current = () => running.current === mine;
+    void api
+      .compareLive(req, (p) => current() && setRun((r) => ({ ...r, live: p })), { signal: ctrl.signal })
+      .then((res) => {
+        if (!current()) return;
+        setLastStale(false);
+        // saved at once, not only after the next render: leaving the page right after the answer must not lose it
+        // (the render after setState saves it again, with anything else that changed meanwhile)
+        persist({ ...stateRef.current, last: res, lastRequestKey: key, lastVersion: RESULT_VERSION });
+        setState((st) => ({ ...st, last: res, lastRequestKey: key, lastVersion: RESULT_VERSION }));
+        setRun({ loading: false, live: null, error: null, mismatch: false });
+        // best-effort persistence of preferences (never blocks or fails the comparison)
+        const p = req.preferences!;
+        api.savePreferences({ clubs: p.clubs ?? [], rankingMode: p.rankingMode ?? 'cheapest', distanceWeight: p.distanceWeight ?? 0.5, radiusKm: req.radiusKm ?? 5, includeUnlocated: p.includeUnlocated ?? false, ...(p.borrowedPriceRatio !== undefined ? { borrowedPriceRatio: p.borrowedPriceRatio } : {}) }).catch(() => undefined);
+      })
+      .catch((e) => {
+        if (!current() || errorCode(e) === ABORTED) return;
+        setRun({ loading: false, live: null, error: errorText(e), mismatch: errorCode(e) === 'BAD_RESPONSE' });
+      })
+      .finally(() => {
+        if (current()) running.current = null;
+      });
+  }, [persist]);
+
+  // auto-refresh: once a comparison has been made, a change of basket, place, radius, clubs, ranking mode or any other preference
+  // re-runs it after AUTO_REFRESH_MS of quiet (a burst of changes sends one request); the old results stay on screen meanwhile
+  const requestKey = useMemo(() => {
+    const r = compareRequest(state);
+    return r ? JSON.stringify(r) : null;
+  }, [state]);
+  const compared = !!state.last || !!state.lastRequestKey;
+  useEffect(() => {
+    if (!hydrated || !compared || !requestKey) return;
+    if (requestKey === state.lastRequestKey) {
+      // changed back to what is on screen: a comparison for the settings in between is no longer wanted
+      if (running.current && running.current.key !== requestKey) {
+        running.current.ctrl.abort();
+        running.current = null;
+        setRun({ loading: false, live: null, error: null, mismatch: false });
+      }
+      return;
+    }
+    const t = setTimeout(() => runCompare(), AUTO_REFRESH_MS);
+    return () => clearTimeout(t);
+  }, [hydrated, compared, requestKey, state.lastRequestKey, runCompare]);
+
   const value = useMemo<Ctx>(
-    () => ({ ...state, hydrated, lastStale, api, update, addProduct, changeQty, removeLine, setBasket }),
-    [state, hydrated, lastStale, update, addProduct, changeQty, removeLine, setBasket],
+    () => ({ ...state, hydrated, lastStale, api, update, addProduct, changeQty, removeLine, setBasket, compare: run, runCompare }),
+    [state, hydrated, lastStale, update, addProduct, changeQty, removeLine, setBasket, run, runCompare],
   );
   return <StateCtx.Provider value={value}>{children}</StateCtx.Provider>;
 }

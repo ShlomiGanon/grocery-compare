@@ -11,10 +11,20 @@ export const BasketItemInputSchema = z.object({
 });
 export type BasketItemInput = z.infer<typeof BasketItemInputSchema>;
 
+/**
+ * How the stores are ordered. cheapest = lowest basket total first (distance breaks ties); nearest = shortest distance first (total
+ * breaks ties); balanced = the combined score (total + travel cost weighted by distanceWeight + reliability penalty). Whatever the
+ * mode, stores that carry the whole basket always come before stores with missing items.
+ */
+export const RankingModeSchema = z.enum(['cheapest', 'nearest', 'balanced']);
+export type RankingMode = z.infer<typeof RankingModeSchema>;
+
 export const PreferencesSchema = z.object({
   /** Loyalty club ids the user is a member of. Club prices apply ONLY for these. */
   clubs: z.array(z.string()).max(50).default([]),
-  /** 0 = only price matters, 1 = distance matters most. 0.5 = neutral (config baseline). */
+  /** How the stores are ordered (default cheapest). */
+  rankingMode: RankingModeSchema.default('cheapest'),
+  /** balanced mode only: 0 = only price matters, 1 = distance matters most. 0.5 = neutral (config baseline). */
   distanceWeight: z.number().min(0).max(1).default(0.5),
   /**
    * Also compare stores whose location is unknown (no coordinates, address or city in the source). Only stores of a chain that has a
@@ -134,8 +144,25 @@ export const CompareOptionSchema = z.object({
   /** false when the promo optimiser hit its search bound: totals are valid but promo assignment may be sub-optimal. */
   optimal: z.boolean(),
   explanation: z.string(),
+  /**
+   * true = the store carries every basket item. false = some are missing (listed in missingItems): such a store is listed only after
+   * every full-basket store, and its finalTotal covers the available items only, so it is never compared as if it were a full basket.
+   */
+  complete: z.boolean(),
+  /** basket items this store does not carry (empty when complete) */
+  missingItems: z.array(z.object({ productId: z.string(), nameHe: z.string() })),
+  /** how many basket items were compared (M in "N of M items not available") */
+  basketItemCount: z.number().int(),
+  /**
+   * This store next to the others in the list. totalDiff = its total minus the cheapest store's total, computed over the items both
+   * carry when either of them is partial (sameItemsOnly). distanceDiffKm = its distance minus the nearest store's (null when either
+   * location is approximate or unknown).
+   */
+  relative: z.object({ totalDiff: z.number(), sameItemsOnly: z.boolean(), distanceDiffKm: z.number().nullable() }),
+  /** the same as one Hebrew line, e.g. "+₪12 מהזול ביותר · +3 ק״מ מהקרוב ביותר" */
+  comparisonLine: z.string(),
 });
-export type CompareOption = z.infer<typeof CompareOptionSchema>;
+export type CompareOption =z.infer<typeof CompareOptionSchema>;
 
 /**
  * A store whose location is unknown (the source gives no coordinates, address or city). Returned only when the user asked for such
@@ -170,7 +197,8 @@ export const CompareMetaSchema = z.object({
   /** Basket products that NO candidate store carries: left out of the comparison for every store. */
   notFoundNearby: z.array(z.object({ productId: z.string(), nameHe: z.string() })).default([]),
   /**
-   * Only stores that carry the WHOLE basket are recommended (the user is never sent to a second store).
+   * Stores that carry the WHOLE basket come first (the user buys at one store); stores with missing items are listed after them only
+   * when partialStoresShown, never mixed in. excludedIncomplete = checked stores that lack some item (listed separately or left out).
    * blockers: for each item some checked store lacks, in how many of the checked stores it is missing.
    */
   fullBasket: z
@@ -208,6 +236,10 @@ export const CompareMetaSchema = z.object({
    * clubs and promotions are demo data.
    */
   clubs: z.object({ demo: z.boolean(), chains: z.array(ChainClubSchema) }).default({ demo: false, chains: [] }),
+  /** The ranking mode this comparison used. */
+  rankingMode: RankingModeSchema.default('cheapest'),
+  /** true when stores with missing items are listed, after every full-basket store (server setting SHOW_PARTIAL_STORES). */
+  partialStoresShown: z.boolean().default(false),
   /** Calls made to the price source for this comparison: the nationwide compare, per-store breakdowns, product lookups (cache hits count as calls); networkRequests = real HTTP requests incl. retries. */
   sourceCalls: z.object({ compare: z.number().int(), totals: z.number().int(), productDetails: z.number().int(), networkRequests: z.number().int() }).default({ compare: 0, totals: 0, productDetails: 0, networkRequests: 0 }),
 });

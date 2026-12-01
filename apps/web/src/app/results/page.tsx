@@ -1,11 +1,32 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { errorCode, errorText } from '@/lib/errors';
-import type { CompareResponse } from '@/lib/types';
+import type { CompareOption, CompareResponse, RankingMode } from '@/lib/types';
 import { dateTime, km, money, storeAddress, useAppState } from '@/lib/state';
+
+/** the ranking modes, in the order of the segmented control */
+const MODES: Array<{ id: RankingMode; label: string; hint: string }> = [
+  { id: 'cheapest', label: 'הכי זול', hint: 'הסל המלא הזול ביותר ראשון; במחיר שווה — הקרוב יותר.' },
+  { id: 'nearest', label: 'הכי קרוב', hint: 'החנות הקרובה ביותר שיש בה את כל הסל ראשונה; במרחק שווה — הזולה יותר.' },
+  { id: 'balanced', label: 'משוקלל', hint: 'מחיר הסל ועלות הנסיעה יחד, לפי משקל המרחק שבחרתם במסך המיקום.' },
+];
+
+function RankingModeControl({ mode, onChange }: { mode: RankingMode; onChange: (m: RankingMode) => void }) {
+  return (
+    <div>
+      <div className="segmented" role="radiogroup" aria-label="סדר התוצאות" data-testid="ranking-mode">
+        {MODES.map((m) => (
+          <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} onClick={() => onChange(m.id)} data-mode={m.id}>
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <p className="muted" style={{ marginTop: 0 }}>{MODES.find((m) => m.id === mode)?.hint}</p>
+    </div>
+  );
+}
 
 /**
  * Results that arrive while the comparison still runs: in the order the stores first appeared (rows do not jump around as better
@@ -30,6 +51,7 @@ function LiveResults({ live, order, onSort }: { live: CompareResponse; order: st
               <div className="muted">
                 {storeAddress(o.store)}
                 {o.store.locationPrecision === 'city' ? <> · <span className="badge">מיקום משוער</span></> : <> · {km(o.distanceKm)}</>}
+                {!o.complete && <> · <span className="badge warn">{o.missingItems.length} מתוך {o.basketItemCount} מוצרים לא זמינים</span></>}
               </div>
             </div>
             <div className="total num">{money(o.finalTotal)}</div>
@@ -44,7 +66,7 @@ function LiveResults({ live, order, onSort }: { live: CompareResponse; order: st
   );
 }
 
-/** placeholder cards in the shape of the results, shown while a comparison runs */
+/** placeholder cards in the shape of the results, shown while a first comparison runs */
 function ResultsSkeleton() {
   return (
     <div aria-hidden="true" data-testid="results-skeleton">
@@ -67,73 +89,111 @@ function ResultsSkeleton() {
   );
 }
 
+/** one store card; a store with missing items says so, and its total is labelled as partial */
+function OptionCard({ o, idx }: { o: CompareOption; idx: number }) {
+  const partial = !o.complete;
+  return (
+    <div className="card" data-testid={partial ? 'partial-card' : 'option-card'}>
+      <div className="row">
+        <div className="rank">{o.rank}</div>
+        <div className="grow">
+          <strong>{o.store.chainName}</strong> · {o.store.name}
+          <div className="muted" data-testid="store-where">
+            {storeAddress(o.store)}
+            {o.store.locationPrecision === 'city' ? <> · <span className="badge" data-testid="approx-location">מיקום משוער</span></> : <> · {km(o.distanceKm)}</>}
+          </div>
+        </div>
+        <div style={{ textAlign: 'end' }}>
+          {partial && <div className="muted" data-testid="partial-total-label">סכום חלקי</div>}
+          <div className="total num">{money(o.finalTotal)}</div>
+        </div>
+      </div>
+
+      {/* the store next to the others: vs. the cheapest total and the nearest store */}
+      <p className="comparison-line tabular" data-testid="comparison-line">{o.comparisonLine}</p>
+
+      <div className="row" style={{ margin: '8px 0' }}>
+        {partial && (
+          <span className="badge warn" data-testid="missing-badge">
+            {o.missingItems.length} מתוך {o.basketItemCount} מוצרים לא זמינים
+          </span>
+        )}
+        {o.savings > 0 && <span className="badge ok">חיסכון {money(o.savings)}</span>}
+        {o.clubSavings > 0 && <span className="badge club">מועדון {money(o.clubSavings)}</span>}
+        {o.unreliableItemCount > 0 && (
+          <span className="badge warn" data-testid="unreliable-badge">{o.unreliableItemCount} מחירים פחות אמינים</span>
+        )}
+        {o.staleItemCount > 0 && (
+          <span className="badge warn">⚠ {o.staleItemCount} מחירים לא מעודכנים</span>
+        )}
+      </div>
+      {partial && <p className="muted" style={{ margin: '0 0 6px' }}>לא זמינים כאן: {o.missingItems.map((m) => m.nameHe).join(', ')}</p>}
+
+      <p style={{ margin: '4px 0 8px' }}>{o.explanation}</p>
+
+      <details>
+        <summary>פירוט הציון</summary>
+        <table className="kv">
+          <tbody>
+            <tr><td>{partial ? 'סכום חלקי (רק המוצרים הזמינים)' : 'סה״כ לתשלום'}</td><td className="num">{money(o.scoreBreakdown.finalTotal)}</td></tr>
+            <tr>
+              <td>{o.store.locationPrecision === 'city' ? 'עלות נסיעה (מרחק משוער בתוך העיר)' : `עלות נסיעה (${km(o.scoreBreakdown.roundTripKm)} הלוך-חזור)`}</td>
+              <td className="num">{money(o.scoreBreakdown.distanceCost)}</td>
+            </tr>
+            {o.scoreBreakdown.reliabilityPenalty > 0 && (
+              <tr><td>קנס מחירים פחות אמינים</td><td className="num">{money(o.scoreBreakdown.reliabilityPenalty)}</td></tr>
+            )}
+            <tr><td><strong>ציון (נמוך = טוב)</strong></td><td className="num"><strong>{o.score.toFixed(2)}</strong></td></tr>
+          </tbody>
+        </table>
+      </details>
+
+      <div style={{ marginTop: 10 }}>
+        <Link href={`/store/${idx}`} className="btn">פירוט מוצר-מוצר</Link>
+      </div>
+    </div>
+  );
+}
+
 const ResultsMap = dynamic(() => import('@/components/ResultsMap'), {
   ssr: false,
   loading: () => <div className="map" />,
 });
 
 export default function ResultsPage() {
-  const { api, hydrated, basket, location, radiusKm, clubs, distanceWeight, includeUnlocated, borrowedPriceRatio, last, lastStale, update } = useAppState();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { hydrated, basket, location, radiusKm, clubs, rankingMode, last, lastStale, update, compare, runCompare } = useAppState();
+  const { loading, live, error, mismatch } = compare;
   const started = useRef(false);
   const [elapsed, setElapsed] = useState(0);
-  const [mismatch, setMismatch] = useState(false);
-  // streaming: the latest intermediate answer, and the order stores first appeared in (rows never jump while loading)
-  const [live, setLive] = useState<CompareResponse | null>(null);
+  // streaming: the order stores first appeared in (rows never jump while loading)
   const [order, setOrder] = useState<string[]>([]);
 
-  // progress while a (cold) comparison runs: it can take ~30 s when prices are fetched live
+  // progress while a (cold) comparison runs: it can take ~15 s when prices are fetched live
   useEffect(() => {
     if (!loading) {
       setElapsed(0);
+      setOrder([]);
       return;
     }
     const t0 = Date.now();
     const id = setInterval(() => setElapsed(Math.floor((Date.now() - t0) / 1000)), 1000);
     return () => clearInterval(id);
   }, [loading]);
+  useEffect(() => {
+    if (live) setOrder((o) => [...o, ...live.options.map((x) => x.store.id).filter((id) => !o.includes(id))]);
+  }, [live]);
 
-  const run = useCallback(async () => {
-    if (!location || basket.length === 0) return;
-    setLoading(true);
-    setError(null);
-    setMismatch(false);
-    setLive(null);
-    setOrder([]);
-    const onProgress = (p: CompareResponse) => {
-      setLive(p);
-      setOrder((o) => [...o, ...p.options.map((x) => x.store.id).filter((id) => !o.includes(id))]);
-    };
-    try {
-      const res = await api.compareLive({
-        items: basket.map((l) => ({ productId: l.productId, qty: l.qty })),
-        location: { lat: location.lat, lng: location.lng },
-        radiusKm,
-        // borrowedPriceRatio null = the server's configured default
-        preferences: { clubs, distanceWeight, includeUnlocated, ...(borrowedPriceRatio !== null ? { borrowedPriceRatio } : {}) },
-        topN: 5,
-      }, onProgress);
-      update({ last: res });
-      // Best-effort persistence of preferences (do not block or fail the comparison).
-      api.savePreferences({ clubs, distanceWeight, radiusKm, includeUnlocated, ...(borrowedPriceRatio !== null ? { borrowedPriceRatio } : {}) }).catch(() => undefined);
-    } catch (e) {
-      setError(errorText(e));
-      setMismatch(errorCode(e) === 'BAD_RESPONSE');
-    } finally {
-      setLoading(false);
-      setLive(null);
-    }
-  }, [api, basket, location, radiusKm, clubs, distanceWeight, includeUnlocated, borrowedPriceRatio, update]);
+  const retry = () => runCompare({ force: true });
 
+  // the "compare" button of the Location page: the first run (or an explicit one)
   useEffect(() => {
     if (!hydrated || started.current) return;
     started.current = true;
     if (new URLSearchParams(window.location.search).get('run') === '1') {
       window.history.replaceState(null, '', '/results');
-      void run();
+      runCompare({ force: true });
     }
-  }, [hydrated, run]);
+  }, [hydrated, runCompare]);
 
   const meta = last?.meta;
   const nothingYet = !!meta && meta.storesLoading && last!.options.length === 0;
@@ -141,29 +201,38 @@ export default function ResultsPage() {
   // the store list is still loading for the first time: check again every 20 s instead of telling the user there are no stores
   useEffect(() => {
     if (!nothingYet || loading) return;
-    const id = setTimeout(() => void run(), 20_000);
+    const id = setTimeout(() => runCompare({ force: true }), 20_000);
     return () => clearTimeout(id);
-  }, [nothingYet, loading, run, last]);
+  }, [nothingYet, loading, runCompare, last]);
+
+  const streaming = loading && !!live && live.options.length > 0;
+  const full = last?.options.filter((o) => o.complete) ?? [];
+  const partial = last?.options.filter((o) => !o.complete) ?? [];
+  const indexOf = (o: CompareOption) => last!.options.indexOf(o);
 
   return (
     <>
       <div className="row spread">
         <h1>תוצאות</h1>
-        <button onClick={() => void run()} disabled={loading || !location || basket.length === 0}>רענון</button>
+        <button onClick={retry} disabled={loading || !location || basket.length === 0}>רענון</button>
       </div>
+
+      <RankingModeControl mode={rankingMode} onChange={(m) => update({ rankingMode: m })} />
 
       {loading && (
         <div data-testid="progress">
           <p className="muted" role="status" style={{ textAlign: 'center' }}>
-            {elapsed < 6
-              ? 'משווים מחירים בין חנויות…'
-              : 'מביאים מחירים עדכניים ממקור הנתונים… התוצאות יוצגו תוך שניות ספורות, גם אם לא כל החנויות יספיקו לענות.'}
+            {last && !streaming
+              ? 'מעדכנים את התוצאות לפי ההגדרות החדשות…'
+              : elapsed < 6
+                ? 'משווים מחירים בין חנויות…'
+                : 'מביאים מחירים עדכניים ממקור הנתונים… התוצאות יוצגו תוך שניות ספורות, גם אם לא כל החנויות יספיקו לענות.'}
             {elapsed >= 3 && <span className="num"> ({elapsed} שנ׳)</span>}
           </p>
-          {live && live.options.length > 0 ? (
-            <LiveResults live={live} order={order} onSort={() => setOrder(live.options.map((o) => o.store.id))} />
+          {streaming ? (
+            <LiveResults live={live!} order={order} onSort={() => setOrder(live!.options.map((o) => o.store.id))} />
           ) : (
-            <ResultsSkeleton />
+            !last && <ResultsSkeleton />
           )}
         </div>
       )}
@@ -173,12 +242,12 @@ export default function ResultsPage() {
           {mismatch
             ? 'התקבלה תשובה בפורמט לא צפוי מהשרת (ייתכן שהאפליקציה והשרת הם בגרסאות שונות), ולכן לא ניתן להציג את התוצאות.'
             : 'התוצאה השמורה נוצרה בגרסה קודמת של האפליקציה ולא ניתן להציג אותה.'}{' '}
-          <button className="small" onClick={() => void run()} disabled={!location || basket.length === 0}>נסו שוב</button>
+          <button className="small" onClick={retry} disabled={!location || basket.length === 0}>נסו שוב</button>
         </div>
       )}
       {error && !mismatch && (
         <div className="notice err" role="alert" data-testid="compare-error">
-          {error} <button className="small" onClick={() => void run()}>נסו שוב</button>
+          {error} <button className="small" onClick={retry}>נסו שוב</button>
         </div>
       )}
 
@@ -189,15 +258,15 @@ export default function ResultsPage() {
         </div>
       )}
 
-      {/* never show the previous result under a running comparison: it may be for another basket, place or price source */}
-      {last && meta && !loading && (
-        <>
+      {/* the previous result stays on screen, dimmed, while the settings' new result loads (until streamed stores replace it) */}
+      {last && meta && !streaming && (
+        <div className={loading ? 'dimmed' : undefined} aria-busy={loading} data-testid={loading ? 'results-updating' : 'results'}>
           {last.partial && last.options.length > 0 && (
             <div className="notice warn" role="status" data-testid="partial-banner">
               <p>
                 חלק מהחנויות עדיין בטעינה ({last.pending.length} חנויות לא הספיקו לענות), ולכן התוצאות חלקיות. המחירים ממשיכים להיטען ברקע.
               </p>
-              <button className="small" onClick={() => void run()}>רענון התוצאות</button>
+              <button className="small" onClick={retry}>רענון התוצאות</button>
             </div>
           )}
           {meta.failedChains.length > 0 && (
@@ -258,13 +327,14 @@ export default function ResultsPage() {
                 מקור הנתונים לא הספיק לענות בזמן{last.pending.length > 0 ? ` (${last.pending.length} חנויות עדיין בטעינה)` : ''}. הבקשות ממשיכות ברקע, ולכן
                 ניסיון נוסף בעוד כמה שניות יהיה מהיר יותר.
               </p>
-              <button className="primary" onClick={() => void run()}>נסו שוב</button>
+              <button className="primary" onClick={retry}>נסו שוב</button>
             </div>
-          ) : last.options.length === 0 && meta.fullBasket.blockers.length > 0 ? (
+          ) : full.length === 0 && meta.fullBasket.blockers.length > 0 ? (
             <div className="card" data-testid="no-full-basket">
               <h2>אין חנות בטווח שיש בה את כל הסל</h2>
               <p>
-                בדקנו {meta.fullBasket.checkedStores} חנויות בטווח, ובאף אחת מהן לא נמצאו כל הפריטים. אנחנו ממליצים רק על חנות אחת שבה אפשר לקנות את הסל כולו.
+                בדקנו {meta.fullBasket.checkedStores} חנויות בטווח, ובאף אחת מהן לא נמצאו כל הפריטים.
+                {partial.length > 0 ? ' למטה מופיעות חנויות שיש בהן חלק מהסל, עם הסכום של המוצרים הזמינים בלבד.' : ' אנחנו ממליצים רק על חנות אחת שבה אפשר לקנות את הסל כולו.'}
               </p>
               <p className="muted">הפריטים שחוסמים:</p>
               <ul className="list">
@@ -298,7 +368,7 @@ export default function ResultsPage() {
             <div className="card" data-testid="no-stores-data">
               <h2>אין עדיין נתוני חנויות</h2>
               <p className="muted">רשימת החנויות ריקה, ייתכן שהטעינה נכשלה. נסו שוב בעוד מספר דקות.</p>
-              <button onClick={() => void run()}>נסו שוב</button>
+              <button onClick={retry}>נסו שוב</button>
             </div>
           ) : meta.noStoresInRange ? (
             <div className="card" data-testid="no-stores-real">
@@ -318,60 +388,27 @@ export default function ResultsPage() {
             </div>
           ) : (
             <>
-              {location && <ResultsMap user={location} options={last.options} />}
-              {last.options.map((o, idx) => (
-                <div key={o.store.id + o.rank} className="card" data-testid="option-card">
-                  <div className="row">
-                    <div className="rank">{o.rank}</div>
-                    <div className="grow">
-                      <strong>{o.store.chainName}</strong> · {o.store.name}
-                      <div className="muted" data-testid="store-where">
-                        {storeAddress(o.store)}
-                        {o.store.locationPrecision === 'city' ? <> · <span className="badge" data-testid="approx-location">מיקום משוער</span></> : <> · {km(o.distanceKm)}</>}
-                      </div>
-                    </div>
-                    <div className="total num">{money(o.finalTotal)}</div>
-                  </div>
-
-                  <div className="row" style={{ margin: '8px 0' }}>
-                    {o.savings > 0 && <span className="badge ok">חיסכון {money(o.savings)}</span>}
-                    {o.clubSavings > 0 && <span className="badge club">מועדון {money(o.clubSavings)}</span>}
-                    {o.unreliableItemCount > 0 && (
-                      <span className="badge warn" data-testid="unreliable-badge">{o.unreliableItemCount} מחירים פחות אמינים</span>
-                    )}
-                    {o.staleItemCount > 0 && (
-                      <span className="badge warn">⚠ {o.staleItemCount} מחירים לא מעודכנים</span>
-                    )}
-                  </div>
-
-                  <p style={{ margin: '4px 0 8px' }}>{o.explanation}</p>
-
-                  <details>
-                    <summary>פירוט הציון</summary>
-                    <table className="kv">
-                      <tbody>
-                        <tr><td>סה״כ לתשלום</td><td className="num">{money(o.scoreBreakdown.finalTotal)}</td></tr>
-                        <tr>
-                          <td>{o.store.locationPrecision === 'city' ? 'עלות נסיעה (מרחק משוער בתוך העיר)' : `עלות נסיעה (${km(o.scoreBreakdown.roundTripKm)} הלוך-חזור)`}</td>
-                          <td className="num">{money(o.scoreBreakdown.distanceCost)}</td>
-                        </tr>
-                        {o.scoreBreakdown.reliabilityPenalty > 0 && (
-                          <tr><td>קנס מחירים פחות אמינים</td><td className="num">{money(o.scoreBreakdown.reliabilityPenalty)}</td></tr>
-                        )}
-                        <tr><td><strong>ציון (נמוך = טוב)</strong></td><td className="num"><strong>{o.score.toFixed(2)}</strong></td></tr>
-                      </tbody>
-                    </table>
-                  </details>
-
-                  <div style={{ marginTop: 10 }}>
-                    <Link href={`/store/${idx}`} className="btn">פירוט מוצר-מוצר</Link>
-                  </div>
-                </div>
-              ))}
-              <p className="muted">
-                המחירים כוללים מע״מ{meta.promotionsIncluded === false ? ', ללא מבצעים' : ''}. נוצר ב-{dateTime(meta.generatedAt)}.
-              </p>
+              {/* the map shows the recommendations: stores that carry the whole basket */}
+              {location && <ResultsMap user={location} options={full} />}
+              {full.map((o) => <OptionCard key={o.store.id + o.rank} o={o} idx={indexOf(o)} />)}
             </>
+          )}
+
+          {/* stores that lack some items: always after every full basket, in their own group, never compared as full totals */}
+          {partial.length > 0 && !nothingYet && !(last.partial && last.options.length === 0) && (
+            <section className="partial-group" data-testid="partial-group">
+              <h2>חנויות שחסרים בהן מוצרים</h2>
+              <p className="muted">
+                בחנויות האלה אין את כל הסל. הסכום של כל אחת הוא רק עבור המוצרים הזמינים בה, ולכן הוא אינו סכום של סל מלא ואינו מושווה לסלים המלאים.
+              </p>
+              {partial.map((o) => <OptionCard key={o.store.id + o.rank} o={o} idx={indexOf(o)} />)}
+            </section>
+          )}
+
+          {last.options.length > 0 && (
+            <p className="muted">
+              המחירים כוללים מע״מ{meta.promotionsIncluded === false ? ', ללא מבצעים' : ''}. נוצר ב-{dateTime(meta.generatedAt)}.
+            </p>
           )}
 
           {/* stores with no known location: only when asked for, never mixed into the ranking above, no distance, no map position */}
@@ -399,6 +436,7 @@ export default function ResultsPage() {
                         </div>
                         <div className="total num">{money(o.finalTotal)}</div>
                       </div>
+                      <p className="comparison-line tabular">{o.comparisonLine}</p>
                       <div className="row" style={{ margin: '8px 0' }}>
                         {o.savings > 0 && <span className="badge ok">חיסכון {money(o.savings)}</span>}
                         {o.unreliableItemCount > 0 && <span className="badge warn">{o.unreliableItemCount} מחירים פחות אמינים</span>}
@@ -412,7 +450,7 @@ export default function ResultsPage() {
               )}
             </section>
           )}
-        </>
+        </div>
       )}
     </>
   );

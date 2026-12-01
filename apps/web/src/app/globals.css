@@ -87,6 +87,20 @@ table.kv { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.kv td { padding: 3px 0; }
 table.kv td:last-child { text-align: left; }
 .strike { text-decoration: line-through; color: var(--muted); }
+/* numbers inside running Hebrew text: equal-width digits, the text direction is left alone */
+.tabular { font-variant-numeric: tabular-nums; }
+/* ranking mode: a segmented control (one choice of three) */
+.segmented { display: flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin: 4px 0 6px; }
+.segmented button { flex: 1; border: 0; border-radius: 0; padding: 10px 8px; min-height: 44px; background: #fff; }
+.segmented button + button { border-inline-start: 1px solid var(--border); }
+.segmented button[aria-checked='true'] { background: var(--primary); color: var(--primary-ink); font-weight: 600; }
+/* previous results while new ones load: still readable, clearly not current */
+.dimmed { opacity: 0.5; pointer-events: none; transition: opacity 0.15s; }
+@media (prefers-reduced-motion: reduce) { .dimmed { transition: none; } }
+/* stores that lack some basket items: a separate group after the full baskets */
+.partial-group { margin-top: 16px; padding-top: 8px; border-top: 2px dashed var(--border); }
+.partial-group .card { border-style: dashed; }
+.comparison-line { margin: 2px 0 6px; font-weight: 600; font-size: 14px; }
 
 /* small phones (320-420 px): keep the top bar on one line and give the result cards' name/total row more room */
 @media (max-width: 420px) {

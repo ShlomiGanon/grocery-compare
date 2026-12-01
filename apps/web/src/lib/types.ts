@@ -16,6 +16,7 @@ export type {
   UnlocatedOption,
   ClubsResponse,
   ChainClub,
+  RankingMode,
 } from '@grocery/shared';
 
 import type { Club, GeocodeResult, Product } from '@grocery/shared';

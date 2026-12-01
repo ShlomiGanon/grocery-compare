@@ -55,6 +55,14 @@ export default function StoreDetailPage() {
         )}
       </p>
 
+      {!option.complete && (
+        <div className="notice warn" data-testid="partial-store-note">
+          {option.missingItems.length} מתוך {option.basketItemCount} מוצרים לא זמינים בחנות הזו: {option.missingItems.map((m) => m.nameHe).join(', ')}.
+          הסכום כאן הוא רק עבור המוצרים הזמינים, ולכן הוא אינו סכום של סל מלא.
+        </div>
+      )}
+      <p className="comparison-line tabular">{option.comparisonLine}</p>
+
       <div className="card">
         <table className="kv">
           <tbody>
@@ -63,7 +71,7 @@ export default function StoreDetailPage() {
             {option.clubSavings > 0 && (
               <tr><td>מתוכו חיסכון מועדון</td><td className="num">{money(option.clubSavings)}</td></tr>
             )}
-            <tr><td><strong>סה״כ לתשלום</strong></td><td className="num"><strong>{money(option.finalTotal)}</strong></td></tr>
+            <tr><td><strong>{option.complete ? 'סה״כ לתשלום' : 'סכום חלקי לתשלום'}</strong></td><td className="num"><strong>{money(option.finalTotal)}</strong></td></tr>
           </tbody>
         </table>
         <p style={{ marginBottom: 0 }}>{option.explanation}</p>

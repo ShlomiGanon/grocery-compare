@@ -41,6 +41,17 @@ export interface ApiClientOptions {
 /** the server answers a comparison within its budget (GET /v1/settings → compare.budgetMs); the client waits this much longer */
 const COMPARE_MARGIN_MS = 5000;
 const DEFAULT_BUDGET_MS = 15000;
+/** a request the caller cancelled (a newer comparison replaced it): never shown to the user */
+export const ABORTED = 'ABORTED';
+/** links a caller's signal to a request's own controller; returns the cleanup */
+function follow(signal: AbortSignal | undefined, ctrl: AbortController): () => void {
+  if (!signal) return () => undefined;
+  if (signal.aborted) ctrl.abort();
+  const on = () => ctrl.abort();
+  signal.addEventListener('abort', on);
+  return () => signal.removeEventListener('abort', on);
+}
+
 /** address lookups go through a slow, rate-limited geocoder with retries on the server */
 const GEOCODE_TIMEOUT_MS = 25000;
 
@@ -50,8 +61,9 @@ export function createApiClient(opts: ApiClientOptions) {
   const defaultTimeout = opts.timeoutMs ?? 15000;
 
   // Errors carry a stable `code` (docs/ERROR_CODES.md); the message is for developers only, the UI shows Hebrew text by code.
-  async function raw<T>(method: string, path: string, body?: unknown, token?: string | null, timeoutMs = defaultTimeout): Promise<T> {
+  async function raw<T>(method: string, path: string, body?: unknown, token?: string | null, timeoutMs = defaultTimeout, signal?: AbortSignal): Promise<T> {
     const ctrl = new AbortController();
+    const unfollow = follow(signal, ctrl);
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
@@ -71,9 +83,11 @@ export function createApiClient(opts: ApiClientOptions) {
       });
       text = res.status === 204 ? '' : await res.text();
     } catch {
+      if (signal?.aborted && !timedOut) throw new ApiError(ABORTED, `cancelled: ${method} ${path}`, 0);
       throw timedOut ? new ApiError('TIMEOUT', `no answer within ${timeoutMs} ms: ${method} ${path}`, 0) : new ApiError('NETWORK', `cannot reach the server: ${method} ${path}`, 0);
     } finally {
       clearTimeout(timer);
+      unfollow();
     }
     if (res.status === 204) return undefined as T;
     const json = text ? safeParse(text) : undefined;
@@ -92,15 +106,15 @@ export function createApiClient(opts: ApiClientOptions) {
     return r.token;
   }
 
-  async function authed<T>(method: string, path: string, body?: unknown, timeoutMs?: number): Promise<T> {
+  async function authed<T>(method: string, path: string, body?: unknown, timeoutMs?: number, signal?: AbortSignal): Promise<T> {
     let token = await ensureToken();
     try {
-      return await raw<T>(method, path, body, token, timeoutMs);
+      return await raw<T>(method, path, body, token, timeoutMs, signal);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         await opts.tokens.set(null);
         token = await ensureToken();
-        return raw<T>(method, path, body, token, timeoutMs);
+        return raw<T>(method, path, body, token, timeoutMs, signal);
       }
       throw e;
     }
@@ -130,8 +144,8 @@ export function createApiClient(opts: ApiClientOptions) {
     /** defaults and allowed ranges of user-adjustable settings (configured on the server) */
     settings: () => authed<SettingsResponse>('GET', '/settings'),
     geocode: (text: string) => authed<GeocodeResponse>('GET', `/geocode?${q({ q: text })}`, undefined, GEOCODE_TIMEOUT_MS),
-    compare: async (req: CompareRequestInput): Promise<CompareResponse> => {
-      const raw = await authed<unknown>('POST', '/baskets/compare', req, await compareTimeout());
+    compare: async (req: CompareRequestInput, o: { signal?: AbortSignal } = {}): Promise<CompareResponse> => {
+      const raw = await authed<unknown>('POST', '/baskets/compare', req, await compareTimeout(), o.signal);
       const check = (await loadValidator())(raw);
       if (!check.ok) {
         // English-only log for developers; the user gets a Hebrew error with a retry button (see the results page)
@@ -144,10 +158,12 @@ export function createApiClient(opts: ApiClientOptions) {
      * Streaming comparison (GET /compare/stream, Server-Sent Events): `onProgress` receives every intermediate answer (the cached
      * stores at once, then more as the server fetches them); resolves with the final answer. Same timeout and error codes as
      * `compare`. Where the response cannot be read as a stream (old browsers, some native runtimes) it falls back to `compare`.
+     * `o.signal` cancels it (the connection is closed; the caller gets an ABORTED error and no further progress).
      */
-    compareStream: async (req: CompareRequestInput, onProgress: (partial: CompareResponse) => void): Promise<CompareResponse> => {
+    compareStream: async (req: CompareRequestInput, onProgress: (partial: CompareResponse) => void, o: { signal?: AbortSignal } = {}): Promise<CompareResponse> => {
       const timeoutMs = await compareTimeout();
       const ctrl = new AbortController();
+      const unfollow = follow(o.signal, ctrl);
       let timedOut = false;
       const timer = setTimeout(() => {
         timedOut = true;
@@ -155,6 +171,7 @@ export function createApiClient(opts: ApiClientOptions) {
       }, timeoutMs);
       const fail = (e: unknown): never => {
         if (e instanceof ApiError) throw e;
+        if (o.signal?.aborted && !timedOut) throw new ApiError(ABORTED, 'cancelled: compare stream', 0);
         throw timedOut ? new ApiError('TIMEOUT', `no answer within ${timeoutMs} ms: compare stream`, 0) : new ApiError('NETWORK', 'cannot reach the server: compare stream', 0);
       };
       try {
@@ -171,7 +188,7 @@ export function createApiClient(opts: ApiClientOptions) {
         const reader = res.body?.getReader?.();
         if (!reader) {
           clearTimeout(timer);
-          return await client.compare(req);
+          return await client.compare(req, o);
         }
         const validateCompareResponse = await loadValidator();
         const decoder = new TextDecoder();
@@ -199,6 +216,7 @@ export function createApiClient(opts: ApiClientOptions) {
             buf = buf.slice(i + 2);
             const event = /^event: (.*)$/m.exec(block)?.[1] ?? 'message';
             const data = safeParse(/^data: (.*)$/m.exec(block)?.[1] ?? '');
+            if (o.signal?.aborted) return fail(new Error('aborted'));
             if (event === 'progress') onProgress(valid(data));
             else if (event === 'done') return valid(data);
             else if (event === 'error') {
@@ -210,11 +228,12 @@ export function createApiClient(opts: ApiClientOptions) {
         throw new ApiError('NETWORK', 'the compare stream ended without an answer', 0);
       } finally {
         clearTimeout(timer);
+        unfollow();
       }
     },
     /** the comparison the UI should run: streaming when the server fetches prices live (GET /v1/settings → compare.streaming), else one request */
-    compareLive: async (req: CompareRequestInput, onProgress: (partial: CompareResponse) => void): Promise<CompareResponse> =>
-      (await serverCompare()).streaming ? client.compareStream(req, onProgress) : client.compare(req),
+    compareLive: async (req: CompareRequestInput, onProgress: (partial: CompareResponse) => void, o: { signal?: AbortSignal } = {}): Promise<CompareResponse> =>
+      (await serverCompare()).streaming ? client.compareStream(req, onProgress, o) : client.compare(req, o),
     listBaskets: () => authed<{ items: SavedBasket[] }>('GET', '/baskets'),
     saveBasket: (b: SavedBasketInput) => authed<SavedBasket>('POST', '/baskets', b),
     updateBasket: (id: string, b: SavedBasketInput) => authed<SavedBasket>('PUT', `/baskets/${id}`, b),

@@ -102,7 +102,7 @@ Per candidate store within the radius (nearest `MAX_CANDIDATE_STORES`):
    - Nothing stacks unless the source flags a percent promo `stackable`; those apply on top afterwards.
    - **`minPurchase` basis** (`MIN_PURCHASE_BASIS`): `regular` (default) compares against the **regular-price subtotal** of the whole basket, independent of which promos win. `after_item_promos` compares against the subtotal **after** item promos; that is circular for item promos, so the engine enumerates sets of conditional promos and keeps only self-consistent ones (every enabled promo's threshold is still met by the resulting total), choosing the largest saving. Basket-level promos (% / ₪ off the basket) apply to the post-item-promo total; the best non-stackable one wins.
    - **Search bounds and `optimal`**: independent promo groups are solved separately (exact, fast). The search is bounded by `PROMO_MAX_STATES` and a time budget (`PROMO_MAX_MILLIS` per store, `PROMO_TOTAL_MILLIS` per request). If a bound is hit, the best assignment found is completed greedily, the result is still a *valid* basket price, the option is returned with **`optimal: false`**, and a warning is logged (store, chain, basket size, promo count).
-3. **Whole basket only**: a store that lacks any basket item is dropped before pricing (see "Ranking: whole basket at ONE store"); items found in no store are left out and reported.
+3. **Whole basket first**: a store that lacks some basket items is priced on the items it carries and listed only after every store that carries the whole basket (see "Ranking: whole basket at ONE store"); items found in no store are left out and reported.
 4. **Score** (lower is better; full breakdown in the response):
 
 ```
@@ -110,9 +110,30 @@ roundTripKm       = oneWayKm × CIRCUITY_FACTOR × TRIP_MULTIPLIER        (2 = h
 effectiveWeight   = distanceWeight(0..1, user slider) × DISTANCE_WEIGHT_MAX   (0.5 ⇒ 1.0 neutral)
 score             = finalTotal + roundTripKm × COST_PER_KM × effectiveWeight + reliabilityPenalty
 ```
-5. **Rank**: sort by score, return the top N. Every option is **exactly one store**, with its distance, per-item prices/promos, club savings, total, score and a Hebrew explanation.
+5. **Rank** (`engine/rank.ts`) in the request's `preferences.rankingMode` (echoed in `meta.rankingMode`):
+   - `cheapest` (default): lowest `finalTotal` first; ties by distance, then score, then store id.
+   - `nearest`: shortest distance first; ties by total, then score, then store id.
+   - `balanced`: the score above (the only mode that uses `distanceWeight`); ties by total, then distance, then store id.
+
+   Every order ends in the store id, so equal stores always come out in the same order. The full-basket stores come first (top N),
+   then the partial ones (top N, fewest missing items first, then the same mode order); ranks run over both groups. Every option is
+   **exactly one store**, with its distance, per-item prices/promos, club savings, total, score, a Hebrew explanation and a
+   **comparison line**: its total vs. the cheapest full basket (over the items both carry when either is partial, `relative.sameItemsOnly`)
+   and its distance vs. the nearest listed store with a precise location (`relative.distanceDiffKm`; none for city-level stores),
+   e.g. "+₪12 מהזול ביותר · +3 ק״מ מהקרוב ביותר". The references are taken over every evaluated store, so the line is the same in every mode.
 
 Distance is straight-line (haversine). To use real travel distance, implement `DistanceProvider.refine()` (Google/OSRM/Waze) and pass it in `main.ts`; nothing else changes.
+
+### Results in the web app: auto-refresh
+The comparison runner lives in the app state (`apps/web/src/lib/state.tsx`), not in a page. The first comparison is started by the
+"השוואת חנויות" button on the Location page; after that, a change of basket, place, radius, clubs, ranking mode or any other
+preference re-runs it once the settings have been quiet for 400 ms (`AUTO_REFRESH_MS`), so a burst of changes sends one request. The
+request is keyed by its JSON: a request identical to the one the result on screen answers is not sent, one identical to the request
+already running is joined, and a newer request aborts the older one (the stream's connection is closed; `ABORTED` errors are never
+shown). If the settings change back to what is on screen while a newer request runs, that request is cancelled. The previous results
+stay on screen, dimmed, until the new answer (or, when streaming, its first stores) arrives. The "רענון" button is the explicit retry:
+it runs even when the result already answers the request. The ranking mode is kept on the device (`gc_state_v1` in localStorage). A
+new result is written to localStorage as soon as it arrives, not only after the next render.
 
 ### Stable product identity
 Product ids are **opaque and stable** (`prd_<random>`), minted once in the `products` table and **never derived from a name**.
@@ -179,10 +200,10 @@ Every PriceIL store has `latitude`/`longitude` = `null` (observed Nov 2026), so 
 - `PRICEIL_STORE_GEOCODE=address|city|off`: `city` skips street addresses, `off` skips every store without coordinates.
 
 ### Ranking: whole basket at ONE store
-The user buys at a single store, so **only stores that carry every basket item are recommended**; a store missing any item is never an option (there is no missing-item scoring, no substitutes and no "second store" suggestion).
+The user buys at a single store, so **stores that carry every basket item always come first, in every ranking mode** (since v0.4.0; before, a store missing any item was never listed). Stores with missing items follow in a separate group when `SHOW_PARTIAL_STORES` is true (default; reported in `GET /v1/settings` → `compare.showPartialStores` and `meta.partialStoresShown`): `complete: false`, `missingItems`, `basketItemCount`, and a `finalTotal` for the items they carry only, which the UI labels "סכום חלקי" and never compares with a full total. There are still no substitutes and no "buy the rest elsewhere" suggestion. With `SHOW_PARTIAL_STORES=false` only full-basket stores are listed (the earlier behaviour). Partial stores are listed, not searched for: the PriceIL call budget below still looks for full-basket stores, so showing them costs no extra request.
 - **What counts as found** (PriceIL `/basket/total` `fallback`): `null` = found; `"name"` = found, marked "מחיר לפי התאמת שם" (with the matched product, see below); `"chain"` = the price was borrowed from another branch of the chain, controlled by `CHAIN_FALLBACK_COUNTS_AS_FOUND` (default true): counted as found and marked "מחיר מסניף אחר ברשת · זמינות בסניף לא מאומתת", or counted as missing. **Borrowed-price cap**: `PRICEIL_MAX_BORROWED_SHARE` (default 0.5): when more than this share of a store's basket lines is borrowed, its borrowed lines count as missing, so the store is not recommended. (Live, Nov 2026: in Ariel, branches whose whole basket was borrowed, e.g. "milk 3%" at ₪3.40 from another branch, ranked #1/#2.) `0` rejects every borrowed price, `1` disables the cap. **Implausible borrowed prices**: `PRICEIL_MAX_BORROWED_PRICE_RATIO` (default 3): a borrowed price more than this many times the median of the stores' own prices for the same product (at least 2 of them) counts as missing at that store (live, Nov 2026, Netivot: a borrowed "Coca-Cola 1 l" at ₪38.80, a case price, while four other stores charged ₪4.66-7.50). `0` turns it off. **Adjustable per user**: the Location page has a slider ("מחירים חריגים מסניף אחר"); its range and default come only from the environment (`PRICEIL_MIN_BORROWED_PRICE_RATIO` 1.5, `PRICEIL_MAX_BORROWED_PRICE_RATIO_LIMIT` 10, default `PRICEIL_MAX_BORROWED_PRICE_RATIO` 3) through `GET /v1/settings`, and the server rejects a `preferences.borrowedPriceRatio` outside the range (400). The API refuses to start when the default is outside the range (other than 0) or the range is inverted. `meta.borrowedPriceRatio` reports the value a comparison used.
 - **Not found anywhere nearby**: a basket product no candidate store carries is left out of the comparison for every store and listed in `meta.notFoundNearby` (results page, and a badge on the basket line). For PriceIL this is decided from the stores whose answers are known (cache plus this comparison’s fetches), so it is limited by what is known about the area.
-- **No store has the whole basket**: no options; `meta.fullBasket.blockers` lists each item with in how many of the checked stores it is missing, and the UI says so in Hebrew with a suggestion to enlarge the radius or remove those items (never "buy the rest elsewhere"). `meta.fullBasket` also reports candidate / checked / complete / excluded store counts.
+- **No store has the whole basket**: no full-basket option (the partial group may still be listed); `meta.fullBasket.blockers` lists each item with in how many of the checked stores it is missing, and the UI says so in Hebrew with a suggestion to enlarge the radius or remove those items (never "buy the rest elsewhere"). `meta.fullBasket` also reports candidate / checked / complete / excluded store counts.
 - **Chain diversity**: `/basket/compare` matches exact barcodes only, and discount chains (Rami Levy, Osher Ad, Carrefour, Victory, Yochananof) are often absent from it. Breakdowns are therefore requested round-robin over chains (`chainDiverseOrder` in `compare/service.ts`): every chain's best branch in range before any chain's second branch.
 - **PriceIL call budget**: see step 3 of "A comparison" above: `PRICEIL_TOP_CANDIDATES` full-basket stores and every chain tried, at most `PRICEIL_MAX_TOTAL_CALLS` stores asked, within `COMPARE_BUDGET_MS`. `/basket/compare` only counts exact barcodes, while the breakdown also finds items by name or chain, so a store the hint marks incomplete can still be complete: such stores are tried after the complete-looking ones (`PRICEIL_TRUST_COMPARE_MISSING=true` skips them). A store with a full-basket answer in the cache counts without a call.
 - **City-level distance**: a store placed at its city centre has no real position inside the city, so its distance is the distance to the centre but never below `CITY_LEVEL_MIN_DISTANCE_KM` (default 2). The UI shows the city and "מיקום משוער" instead of a distance for these stores. Address-level, exact and manual stores keep their real distance.

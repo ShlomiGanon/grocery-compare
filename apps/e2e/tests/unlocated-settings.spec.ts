@@ -78,8 +78,9 @@ test('stores with no known location: a separate list, clearly labelled, no dista
   await page.route('**/v1/baskets/compare', async (route) => {
     const real = await route.fetch();
     const b = await real.json();
-    const o = b.options.pop();
-    b.unlocatedOptions = [{ ...o, rank: 1, distanceKm: null, store: { ...o.store, address: '', city: '', location: null, locationPrecision: 'unknown' }, explanation: 'מיקום הסניף לא ידוע' }];
+    const o = b.options.filter((x: any) => x.complete).pop();
+    b.options = b.options.filter((x: any) => x !== o);
+    b.unlocatedOptions = [{ ...o, rank: 1, distanceKm: null, store: { ...o.store, address: '', city: '', location: null, locationPrecision: 'unknown' }, explanation: 'מיקום הסניף לא ידוע', relative: { totalDiff: 0, sameItemsOnly: false, distanceDiffKm: null }, comparisonLine: 'באותו מחיר כמו ההמלצה הראשית · מרחק לא ידוע' }];
     b.meta.unlocatedStores = { requested: true, candidates: 1, checked: 1, complete: 1 };
     await route.fulfill({ response: real, json: b });
   });
