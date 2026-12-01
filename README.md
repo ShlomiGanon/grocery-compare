@@ -13,7 +13,8 @@ Screenshots of every page before the improvements: [docs/screenshots/v0](docs/sc
 
 ## Status
 
-Current version: **v0.4.0 (Phase 4)**: the results can be ordered cheapest (default), nearest or balanced; each store card says
+Current version: **v0.5.0 (Phase 5)**: a design brief based on Apple's Human Interface Guidelines now sets the rules for the
+user interface (see Design system below; the app itself is unchanged and is restyled from Phase 6 on). Since v0.4.0 the results can be ordered cheapest (default), nearest or balanced; each store card says
 how it compares with the cheapest total and the nearest store; stores that lack some items are listed after every full basket,
 marked and with a partial total; and once a comparison has been made, changing a setting updates the results without another tap.
 Loyalty clubs follow the data (Phase 3); real prices come from a price cache kept warm in the background (Phase 2). See the Phase log below.
@@ -385,6 +386,19 @@ route 122–129 kB (+149 kB Leaflet on Results).
 | Streaming results | Working (real prices) | GET /v1/compare/stream; stores appear as they arrive, stable order, re-sort on request or when done |
 | Mobile app | Not implemented | plan in `apps/mobile/README.md` |
 
+## Design system
+
+The interface follows **Apple's Human Interface Guidelines** (HIG, <https://developer.apple.com/design/human-interface-guidelines/>),
+translated to a Hebrew, right-to-left web app. The rules are in [docs/DESIGN_BRIEF.md](docs/DESIGN_BRIEF.md): 8 px spacing grid
+and 16 px screen margins; a system font stack with Hebrew fallbacks and the HIG text styles as CSS variables in `rem`; semantic
+colour tokens for light and dark mode, every text pair at least 4.5:1; web versions of the large-title navigation bar, segmented
+control, grouped inset lists, bottom sheets and pill buttons, with Lucide or Phosphor icons (not SF Symbols); motion rules with
+`prefers-reduced-motion` support; touch targets of at least 44×44 px.
+
+Each value in the brief says where it comes from: a cited HIG page, or a project choice. The HIG states principles for motion,
+not durations, so the 200–350 ms durations, 30 ms stagger, spring and 0.97 press scale are project choices that follow those
+principles. Every UI change from Phase 6 on follows the brief.
+
 ## Accessibility status
 
 - **axe-core 4.10.2** (WCAG 2.0/2.1/2.2 A + AA and best practices, mobile viewport, demo data): `/` 0, `/location` 0, `/store/0` 0,
@@ -420,4 +434,5 @@ Errors use `{ "error": { "code", "message" } }` with a stable code; the list and
 | 2026-12-01 | 1 (fix) | fix/early-partial-response | v0.1.1 | A comparison answers as soon as every store answered, failed once or is on the skip list; failing stores are retried in the background, yielding to users' requests; measure script measures true repeats; screenshots moved to docs/screenshots/v0. Real repeat compare 15.0 s → 12 ms (API), 15.1 s → 68 ms (UI, often partial); cold still 15 s (Phase 2) |
 | 2026-12-01 | 2 | feature/02-price-cache | v0.2.0 | Item-level price cache with stale-while-revalidate, prioritized request queue (18/min, tokens spent at send), background refresh by user value, streaming results, 14 kB less JS per page. Real repeat compare 15 ms with 40/40 stores priced (was 15 s partial); first store shown in 14 ms; cold still bounded at 15 s; max 17 PriceIL requests in any 60 s |
 | 2026-12-01 | 3 | feature/03-clubs-real-data | v0.3.0 | Research: PriceIL supplies no club or promotion data for any of its 31 chains (docs/CLUBS_DATA.md); data/clubs.json lists them all with has_club_data: false, no estimated discount rules. One applyClubPricing() for demo and real modes; meta.clubs and /v1/clubs report club data per chain (RESULT_VERSION 7). The club selector shows only chains with club data, explains the rest, and never shows an empty list; demo clubs labelled as demo data. TECHNICAL.md PriceIL section rewritten for the price cache flow |
-| 2026-12-01 | 4 | feature/04-ranking-ux | v0.4.0 | Ranking modes cheapest (default) / nearest / balanced with a deterministic order; a comparison line per store (vs. the cheapest total and the nearest store); stores with missing items listed after every full basket, marked, with a partial total (SHOW_PARTIAL_STORES); auto-refresh after the first comparison (400 ms debounce, one request per burst, newer cancels older, old results dimmed). Requests per action unchanged (1 compare; same price-source requests in every mode, tested); real-data timings measured during a PriceIL outage |
+| 2026-12-01 | 4 | feature/04-ranking-ux | v0.4.0 | Ranking modes cheapest (default) / nearest / balanced with a deterministic order; a comparison line per store (vs. the cheapest total and the nearest store); stores with missing items listed after every full basket, marked, with a partial total (SHOW_PARTIAL_STORES); auto-refresh after the first comparison (400 ms debounce, one request per burst, newer cancels older, old results dimmed). Requests per action unchanged (1 compare; same price-source requests in every mode, tested); real-data timings measured during a PriceIL outage (re-measured healthy in Phase 5) |
+| 2026-12-01 | 5 | feature/05 (design brief) | v0.5.0 | Design brief docs/DESIGN_BRIEF.md from Apple's HIG (spacing, type scale, colour tokens with contrast checks, components, motion, touch targets; HIG values cited, motion numbers marked as project choices); README Design system section. v0.3.0 and v0.4.0 real-data timings re-measured with PriceIL healthy (cold cache, partial at the 15 s budget on the free plan). No application code changes |
