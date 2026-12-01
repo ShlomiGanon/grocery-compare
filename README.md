@@ -13,10 +13,10 @@ Screenshots of every page before the improvements: [docs/screenshots/v0](docs/sc
 
 ## Status
 
-Current version: **v0.3.0 (Phase 3)**: loyalty clubs follow the data. A club changes a price only at a chain whose club data the
-source supplies and only for members; the real source (PriceIL) supplies none, so with real prices the Location page says so in
-one sentence and the results page explains why a chosen club had no effect. Demo clubs and promotions are labelled as demo data.
-Real prices come from a price cache kept warm in the background (Phase 2). See the Phase log below.
+Current version: **v0.4.0 (Phase 4)**: the results can be ordered cheapest (default), nearest or balanced; each store card says
+how it compares with the cheapest total and the nearest store; stores that lack some items are listed after every full basket,
+marked and with a partial total; and once a comparison has been made, changing a setting updates the results without another tap.
+Loyalty clubs follow the data (Phase 3); real prices come from a price cache kept warm in the background (Phase 2). See the Phase log below.
 
 ## Architecture
 
@@ -125,14 +125,25 @@ docker compose up --build
 1. **Build your basket** (main page, "בנו את הסל"): search for products by name or barcode, add them, and set the quantities
    (weighed products are in kg). You can save a basket and load it later.
 2. **Location and preferences** ("מיקום והעדפות"): press "📍 השתמשו במיקום שלי", or search for an address or a city.
-   Choose the search radius and how much distance matters compared to price ("המחיר הנמוך ביותר" ↔ "הכי קרוב").
+   Choose the search radius and how much distance matters compared to price ("המחיר הנמוך ביותר" ↔ "הכי קרוב"; this slider
+   orders the results only in the "משוקלל" mode).
    Two optional settings (real prices):
    - "לכלול גם סניפים שמיקומם לא ידוע": also check branches whose address is unknown in the source. They are listed
      separately under the main results, ranked by price only, marked "מיקום לא ידוע · אין נתוני מרחק", and not shown on the map.
    - "מחירים חריגים מסניף אחר": how strict the app is with prices copied from another branch of the chain (for example a
      case price shown for one bottle). The slider's range comes from the server settings.
-3. **Results** ("תוצאות"): the stores near you that carry **every** item in the basket, best first, on a list and a map.
-   Open a store to see the price of each item.
+3. **Results** ("תוצאות"): the stores near you that carry **every** item in the basket first, on a list and a map, ordered by
+   the mode you pick at the top:
+   - **הכי זול** (default): the lowest basket total first; equal totals go by distance.
+   - **הכי קרוב**: the nearest store first; equal distances go by total.
+   - **משוקלל**: total plus the cost of the trip, weighted by the distance slider of the Location page.
+
+   Each card has one line comparing it with the others, e.g. "+₪12 מהזול ביותר · +3 ק״מ מהקרוב ביותר".
+   Stores that lack some items come **after** every full basket, in their own group, marked "N מתוך M מוצרים לא זמינים"; their
+   total ("סכום חלקי") covers the available items only and is never ranked against a full basket (server setting
+   `SHOW_PARTIAL_STORES`, default on). Open a store to see the price of each item.
+   - The "השוואת חנויות" button starts the first comparison. After that, changing the basket, place, radius, clubs or mode
+     updates the results by itself; the old results stay on screen, dimmed, until the new ones arrive. "רענון" compares again.
    - If no store nearby has the whole basket, the page names the items that block it. Enlarge the radius or remove those items.
    - "מיקום משוער" means the store's exact address is not known, so it is placed at its town centre.
 4. **Account** ("חשבון") is optional: you can use everything without signing up; an account syncs saved baskets between devices.
@@ -219,6 +230,7 @@ The most important ones:
 | `RATE_LIMIT_MAX` / `COMPARE_RATE_LIMIT_MAX` | API rate limits per minute (all routes / comparison) | `120` / `30` |
 | `PRICEIL_MAX_BORROWED_PRICE_RATIO` | Default strictness for prices copied from another branch (0 = off) | `3` |
 | `PRICEIL_MIN_BORROWED_PRICE_RATIO` / `PRICEIL_MAX_BORROWED_PRICE_RATIO_LIMIT` | The range users can choose on the Location page | `1.5` / `10` |
+| `SHOW_PARTIAL_STORES` | Also list stores that lack some basket items, after every full basket, with a partial total | `true` |
 | `MAX_UNLOCATED_STORES` | Stores with no known location checked per comparison, when a user asks for them | `3` |
 | `COST_PER_KM`, `TRIP_MULTIPLIER`, `DISTANCE_WEIGHT_MAX` | Ranking: travel cost per km, round trip, maximum distance weight | `1.5`, `2`, `2` |
 
@@ -257,6 +269,56 @@ Real-data first comparisons are limited to 3 areas and UI comparisons to 2 runs 
 is indicative only. Map tiles are not timed. The v0.1.0 column was dropped from this table; it is in the git history of this file.
 
 Command: `pnpm measure -- --demo --api <api url> --web <web url>` (or `--real`).
+
+### v0.4.0 (Phase 4): before / after
+
+Measured 2026-12-01 with the same script against v0.3.0 (exported from its tag) and v0.4.0, one after the other. On v0.4.0 a
+change of radius, club or ranking mode re-runs the comparison by itself (no tap); on v0.3.0 the script taps "השוואת חנויות".
+**The demo-data columns are the meaningful before/after.** The real-data columns marked † were measured **during a PriceIL outage**
+(most per-store price requests failed or timed out; product search still answered), each run starting from the same cold copy of the
+local database with the background refresh and store sync off; they show the outage more than either version, and will be replaced
+when PriceIL is healthy (see docs/BACKLOG.md).
+
+| Action (p50 / p95) | v0.3.0 — demo | **v0.4.0 — demo** | v0.3.0 — real † | v0.4.0 — real † |
+|---|---|---|---|---|
+| Compare 3 items, first comparison per area (API) | 11 / 32 ms | 10 / 22 ms | 15.0 / 15.0 s, all partial | 15.0 / 15.0 s, all partial |
+| Compare 3 items, repeat (API) | 9 / 14 ms | 8 / 10 ms | 68 ms / 15.0 s, all partial | 15.0 / 15.0 s, all partial |
+| First store on screen (stream) | 7 / 13 ms | 7 / 9 ms | 123 ms (1 of 3 areas) | 15.0 s (3 of 3 areas) |
+| Add product to basket (tap → line shown) | 57 / 69 ms | 58 / 73 ms | 58 / 91 ms | 57 / 81 ms |
+| Remove product (tap → line gone) | 43 / 45 ms | 41 / 58 ms | 41 / 45 ms | 43 / 45 ms |
+| Set location with GPS (tap → selected) | 51 / 136 ms | 51 / 133 ms | 49 / 112 ms | 53 / 133 ms |
+| Change radius → results shown | 133 / 181 ms (+ a tap) | 519 / 552 ms, no tap ‡ | 112 / 129 ms (+ a tap) | 553 ms / 15.7 s, no tap ‡ |
+| Toggle a loyalty club → results shown | 169 / 211 ms (+ a tap) | 549 / 563 ms, no tap ‡ | n/a (no clubs) | n/a (no clubs) |
+| Compare again (tap "רענון" → results) | 72 / 148 ms | 106 / 210 ms | 85 / 511 ms | 133 / 315 ms |
+| Switch ranking mode → re-ranked results | – | 501 / 513 ms ‡ | – | 536 / 547 ms ‡ |
+| Page load `/` (LCP) | 56 / 88 ms | 56 / 68 ms | 56 / 64 ms | 56 / 68 ms |
+| Page load `/location` (LCP) | 64 / 72 ms | 68 / 84 ms | 64 / 64 ms | 68 / 68 ms |
+| Page load `/results`, saved result (LCP) | 132 / 168 ms | 160 / 188 ms | 116 / 148 ms | 132 / 144 ms |
+| Page load `/store/0` (LCP) | 140 / 184 ms | 128 / 208 ms | 120 / 132 ms | 136 / 152 ms |
+| Page load `/account` (LCP) | 60 / 64 ms | 56 / 60 ms | 52 / 60 ms | 52 / 56 ms |
+| First-load JavaScript per route (`next build`) | 108–117 kB | 109–119 kB (`/results` +2 kB) | | |
+
+‡ includes the 400 ms auto-refresh debounce, which replaces the user's tap on "השוואת חנויות"; the radius and club rows also include
+opening the results page. The `/results` page load is ~25 ms slower on demo data because it now also lists the partial-basket group.
+
+**Requests per user action** (the number Phase 4 must not raise), counted by the script for every UI comparison: the comparison
+requests the page sent and the price-source requests the API made for them (`meta.sourceCalls.networkRequests`).
+
+| Action | v0.3.0 — demo | **v0.4.0 — demo** | v0.3.0 — real † | v0.4.0 — real † |
+|---|---|---|---|---|
+| Change radius | 1 compare, 0 source | 1 compare, 0 source | 1 compare, 0 source | 1 compare, 2.5 source (max 5) § |
+| Toggle a club | 1 compare, 0 source | 1 compare, 0 source | n/a | n/a |
+| Compare again ("רענון") | 1 compare, 0 source | 1 compare, 0 source | 1 compare, 0 source | 1 compare, 0 source |
+| Switch ranking mode | – | 1 compare, 0 source | – | 1 compare, 0 source |
+| A burst of 3 changes within 400 ms (browser test) | – | 1 compare | – | – |
+
+Demo data never calls a price source. § During the v0.3.0 run PriceIL answered 2 store breakdowns in total (failed requests are
+skipped for 60 s, so later comparisons sent none); during the v0.4.0 run it answered 52, so the radius comparison really fetched stores
+missing from the cache. The fetch code did not change in Phase 4: a test sends the same comparison in all three modes with partial
+stores on and off and checks that PriceIL receives exactly the same requests (`priceil.fullbasket.test.ts`), and the UI sends one
+comparison per action (none when the result on screen already answers it).
+
+### Earlier versions
 
 | Action | v0.0.0 — demo | v0.0.0 — real | v0.1.1 — real | **v0.2.0 — demo** | **v0.2.0 — real, cold** | **v0.2.0 — real, warm** |
 |---|---|---|---|---|---|---|
@@ -305,7 +367,9 @@ route 122–129 kB (+149 kB Leaflet on Results).
 | Basket, quantities, weighed items | Working | stored in the browser |
 | Saved baskets | Working | per account (anonymous accounts included) |
 | Location: GPS or address search | Working | Nominatim by default |
-| Ranking: price + travel cost | Working | single store that carries the whole basket; one combined score |
+| Ranking modes | Working | cheapest (default, distance breaks ties) / nearest / balanced (price + travel cost); full-basket stores always first; deterministic order; the mode is kept on the device (server-side in Phase 7) |
+| Partial baskets | Working | stores lacking some items listed after every full basket, marked "N מתוך M מוצרים לא זמינים", partial total never ranked as full (`SHOW_PARTIAL_STORES`) |
+| Comparison line per store | Working | vs. the cheapest total and the nearest store; over the same items when a store is partial |
 | Loyalty clubs | Working (demo data only) | one rule for both modes: a club changes a price only at a chain with club data, only for members. Demo mode: 3 demo clubs, labelled as demo data. Real prices: no chain has club data (PriceIL supplies none), explained on the Location and results pages; no estimated discounts |
 | Promotions | Demo only | the real data source has no promotions; demo promotions are labelled as demo data |
 | Results map | Working | Leaflet + OpenStreetMap |
@@ -313,11 +377,10 @@ route 122–129 kB (+149 kB Leaflet on Results).
 | Account: register / login | Working | no logout button, no logged-in indicator |
 | Error messages | Working | Hebrew text for every error code, generic Hebrew fallback ([docs/ERROR_CODES.md](docs/ERROR_CODES.md)) |
 | Preferences sync across devices | **Not working** | saved to the server, never read back |
-| Auto-refresh when settings change | Not implemented | press "השוואת חנויות" again |
+| Auto-refresh when settings change | Working | after the first comparison: 400 ms debounce, one request per burst, none for an unchanged request, a newer comparison cancels an older one (stream included); old results dimmed meanwhile |
 | Timeouts / partial results | Working | answers as soon as every store resolved; 8 s per PriceIL request, 15 s ceiling per comparison, failing stores retried in the background; client waits budget + 5 s; partial-results banner; skeleton loaders |
 | Price cache + background refresh | Working (real prices) | per (store, product) in SQLite, 6 h stale-while-revalidate; refresh by user value (compared baskets, then data/popular-baskets.json) |
 | Streaming results | Working (real prices) | GET /v1/compare/stream; stores appear as they arrive, stable order, re-sort on request or when done |
-| Ranking modes, partial baskets | Not implemented | planned for Phase 4 |
 | Mobile app | Not implemented | plan in `apps/mobile/README.md` |
 
 ## Accessibility status
@@ -338,9 +401,9 @@ Errors use `{ "error": { "code", "message" } }` with a stable code; the list and
 |---|---|---|
 | `GET /health`, `GET /status` | – | health check; store-data readiness, geocoding progress, price cache and refresh queue |
 | `GET /products/search?q=` | – | product autocomplete by name or barcode |
-| `GET /clubs`, `GET /settings` | – | `{ items, chains, demo }`: the clubs a user can choose (only of chains with club data), every chain with `clubData`, demo flag; user-adjustable setting ranges; comparison budget and whether streaming pays off (`compare.budgetMs`, `compare.streaming`) |
+| `GET /clubs`, `GET /settings` | – | `{ items, chains, demo }`: the clubs a user can choose (only of chains with club data), every chain with `clubData`, demo flag; user-adjustable setting ranges; comparison budget, whether streaming pays off, whether partial stores are listed, the ranking modes (`compare.budgetMs`, `compare.streaming`, `compare.showPartialStores`, `compare.rankingModes`) |
 | `GET /stores/near`, `GET /geocode?q=` | – | stores in a radius; address → coordinates |
-| `POST /baskets/compare` | – | basket + location + radius + preferences → ranked single-store options; `partial` + `pending` when the time budget runs out; `meta.clubs` = `clubData` per chain in range |
+| `POST /baskets/compare` | – | basket + location + radius + preferences → ranked single-store options in `preferences.rankingMode` (full baskets first, then stores with `complete: false` and `missingItems`; each with `relative` and `comparisonLine`); `partial` + `pending` when the time budget runs out; `meta.clubs` = `clubData` per chain in range |
 | `GET /compare/stream?q=` | – | the same comparison as Server-Sent Events: `progress` events (cached stores at once, then more), then `done` or `error`; `q` = the request as base64url JSON |
 | `POST /auth/anonymous`, `/auth/register`, `/auth/login` | – / Bearer | anonymous start; register (upgrades the anonymous account); login |
 | `GET/POST /baskets`, `GET/PUT/DELETE /baskets/:id` | Bearer | saved baskets |
@@ -355,3 +418,4 @@ Errors use `{ "error": { "code", "message" } }` with a stable code; the list and
 | 2026-12-01 | 1 (fix) | fix/early-partial-response | v0.1.1 | A comparison answers as soon as every store answered, failed once or is on the skip list; failing stores are retried in the background, yielding to users' requests; measure script measures true repeats; screenshots moved to docs/screenshots/v0. Real repeat compare 15.0 s → 12 ms (API), 15.1 s → 68 ms (UI, often partial); cold still 15 s (Phase 2) |
 | 2026-12-01 | 2 | feature/02-price-cache | v0.2.0 | Item-level price cache with stale-while-revalidate, prioritized request queue (18/min, tokens spent at send), background refresh by user value, streaming results, 14 kB less JS per page. Real repeat compare 15 ms with 40/40 stores priced (was 15 s partial); first store shown in 14 ms; cold still bounded at 15 s; max 17 PriceIL requests in any 60 s |
 | 2026-12-01 | 3 | feature/03-clubs-real-data | v0.3.0 | Research: PriceIL supplies no club or promotion data for any of its 31 chains (docs/CLUBS_DATA.md); data/clubs.json lists them all with has_club_data: false, no estimated discount rules. One applyClubPricing() for demo and real modes; meta.clubs and /v1/clubs report club data per chain (RESULT_VERSION 7). The club selector shows only chains with club data, explains the rest, and never shows an empty list; demo clubs labelled as demo data. TECHNICAL.md PriceIL section rewritten for the price cache flow |
+| 2026-12-01 | 4 | feature/04-ranking-ux | v0.4.0 | Ranking modes cheapest (default) / nearest / balanced with a deterministic order; a comparison line per store (vs. the cheapest total and the nearest store); stores with missing items listed after every full basket, marked, with a partial total (SHOW_PARTIAL_STORES); auto-refresh after the first comparison (400 ms debounce, one request per burst, newer cancels older, old results dimmed). Requests per action unchanged (1 compare; same price-source requests in every mode, tested); real-data timings measured during a PriceIL outage |
