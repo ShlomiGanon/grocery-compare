@@ -17,6 +17,11 @@
  * Each run reports the real HTTP requests the API made (meta.sourceCalls.networkRequests), which shows whether a run was really uncached.
  * The cold path is the "uncached" API row. Before the timed UI comparisons, the basket and radii the UI uses are compared through the
  * API until the answer is complete (at most 5 tries), so the UI rows measure repeats, as for a user who compared the same thing just before.
+ *
+ * Every UI comparison row also reports, per action, the comparison requests the page sent and the price-source requests the API made
+ * for them (meta.sourceCalls.networkRequests of each answer). Since v0.4.0 a change of radius, club or ranking mode re-runs the
+ * comparison by itself (400 ms debounce, no tap); against an older UI the script taps "השוואת חנויות" as before, so the same script
+ * measures both.
  */
 import { chromium } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
@@ -57,10 +62,17 @@ const stat = (xs) => {
   return { n: s.length, p50: at(0.5), p95: at(0.95), max: s[s.length - 1] };
 };
 const fmt = (ms) => (ms === undefined ? '–' : ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`);
-function record(action, samples, note = '') {
+function record(action, samples, note = '', counts = null) {
   if (!samples.length) return rows.push({ action, n: 0, note: note || 'not measured' });
-  rows.push({ action, ...stat(samples), note });
+  rows.push({ action, ...stat(samples), note, ...(counts ? { counts } : {}) });
 }
+/** per-action request counts of a UI comparison row: compare requests sent by the page, price-source requests made by the API */
+const perAction = (runs) => ({
+  compareRequests: runs.reduce((n, r) => n + r.compareRequests, 0) / runs.length,
+  sourceRequests: runs.reduce((n, r) => n + r.sourceRequests, 0) / runs.length,
+  maxSourceRequests: Math.max(...runs.map((r) => r.sourceRequests)),
+});
+const countsNote = (c) => `per action: ${c.compareRequests} compare request(s), ${c.sourceRequests} price-source requests (max ${c.maxSourceRequests})`;
 
 async function api(method, path, body, token) {
   const res = await fetch(API + '/v1' + path, {
@@ -192,16 +204,65 @@ async function warm(page, radii) {
   return tries.join(', ');
 }
 
-/** waits until a comparison started by `trigger` has finished and its outcome is on screen */
-async function compareFromLocation(page, trigger) {
+// the results page posts to /v1/baskets/compare, or streams from /v1/compare/stream when the server fetches prices live
+const isCompare = (url) => url.includes('/v1/baskets/compare') || url.includes('/v1/compare/stream');
+/** the price-source requests the API made for one comparison answer (POST body, or the stream's final "done" event) */
+async function sourceRequestsOf(response) {
+  try {
+    const text = await response.text();
+    const done = text.includes('event: ') ? /event: done\ndata: (.*)/.exec(text)?.[1] : text;
+    return JSON.parse(done ?? 'null')?.meta?.sourceCalls?.networkRequests ?? 0;
+  } catch {
+    return 0; // cancelled by a newer comparison: no answer
+  }
+}
+const RESULT_SELECTOR = '[data-testid=option-card], [data-testid=partial-banner], [data-testid=no-full-basket], [data-testid=nothing-found], [data-testid=no-stores-real], [data-testid=no-stores-demo], .notice.err';
+async function waitResults(page) {
+  await page.waitForSelector('[data-testid=progress]', { state: 'detached', timeout: 180_000 });
+  await page.waitForSelector(RESULT_SELECTOR, { timeout: 180_000 });
+}
+
+/**
+ * Times one UI comparison: `trigger` starts it (a tap, or since v0.4.0 a settings change that re-runs it by itself), `done` waits
+ * until its outcome is on screen. Counts the comparison requests the page sent meanwhile and the price-source requests behind them.
+ */
+async function timedCompare(page, trigger, done = waitResults) {
+  const responses = [];
+  let sent = 0;
+  const onReq = (r) => isCompare(r.url()) && sent++;
+  const onRes = (r) => isCompare(r.url()) && responses.push(r);
+  page.on('request', onReq);
+  page.on('response', onRes);
   const t = performance.now();
-  // the results page posts to /v1/baskets/compare, or streams from /v1/compare/stream when the server fetches prices live
-  const response = page.waitForResponse((r) => r.url().includes('/v1/baskets/compare') || r.url().includes('/v1/compare/stream'), { timeout: 180_000 });
+  const response = page.waitForResponse((r) => isCompare(r.url()), { timeout: 180_000 });
   await trigger();
   await response;
-  await page.waitForSelector('[data-testid=progress]', { state: 'detached', timeout: 180_000 });
-  await page.waitForSelector('[data-testid=option-card], [data-testid=partial-banner], [data-testid=no-full-basket], [data-testid=nothing-found], [data-testid=no-stores-real], [data-testid=no-stores-demo], .notice.err', { timeout: 180_000 });
-  return performance.now() - t;
+  await done(page);
+  const ms = performance.now() - t;
+  await page.waitForTimeout(600); // a second request within the debounce window would show up here
+  page.off('request', onReq);
+  page.off('response', onRes);
+  let source = 0;
+  for (const r of responses) source += await sourceRequestsOf(r);
+  return { ms, compareRequests: sent, sourceRequests: source };
+}
+
+/** the Location page: a UI older than v0.4.0 needs the "compare" tap; since v0.4.0 the change itself re-runs the comparison */
+async function compareOnLocation(page, change) {
+  await page.waitForSelector('text=מיקום נבחר'); // the saved state is loaded: the button shows what it will do
+  const tap = page.locator('button:has-text("השוואת חנויות")');
+  const auto = (await tap.count()) === 0;
+  return timedCompare(
+    page,
+    async () => {
+      await change();
+      if (!auto) await tap.click();
+    },
+    async (p) => {
+      if (auto) await p.click('button:has-text("לתוצאות")'); // the results are already current: open them
+      await waitResults(p);
+    },
+  );
 }
 
 async function measureUi({ productQuery, place }) {
@@ -253,15 +314,21 @@ async function measureUi({ productQuery, place }) {
   // the UI comparisons below repeat what was just compared: warm exactly that basket and those radii first
   const warmNote = await warm(page, [4, 6]);
 
-  // radius change + compare → results on screen
+  // the first comparison (the "compare" tap on the Location page): later changes are refreshes of a result
+  await page.goto(WEB + '/location');
+  await page.waitForSelector('text=מיקום נבחר');
+  await page.locator('input[type=range]').first().fill('6');
+  await timedCompare(page, () => page.click('button:has-text("השוואת חנויות")'));
+
+  // radius change → results on screen (v0.4.0: no compare tap; older: tap "השוואת חנויות")
   const radius = [];
   for (let i = 0; i < UI_COMPARE_RUNS; i++) {
     await page.goto(WEB + '/location');
     await page.waitForSelector('text=מיקום נבחר');
-    await page.locator('input[type=range]').first().fill(String(4 + (i % 2) * 2));
-    radius.push(await compareFromLocation(page, () => page.click('button:has-text("השוואת חנויות")')));
+    radius.push(await compareOnLocation(page, () => page.locator('input[type=range]').first().fill(String(4 + (i % 2) * 2))));
   }
-  record('UI: change radius + compare (tap → results shown)', radius, `${MODE === 'real' ? `limited to ${UI_COMPARE_RUNS} runs; ` : ''}warmed (${warmNote})`);
+  const rc = perAction(radius);
+  record('UI: change radius → results shown', radius.map((r) => r.ms), `${MODE === 'real' ? `limited to ${UI_COMPARE_RUNS} runs; ` : ''}warmed (${warmNote}); ${countsNote(rc)}`, rc);
 
   // club toggle + compare (clubs exist only in demo data)
   const club = [];
@@ -270,17 +337,27 @@ async function measureUi({ productQuery, place }) {
       await page.goto(WEB + '/location');
       const box = page.locator('label:has(input[type=checkbox])').filter({ hasText: 'מועדון' }).first().locator('input');
       await box.waitFor();
-      await box.setChecked(i % 2 === 0);
-      club.push(await compareFromLocation(page, () => page.click('button:has-text("השוואת חנויות")')));
+      club.push(await compareOnLocation(page, () => box.setChecked(i % 2 === 0)));
     }
   }
-  record('UI: toggle a loyalty club + compare (tap → results shown)', club, MODE === 'real' ? 'n/a: the real data source has no clubs' : '');
+  const cc = club.length ? perAction(club) : null;
+  record('UI: toggle a loyalty club → results shown', club.map((r) => r.ms), MODE === 'real' ? 'n/a: the real data source has no clubs' : countsNote(cc), cc);
 
   // compare again from the results page ("רענון"): same area, so the source answers from cache
   const refresh = [];
   await page.goto(WEB + '/results');
-  for (let i = 0; i < RUNS; i++) refresh.push(await compareFromLocation(page, () => page.click('button:has-text("רענון")')));
-  record('UI: compare again, cached (tap "רענון" → results shown)', refresh, `warmed (${warmNote})`);
+  for (let i = 0; i < RUNS; i++) refresh.push(await timedCompare(page, () => page.click('button:has-text("רענון")')));
+  const fc = perAction(refresh);
+  record('UI: compare again, cached (tap "רענון" → results shown)', refresh.map((r) => r.ms), `warmed (${warmNote}); ${countsNote(fc)}`, fc);
+
+  // ranking mode (v0.4.0): a tap on the segmented control re-ranks; the prices are the same, so the source answers from cache
+  const modes = [];
+  if (await page.locator('[data-testid=ranking-mode]').count()) {
+    const order = ['הכי קרוב', 'משוקלל', 'הכי זול'];
+    for (let i = 0; i < RUNS; i++) modes.push(await timedCompare(page, () => page.click(`[data-testid=ranking-mode] >> text=${order[i % 3]}`)));
+  }
+  const mc = modes.length ? perAction(modes) : null;
+  record('UI: switch ranking mode → re-ranked results (no tap)', modes.map((r) => r.ms), mc ? `includes the 400 ms debounce; ${countsNote(mc)}` : 'n/a: no ranking modes before v0.4.0', mc);
 
   // page loads (largest contentful paint), with the state built above in localStorage
   for (const [route, label] of [['/', 'basket'], ['/location', 'location'], ['/results', 'results (saved result)'], ['/store/0', 'store detail'], ['/account', 'account']]) {
