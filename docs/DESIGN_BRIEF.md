@@ -92,6 +92,9 @@ secondary label, system background, separator, tint). Values are the project's; 
 | `--separator` | hairlines between rows (non-text) | `#C6C6C8` | `#38383A` |
 | `--tint` | links, selected segment, primary buttons, "cheapest" label | `#0B7A4B` | `#30C77B` |
 | `--on-tint` | text and icons on `--tint` | `#FFFFFF` | `#000000` |
+| `--tint-on-fill` | tint-coloured text on `--tertiary-fill` (secondary buttons; added in Phase 6, because `--tint` is 4.29:1 there in light mode) | `#096B42` | `#30C77B` |
+| `--segment-selected` | selected segment of a segmented control (added in Phase 6: iOS lifts it above the track in dark mode) | `#FFFFFF` | `#636366` |
+| `--elevated-background` / `--elevated-secondary` / `--elevated-fill` | inside a sheet, they replace `--system-background` / `--secondary-background` / `--tertiary-fill` so the sheet reads as a layer above the page (added in Phase 6) | `#F2F2F7` / `#FFFFFF` / `#E5E5EA` | `#1C1C1E` / `#2C2C2E` / `#3A3A3C` |
 | `--warning` | partial basket, missing items | `#A34700` | `#FFB340` |
 | `--destructive` | errors, remove | `#C4271C` | `#FF6961` |
 | `--club` | loyalty-club prices | `#5925DC` | `#B9A6FF` |
@@ -108,6 +111,9 @@ both light and dark appearances; HIG Accessibility, Color):
 | `--destructive` | 5.15 / 5.75 | 7.45 / 6.03 |
 | `--club` | 6.91 / 7.71 | 9.96 / 8.07 |
 | `--on-tint` on `--tint` | 5.39 | 9.58 |
+| `--tint-on-fill` on `--tertiary-fill` (light `#E5E5EA`; dark `#2C2C2E`, `#3A3A3C` inside a sheet) | 5.24 | 6.36 / 5.18 |
+| `--label` on `--segment-selected` | 21.00 | 5.99 |
+| `--label` / `--secondary-label` / `--tint` on `--elevated-secondary` (cards in a sheet) | same as on `--secondary-background` | 13.94 / 6.30 / 6.36 |
 
 - Every text pair is ≥ 4.5:1. A new token or a changed value must be re-checked in both modes before it is used for text.
 - Dark mode follows `prefers-color-scheme: dark` (HIG Dark Mode: respect the system appearance). Tokens are redefined in that
@@ -124,7 +130,7 @@ both light and dark appearances; HIG Accessibility, Color):
 | Segmented control | `role="radiogroup"` of `role="radio"` buttons (the existing ranking-mode control) | 2–5 segments, equal widths, short labels; selected segment `--secondary-background` on a `--tertiary-fill` track; each segment ≥ 44 px high; arrow keys move the selection |
 | Grouped inset list | `<ul>` of rows in a `--secondary-background` block, 16 px from the screen edges, corner radius 12 px (Project); section header above in `--text-footnote`, `--secondary-label` | Rows ≥ 44 px (`min-height`, growing with the text); `--separator` hairlines inset to the text start; the whole row is the tap target. A row that opens another view ends with a disclosure chevron at the end edge; in a list of options the chosen row shows a checkmark, other rows only flash `--tertiary-fill` when pressed (HIG Lists and tables) |
 | Sheet (bottom sheet) | `<dialog>` opened with `showModal()`, anchored to the bottom, top corners rounded, grabber bar at the top | For location and club settings. Closes with Escape, the backdrop, a close button and a downward drag; focus moves into the sheet and returns to the opener; content scrolls inside the sheet |
-| Buttons | pill buttons (`border-radius: 999px`); primary = `--tint` fill with `--on-tint` text; secondary = `--tertiary-fill` with `--tint` text | ≥ 44 px high (HIG Buttons); every button has a pressed state (HIG Buttons); one primary (filled) button per screen (Project; the HIG allows one or two prominent buttons per view); a destructive action is never the primary button (HIG Buttons); labels start with a verb ("הוסף לסל") (HIG Buttons) |
+| Buttons | pill buttons (`border-radius: 999px`); primary = `--tint` fill with `--on-tint` text; secondary = `--tertiary-fill` with `--tint-on-fill` text | ≥ 44 px high (HIG Buttons); every button has a pressed state (HIG Buttons); one primary (filled) button per screen (Project; the HIG allows one or two prominent buttons per view); a destructive action is never the primary button (HIG Buttons); labels start with a verb ("הוסף לסל") (HIG Buttons) |
 | Icons | **Lucide** (ISC licence) or **Phosphor** (MIT); one set across the app, chosen in Phase 6 | **No SF Symbols**: Apple's SF Symbols terms (linked from the HIG SF Symbols page) license them for interfaces of apps on Apple platforms, not the web. 20 px in rows, 24 px in bars; directional icons (chevrons, arrows) mirror in RTL; an icon-only button has an `aria-label` and a 44 px target |
 
 ## Motion

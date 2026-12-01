@@ -13,6 +13,8 @@
   --separator: #c6c6c8;
   --tint: #0b7a4b;
   --on-tint: #ffffff;
+  /* tint text on --tertiary-fill (secondary buttons): the plain tint is 4.29:1 there in light mode */
+  --tint-on-fill: #096b42;
   --warning: #a34700;
   --destructive: #c4271c;
   --club: #5925dc;
@@ -59,6 +61,7 @@
     --separator: #38383a;
     --tint: #30c77b;
     --on-tint: #000000;
+    --tint-on-fill: #30c77b;
     --warning: #ffb340;
     --destructive: #ff6961;
     --club: #b9a6ff;
@@ -153,7 +156,7 @@ input[type='checkbox'] { width: 22px; height: 22px; accent-color: var(--tint); f
 button, .btn {
   font: var(--text-callout); font-weight: 600; cursor: pointer; border: 0; border-radius: 999px;
   min-height: 44px; padding: 10px 18px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  background: var(--tertiary-fill); color: var(--tint); text-decoration: none;
+  background: var(--tertiary-fill); color: var(--tint-on-fill); text-decoration: none;
   transition: transform 100ms var(--ease-enter), background-color 100ms var(--ease-enter);
   -webkit-tap-highlight-color: transparent;
 }
@@ -198,7 +201,8 @@ button:not(.primary):not(:disabled):active, .btn:not(.primary):active { backgrou
 /* ---------- numbers ---------- */
 .total { font: var(--text-title-3); font-weight: 700; }
 .countup { position: relative; display: inline-block; }
-.countup .countup-anim { position: absolute; inset-inline-end: 0; top: 0; white-space: nowrap; pointer-events: none; font: var(--text-title-3); font-weight: 700; }
+.countup .countup-anim { display: none; }
+.countup.running .countup-anim { display: inline-block; position: absolute; inset-inline-end: 0; top: 0; white-space: nowrap; pointer-events: none; font: var(--text-title-3); font-weight: 700; }
 .countup.running .total { color: transparent; }
 .strike { text-decoration: line-through; color: var(--secondary-label); }
 table.kv { width: 100%; border-collapse: collapse; font: var(--text-subheadline); }
@@ -254,8 +258,9 @@ details summary { cursor: pointer; color: var(--tint); font: var(--text-subheadl
   font: 700 13px/1 var(--font-text); background: var(--tint); color: var(--on-tint);
   border: 2px solid var(--secondary-background); box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
 }
-/* partial basket: hollow grey pin, so it never reads as a recommendation */
-.pin.partial { background: var(--secondary-background); color: var(--secondary-label); border: 2px dashed var(--secondary-label); box-shadow: none; }
+/* partial basket: hollow grey pin, so it never reads as a recommendation. The map tiles are light in both appearances, so the
+   pin keeps the light-mode greys (#5E5E63 on a translucent white: 6.0:1) instead of following the dark tokens. */
+.pin.partial { background: rgb(255 255 255 / 0.85); color: #5e5e63; border: 2px dashed #5e5e63; box-shadow: none; }
 .pin.me { background: var(--destructive); color: #fff; }
 .map-legend { display: flex; align-items: center; gap: 6px; margin: 0 4px 24px; }
 .legend-pin { width: 12px; height: 12px; border-radius: 50%; background: var(--tint); display: inline-block; }

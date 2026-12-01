@@ -111,14 +111,34 @@ export function LocationSettings() {
   );
 }
 
+const CLUBS_CACHE_KEY = 'gc_clubs_v1';
+
 /** loyalty clubs: which can be chosen, and which chains have no club data; used on /location and in the clubs sheet */
 export function ClubSettings() {
   const { api, clubs, update } = useAppState();
   // which clubs can be chosen, and which chains have no club data (docs/CLUBS_DATA.md); null while loading
   const [clubsInfo, setClubsInfo] = useState<ClubsResponse | null>(null);
   const [clubsFailed, setClubsFailed] = useState(false);
+  // the last answer of this session is shown at once (no "loading" flash on a return visit), then refreshed in the background
   useEffect(() => {
-    api.clubs().then(setClubsInfo).catch(() => setClubsFailed(true));
+    try {
+      const cached = sessionStorage.getItem(CLUBS_CACHE_KEY);
+      if (cached) setClubsInfo(JSON.parse(cached) as ClubsResponse);
+    } catch {
+      /* storage unavailable: just wait for the answer */
+    }
+    api
+      .clubs()
+      .then((r) => {
+        setClubsInfo(r);
+        setClubsFailed(false);
+        try {
+          sessionStorage.setItem(CLUBS_CACHE_KEY, JSON.stringify(r));
+        } catch {
+          /* not cached */
+        }
+      })
+      .catch(() => setClubsFailed(true));
   }, [api]);
 
   // a club saved earlier that can no longer be chosen (its chain has no club data in this mode) is dropped, not kept invisibly

@@ -8,15 +8,11 @@ import { money } from '@/lib/state';
 
 /** a total that counts to a changed value (300 ms); the real value is in the DOM (.total) at once, the counting copy is aria-hidden */
 export function Total({ value }: { value: number }) {
-  const { shown, running } = useCountUp(value);
+  const { boxRef, animRef } = useCountUp(value, money);
   return (
-    <span className={`countup${running ? ' running' : ''}`}>
+    <span className="countup" ref={boxRef}>
       <span className="total num">{money(value)}</span>
-      {running && (
-        <span className="countup-anim num" aria-hidden="true">
-          {money(shown)}
-        </span>
-      )}
+      <span className="countup-anim num" aria-hidden="true" ref={animRef} />
     </span>
   );
 }

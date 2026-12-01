@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 /**
  * Motion helpers (docs/DESIGN_BRIEF.md, Motion). CSS does the entering, pressing and sheet motion; the two things CSS cannot do
@@ -26,7 +26,14 @@ export function useFlip<T extends HTMLElement>(deps: unknown[]) {
     const el = ref.current;
     if (!el) return;
     const items = Array.from(el.querySelectorAll<HTMLElement>(':scope > [data-flip-key]'));
-    const next = new Map(items.map((n) => [n.dataset.flipKey!, n.getBoundingClientRect().top]));
+    // positions within the list (offsetTop), so a scroll between two re-rankings does not count as movement
+    const measure = () => new Map(items.map((n) => [n.dataset.flipKey!, n.offsetTop]));
+    if (last.current.size === 0) {
+      // first render: nothing to animate from; measure after the frame instead of forcing a layout during the commit
+      const id = requestAnimationFrame(() => (last.current = measure()));
+      return () => cancelAnimationFrame(id);
+    }
+    const next = measure();
     if (!reducedMotion())
       for (const n of items) {
         const before = last.current.get(n.dataset.flipKey!);
@@ -44,39 +51,42 @@ export function useFlip<T extends HTMLElement>(deps: unknown[]) {
 }
 
 /**
- * The displayed value of a number that counts to each new value over 300 ms (ease-out). The first value is shown as is; under
- * reduced motion every value is shown as is. `running` is true while it counts.
+ * Counts a number to each new value over 300 ms (ease-out) by writing the text of `animRef` directly (no React render per
+ * frame) and toggling the "running" class on `boxRef`. The first value is shown as is; under reduced motion nothing counts.
  */
-export function useCountUp(value: number, duration = 300) {
-  const [shown, setShown] = useState(value);
-  const [running, setRunning] = useState(false);
+export function useCountUp(value: number, format: (n: number) => string, duration = 300) {
+  const boxRef = useRef<HTMLSpanElement>(null);
+  const animRef = useRef<HTMLSpanElement>(null);
   const from = useRef(value);
   const raf = useRef(0);
   useEffect(() => {
     cancelAnimationFrame(raf.current);
+    const box = boxRef.current;
+    const anim = animRef.current;
     const start = from.current;
-    if (start === value || reducedMotion()) {
+    const stop = () => {
       from.current = value;
-      setShown(value);
-      setRunning(false);
+      box?.classList.remove('running');
+    };
+    if (!box || !anim || start === value || reducedMotion()) {
+      stop();
       return;
     }
     const t0 = performance.now();
-    setRunning(true);
+    anim.textContent = format(start);
+    box.classList.add('running');
     const step = (t: number) => {
       const p = Math.min(1, (t - t0) / duration);
-      const eased = 1 - (1 - p) ** 3;
-      const v = start + (value - start) * eased;
+      const v = start + (value - start) * (1 - (1 - p) ** 3);
       from.current = v;
-      setShown(v);
+      anim.textContent = format(v);
       if (p < 1) raf.current = requestAnimationFrame(step);
-      else {
-        from.current = value;
-        setRunning(false);
-      }
+      else stop();
     };
     raf.current = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf.current);
+    // format is a stable module function
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, duration]);
-  return { shown, running };
+  return { boxRef, animRef };
 }
