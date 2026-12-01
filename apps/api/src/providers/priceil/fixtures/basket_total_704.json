@@ -1,0 +1,36 @@
+{
+ "success": true,
+ "data": {
+  "storeId": 704,
+  "storeName": "דיל פ\"ת- אליעזרפרדימן",
+  "chain": "",
+  "city": "פתח תקוה",
+  "address": "אליעזר פרידמן 9",
+  "total": 23.86,
+  "found": 2,
+  "missing": [
+   "group:227789"
+  ],
+  "items": [
+   {
+    "name": "לחם אחיד פרוס",
+    "itemCode": "7296073219347",
+    "price": 8.38,
+    "fallback": null
+   },
+   {
+    "name": "12 ביצים L",
+    "itemCode": "7296073224716",
+    "price": 15.48,
+    "fallback": "name"
+   },
+   {
+    "name": "חלב תנובה 3% שומן 1",
+    "itemCode": "",
+    "price": null,
+    "fallback": null
+   }
+  ]
+ },
+ "timestamp": "2026-11-10T13:20:32.362Z"
+}

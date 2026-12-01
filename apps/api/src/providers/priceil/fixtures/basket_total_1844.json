@@ -1,0 +1,34 @@
+{
+ "success": true,
+ "data": {
+  "storeId": 1844,
+  "storeName": "סיטי מרקט עין גנים, עין גנים 65 פתח תקווה",
+  "chain": "סיטי מרקט",
+  "city": null,
+  "address": null,
+  "total": 25.11,
+  "found": 3,
+  "missing": [],
+  "items": [
+   {
+    "name": "12 ביצים L",
+    "itemCode": "7290011219093",
+    "price": 11.3,
+    "fallback": null
+   },
+   {
+    "name": "חלב תנובה 3% שומן 1",
+    "itemCode": "7290110329778",
+    "price": 5.9,
+    "fallback": null
+   },
+   {
+    "name": "לחם אחיד פרוס",
+    "itemCode": "7290000574035",
+    "price": 7.91,
+    "fallback": "name"
+   }
+  ]
+ },
+ "timestamp": "2026-11-10T13:21:08.364Z"
+}

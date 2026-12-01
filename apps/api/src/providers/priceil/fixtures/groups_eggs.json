@@ -1,0 +1,1363 @@
+{
+ "success": true,
+ "data": {
+  "bestMatch": {
+   "id": 14453,
+   "name": "12 ביצים",
+   "normalizedName": "12 ביצים",
+   "products": [
+    {
+     "itemCode": "7290015710121",
+     "itemName": "12 ביצים",
+     "itemType": null,
+     "manufacturerName": null,
+     "manufactureCountry": null,
+     "manufacturerDescription": "12 ביצים",
+     "unitQty": null,
+     "quantity": null,
+     "isWeighted": false,
+     "unitOfMeasure": null,
+     "qtyInPackage": 0,
+     "groupId": 14453,
+     "normalizedName": "12 ביצים"
+    },
+    {
+     "itemCode": "5296405271410",
+     "itemName": "12 ביצים",
+     "itemType": null,
+     "manufacturerName": null,
+     "manufactureCountry": null,
+     "manufacturerDescription": null,
+     "unitQty": null,
+     "quantity": null,
+     "isWeighted": false,
+     "unitOfMeasure": null,
+     "qtyInPackage": null,
+     "groupId": 14453,
+     "normalizedName": "12 ביצים"
+    },
+    {
+     "itemCode": "729000120159",
+     "itemName": "ביצים 12",
+     "itemType": null,
+     "manufacturerName": null,
+     "manufactureCountry": null,
+     "manufacturerDescription": null,
+     "unitQty": null,
+     "quantity": null,
+     "isWeighted": false,
+     "unitOfMeasure": null,
+     "qtyInPackage": null,
+     "groupId": 14453,
+     "normalizedName": "12 ביצים"
+    },
+    {
+     "itemCode": "742259241611",
+     "itemName": "12 ביצים",
+     "itemType": null,
+     "manufacturerName": null,
+     "manufactureCountry": null,
+     "manufacturerDescription": null,
+     "unitQty": null,
+     "quantity": null,
+     "isWeighted": false,
+     "unitOfMeasure": null,
+     "qtyInPackage": null,
+     "groupId": 14453,
+     "normalizedName": "12 ביצים"
+    },
+    {
+     "itemCode": "5296406680211",
+     "itemName": "ביצים 12",
+     "itemType": null,
+     "manufacturerName": null,
+     "manufactureCountry": null,
+     "manufacturerDescription": null,
+     "unitQty": null,
+     "quantity": null,
+     "isWeighted": false,
+     "unitOfMeasure": null,
+     "qtyInPackage": null,
+     "groupId": 14453,
+     "normalizedName": "12 ביצים"
+    },
+    {
+     "itemCode": "7290001646120",
+     "itemName": "ביצים מדיום",
+     "itemType": null,
+     "manufacturerName": null,
+     "manufactureCountry": null,
+     "manufacturerDescription": null,
+     "unitQty": null,
+     "quantity": null,
+     "isWeighted": false,
+     "unitOfMeasure": null,
+     "qtyInPackage": null,
+     "groupId": 14453,
+     "normalizedName": "ביצים מדיום"
+    }
+   ]
+  },
+  "allOthers": [
+   {
+    "id": 490714,
+    "name": "12 ביצים L",
+    "normalizedName": "12 l ביצים",
+    "products": [
+     {
+      "itemCode": "729015710084",
+      "itemName": "ביצים 12 L",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 490714,
+      "normalizedName": "12 l ביצים"
+     },
+     {
+      "itemCode": "7290011219093",
+      "itemName": "ביצים",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 490714,
+      "normalizedName": "ביצים"
+     },
+     {
+      "itemCode": "1778118",
+      "itemName": "12 ביצים L",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 490714,
+      "normalizedName": "12 l ביצים"
+     },
+     {
+      "itemCode": "7290003215881",
+      "itemName": "12 ביצים L",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 490714,
+      "normalizedName": "12 l ביצים"
+     }
+    ]
+   },
+   {
+    "id": 378528,
+    "name": "12 ביצים L פיקוח הר מירון",
+    "normalizedName": "12 l ביצים הר מירון פיקוח",
+    "products": [
+     {
+      "itemCode": "7290001988121",
+      "itemName": "12 ביצים L פיקוח הר מירון",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "12 ביצים L פיקוח הר מירון",
+      "unitQty": "יחידה",
+      "quantity": "12.000",
+      "isWeighted": false,
+      "unitOfMeasure": "1 יחידה",
+      "qtyInPackage": null,
+      "groupId": 378528,
+      "normalizedName": "12 l ביצים הר מירון פיקוח"
+     }
+    ]
+   },
+   {
+    "id": 301869,
+    "name": "12 ביצים M 12 יחידות",
+    "normalizedName": "12 12 m ביצים יחידות",
+    "products": [
+     {
+      "itemCode": "7290015229067",
+      "itemName": "12 ביצים M 12 יחידות",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "12 ביצים M 12 יחידות",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 301869,
+      "normalizedName": "12 12 m ביצים יחידות"
+     }
+    ]
+   },
+   {
+    "id": 466931,
+    "name": "12 ביצים M אורגני  מ",
+    "normalizedName": "12 m אורגני ביצים מ",
+    "products": [
+     {
+      "itemCode": "7290001201848",
+      "itemName": "לסר ביצים M אורגני 1",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לסר ביצים M אורגני 1",
+      "unitQty": "יח",
+      "quantity": "12.000",
+      "isWeighted": false,
+      "unitOfMeasure": "יח",
+      "qtyInPackage": null,
+      "groupId": 466931,
+      "normalizedName": "1 m אורגני ביצים לסר"
+     }
+    ]
+   },
+   {
+    "id": 24902312,
+    "name": "12 ביצים אורגניות",
+    "normalizedName": "12 אורגניות ביצים",
+    "products": [
+     {
+      "itemCode": "7290003215751",
+      "itemName": "12 ביצים אורגניות",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": 24,
+      "groupId": 24902312,
+      "normalizedName": "12 אורגניות ביצים"
+     },
+     {
+      "itemCode": "1215751",
+      "itemName": "12 ביצים אורגניות",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 24902312,
+      "normalizedName": "12 אורגניות ביצים"
+     }
+    ]
+   },
+   {
+    "id": 373853,
+    "name": "12 ביצים חופש  לארג",
+    "normalizedName": "12 ביצים חופש לארג",
+    "products": [
+     {
+      "itemCode": "693493255424",
+      "itemName": "12 ביצים חופש  לארג",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "12 ביצים חופש  לארג",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 373853,
+      "normalizedName": "12 ביצים חופש לארג"
+     }
+    ]
+   },
+   {
+    "id": 276122,
+    "name": "12ביצים אורגנ.L+אומגה3",
+    "normalizedName": "12ביצים אורגנ.l+אומגה3",
+    "products": [
+     {
+      "itemCode": "7296073229698",
+      "itemName": "12ביצים אורגנ.L+אומגה3",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "12ביצים אורגנ.L+אומגה3",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 276122,
+      "normalizedName": "12ביצים אורגנ.l+אומגה3"
+     }
+    ]
+   },
+   {
+    "id": 284737,
+    "name": "12ביצים אורגני שופרסל XL",
+    "normalizedName": "12ביצים xl אורגני שופרסל",
+    "products": [
+     {
+      "itemCode": "7296073236139",
+      "itemName": "12ביצים אורגני שופרסל XL",
+      "itemType": null,
+      "manufacturerName": "חוות גבעות עולם",
+      "manufactureCountry": "IL",
+      "manufacturerDescription": "12ביצים אורגני שופרסל XL",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": 1,
+      "groupId": 284737,
+      "normalizedName": "12ביצים xl אורגני שופרסל"
+     }
+    ]
+   },
+   {
+    "id": 289250,
+    "name": "12ביצים אורגניותM+אומגה3",
+    "normalizedName": "12ביצים אורגניותm+אומגה3",
+    "products": [
+     {
+      "itemCode": "7296073229681",
+      "itemName": "12ביצים אורגניותM+אומגה3",
+      "itemType": null,
+      "manufacturerName": "חוות גבעות עולם",
+      "manufactureCountry": "IL",
+      "manufacturerDescription": "12ביצים אורגניותM+אומגה3",
+      "unitQty": "יחידות",
+      "quantity": "1.000",
+      "isWeighted": false,
+      "unitOfMeasure": "יחידות",
+      "qtyInPackage": 0,
+      "groupId": 289250,
+      "normalizedName": "12ביצים אורגניותm+אומגה3"
+     }
+    ]
+   },
+   {
+    "id": 281341,
+    "name": "12ביצים חופש אורגניות M",
+    "normalizedName": "12ביצים m אורגניות חופש",
+    "products": [
+     {
+      "itemCode": "7296073224662",
+      "itemName": "12ביצים חופש אורגניות M",
+      "itemType": null,
+      "manufacturerName": "חוות גבעות עולם",
+      "manufactureCountry": "IL",
+      "manufacturerDescription": "12ביצים חופש אורגניות M",
+      "unitQty": "יחידות",
+      "quantity": "1.000",
+      "isWeighted": false,
+      "unitOfMeasure": "יחידות",
+      "qtyInPackage": null,
+      "groupId": 281341,
+      "normalizedName": "12ביצים m אורגניות חופש"
+     }
+    ]
+   },
+   {
+    "id": 21529102,
+    "name": "15699 תבנית ביצים -התאמת צורות גודל 30 ס\"מ",
+    "normalizedName": "-התאמת 15699 30 ביצים גודל ס\"מ צורות תבנית",
+    "products": [
+     {
+      "itemCode": "7262626156995",
+      "itemName": "15699 תבנית ביצים -התאמת צורות גודל 30 ס\"מ",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "15699 תבנית ביצים -התאמת צורות גודל 30 ס\"מ",
+      "unitQty": "00000",
+      "quantity": "1.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 21529102,
+      "normalizedName": "-התאמת 15699 30 ביצים גודל ס\"מ צורות תבנית"
+     }
+    ]
+   },
+   {
+    "id": 24882499,
+    "name": "18 ביצים - גליקסמן",
+    "normalizedName": "- 18 ביצים גליקסמן",
+    "products": [
+     {
+      "itemCode": "7290005271519",
+      "itemName": "18 ביצים - גליקסמן",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "18 ביצים - גליקסמן",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 24882499,
+      "normalizedName": "- 18 ביצים גליקסמן"
+     }
+    ]
+   },
+   {
+    "id": 127455,
+    "name": "18 ביצים L",
+    "normalizedName": "18 l ביצים",
+    "products": [
+     {
+      "itemCode": "0742259241932",
+      "itemName": "ביצים L 18",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 127455,
+      "normalizedName": "18 l ביצים"
+     },
+     {
+      "itemCode": "201602",
+      "itemName": "ביצים L 18",
+      "itemType": 0,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 127455,
+      "normalizedName": "18 l ביצים"
+     },
+     {
+      "itemCode": "7290011778422",
+      "itemName": "L ביצים 18 יח'",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "L ביצים 18 יח'",
+      "unitQty": null,
+      "quantity": "18.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 127455,
+      "normalizedName": "18 l ביצים יח'"
+     }
+    ]
+   },
+   {
+    "id": 15759638,
+    "name": "18 ביצים L הר מירון 18 י",
+    "normalizedName": "18 18 l ביצים הר י מירון",
+    "products": [
+     {
+      "itemCode": "7290001988145",
+      "itemName": "18 ביצים L הר מירון 18 י",
+      "itemType": null,
+      "manufacturerName": "כללי",
+      "manufactureCountry": null,
+      "manufacturerDescription": "18 ביצים L הר מירון 18 י",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": 1,
+      "groupId": 15759638,
+      "normalizedName": "18 18 l ביצים הר י מירון"
+     }
+    ]
+   },
+   {
+    "id": 24877441,
+    "name": "18 ביצים טריות",
+    "normalizedName": "18 ביצים טריות",
+    "products": [
+     {
+      "itemCode": "7290015090049",
+      "itemName": "18 ביצים טריות",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "18 ביצים טריות",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 24877441,
+      "normalizedName": "18 ביצים טריות"
+     }
+    ]
+   },
+   {
+    "id": 415358,
+    "name": "20 ביצים XL אומגה 3",
+    "normalizedName": "20 3 xl אומגה ביצים",
+    "products": [
+     {
+      "itemCode": "7290005271656",
+      "itemName": "ביצים אומגה 3 אקס אל",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": "לא ידוע",
+      "manufacturerDescription": "ביצים אומגה 3 אקס אל 20יח",
+      "unitQty": null,
+      "quantity": "20.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 415358,
+      "normalizedName": "3 אומגה אל אקס ביצים"
+     }
+    ]
+   },
+   {
+    "id": 466927,
+    "name": "30 ביצים M  מ.לסר",
+    "normalizedName": "30 m ביצים מ.לסר",
+    "products": [
+     {
+      "itemCode": "7290001201510",
+      "itemName": "ביצים ארוזות M 30 יחידות",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "ביצים ארוזות M 30 יחידות",
+      "unitQty": "יחידות",
+      "quantity": "1.000",
+      "isWeighted": false,
+      "unitOfMeasure": "יחידות",
+      "qtyInPackage": 0,
+      "groupId": 466927,
+      "normalizedName": "30 m ארוזות ביצים יחידות"
+     }
+    ]
+   },
+   {
+    "id": 25251134,
+    "name": "30 ביצים M אומגה 3 מ",
+    "normalizedName": "3 30 m אומגה ביצים מ",
+    "products": [
+     {
+      "itemCode": "7290001201657",
+      "itemName": "ביצים אומגה 30 יח בי",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "ביצים אומגה 30 יח בי",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 25251134,
+      "normalizedName": "30 אומגה בי ביצים יח"
+     }
+    ]
+   },
+   {
+    "id": 300991,
+    "name": "30 ביצים M הר מירון 30 י",
+    "normalizedName": "30 30 m ביצים הר י מירון",
+    "products": [
+     {
+      "itemCode": "7290001988190",
+      "itemName": "30 ביצים M הר מירון 30 י",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "30 ביצים M הר מירון 30 י",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 300991,
+      "normalizedName": "30 30 m ביצים הר י מירון"
+     }
+    ]
+   },
+   {
+    "id": 391654,
+    "name": "30 ביצים S",
+    "normalizedName": "30 s ביצים",
+    "products": [
+     {
+      "itemCode": "693493134439",
+      "itemName": "30 ביצים S",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "30 ביצים S",
+      "unitQty": "יחידה",
+      "quantity": "30.000",
+      "isWeighted": false,
+      "unitOfMeasure": "100 יחידה",
+      "qtyInPackage": null,
+      "groupId": 391654,
+      "normalizedName": "30 s ביצים"
+     }
+    ]
+   },
+   {
+    "id": 25252889,
+    "name": "30 ביצים S  מ.לסר",
+    "normalizedName": "30 s ביצים מ.לסר",
+    "products": [
+     {
+      "itemCode": "7290001201725",
+      "itemName": "לסר ביצים S קטן 30 י",
+      "itemType": null,
+      "manufacturerName": "לא ידוע",
+      "manufactureCountry": null,
+      "manufacturerDescription": "לסר ביצים S קטן 30 י",
+      "unitQty": "יח",
+      "quantity": "30.000",
+      "isWeighted": false,
+      "unitOfMeasure": "יח",
+      "qtyInPackage": null,
+      "groupId": 25252889,
+      "normalizedName": "30 s ביצים י לסר קטן"
+     }
+    ]
+   },
+   {
+    "id": 301867,
+    "name": "30 ביצים S 30 יחידות",
+    "normalizedName": "30 30 s ביצים יחידות",
+    "products": [
+     {
+      "itemCode": "7290015229036",
+      "itemName": "30 ביצים S 30 יחידות",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "30 ביצים S 30 יחידות",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 301867,
+      "normalizedName": "30 30 s ביצים יחידות"
+     },
+     {
+      "itemCode": "7290011219215",
+      "itemName": "30 ביצים S 30 יחידות",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "30 ביצים S 30 יחידות",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 301867,
+      "normalizedName": "30 30 s ביצים יחידות"
+     }
+    ]
+   },
+   {
+    "id": 301864,
+    "name": "30 ביצים XL 30 יחידות",
+    "normalizedName": "30 30 xl ביצים יחידות",
+    "products": [
+     {
+      "itemCode": "7290015229005",
+      "itemName": "30 ביצים XL 30 יחידות",
+      "itemType": null,
+      "manufacturerName": "כללי",
+      "manufactureCountry": null,
+      "manufacturerDescription": "30 ביצים XL 30 יחידות",
+      "unitQty": "יחידות",
+      "quantity": "1.000",
+      "isWeighted": false,
+      "unitOfMeasure": "יחידות",
+      "qtyInPackage": null,
+      "groupId": 301864,
+      "normalizedName": "30 30 xl ביצים יחידות"
+     }
+    ]
+   },
+   {
+    "id": 22052,
+    "name": "30 ביצים m",
+    "normalizedName": "30 m ביצים",
+    "products": [
+     {
+      "itemCode": "142000",
+      "itemName": "ביצים 30 M",
+      "itemType": 0,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "ביצים 30 M",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 22052,
+      "normalizedName": "30 m ביצים"
+     }
+    ]
+   },
+   {
+    "id": 390782,
+    "name": "30 ביצים טריות XL בן ברוך",
+    "normalizedName": "30 xl ביצים בן ברוך טריות",
+    "products": [
+     {
+      "itemCode": "7290006680020",
+      "itemName": "30 ביצים טריות XL בן ברוך",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "30 ביצים טריות XL בן ברוך",
+      "unitQty": "00000",
+      "quantity": "1.000",
+      "isWeighted": false,
+      "unitOfMeasure": "0000000000",
+      "qtyInPackage": null,
+      "groupId": 390782,
+      "normalizedName": "30 xl ביצים בן ברוך טריות"
+     }
+    ]
+   },
+   {
+    "id": 24872137,
+    "name": "30 ביצים כתום",
+    "normalizedName": "30 ביצים כתום",
+    "products": [
+     {
+      "itemCode": "742259242045",
+      "itemName": "30 ביצים כתום",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 24872137,
+      "normalizedName": "30 ביצים כתום"
+     }
+    ]
+   },
+   {
+    "id": 15635,
+    "name": "30 ביצים מדיום",
+    "normalizedName": "30 ביצים מדיום",
+    "products": [
+     {
+      "itemCode": "7290014820029",
+      "itemName": "ביצים 30 מדיום",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 15635,
+      "normalizedName": "30 ביצים מדיום"
+     },
+     {
+      "itemCode": "7290006684196",
+      "itemName": "ביצים M 30 יחי",
+      "itemType": null,
+      "manufacturerName": "כללי",
+      "manufactureCountry": null,
+      "manufacturerDescription": "ביצים M 30 יחי",
+      "unitQty": "יחידות",
+      "quantity": "1.000",
+      "isWeighted": false,
+      "unitOfMeasure": "יחידות",
+      "qtyInPackage": 1,
+      "groupId": 15635,
+      "normalizedName": "30 m ביצים יחי"
+     },
+     {
+      "itemCode": "608614325863",
+      "itemName": "30 ביצים מדיום",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": "0.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 15635,
+      "normalizedName": "30 ביצים מדיום"
+     }
+    ]
+   },
+   {
+    "id": 24873264,
+    "name": "30 ביצים מדיום 2 ב- 50",
+    "normalizedName": "2 30 50 ב- ביצים מדיום",
+    "products": [
+     {
+      "itemCode": "1817",
+      "itemName": "30 ביצים מדיום 2 ב- 50",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 24873264,
+      "normalizedName": "2 30 50 ב- ביצים מדיום"
+     }
+    ]
+   },
+   {
+    "id": 24906816,
+    "name": "30 ביציםL",
+    "normalizedName": "30 ביציםl",
+    "products": [
+     {
+      "itemCode": "0788364772824",
+      "itemName": "30 ביציםL",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 24906816,
+      "normalizedName": "30 ביציםl"
+     }
+    ]
+   },
+   {
+    "id": 182870,
+    "name": "L ביצים 12 יח'",
+    "normalizedName": "12 l ביצים יח'",
+    "products": [
+     {
+      "itemCode": "7290020111098",
+      "itemName": "ביצים 12 יח' L",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "ביצים 12 יח' L",
+      "unitQty": "יחידות",
+      "quantity": "0.000",
+      "isWeighted": false,
+      "unitOfMeasure": "יחידה",
+      "qtyInPackage": null,
+      "groupId": 182870,
+      "normalizedName": "12 l ביצים יח'"
+     },
+     {
+      "itemCode": "7290015090025",
+      "itemName": "ביצים 12 יח' L",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "ביצים 12 יח' L",
+      "unitQty": "00000",
+      "quantity": "1.000",
+      "isWeighted": false,
+      "unitOfMeasure": "0000000000",
+      "qtyInPackage": null,
+      "groupId": 182870,
+      "normalizedName": "12 l ביצים יח'"
+     },
+     {
+      "itemCode": "7290001201589",
+      "itemName": "12 ביצי משק טריות L לסר",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "12 ביצי משק טריות L לסר",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 182870,
+      "normalizedName": "12 l ביצי טריות לסר משק"
+     },
+     {
+      "itemCode": "7290011778118",
+      "itemName": "L ביצים 12 יח'",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "L ביצים 12 יח'",
+      "unitQty": "יחידה",
+      "quantity": "12.000",
+      "isWeighted": false,
+      "unitOfMeasure": "1 יחידה",
+      "qtyInPackage": 0,
+      "groupId": 182870,
+      "normalizedName": "12 l ביצים יח'"
+     }
+    ]
+   },
+   {
+    "id": 213696,
+    "name": "L ביצים 18 יח'",
+    "normalizedName": "18 l ביצים יח'",
+    "products": [
+     {
+      "itemCode": "742259241932",
+      "itemName": "ביצים 18יח גדול L",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "ביצים 18יח גדול L",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 213696,
+      "normalizedName": "18יח l ביצים גדול"
+     },
+     {
+      "itemCode": "7290000604121",
+      "itemName": "ביצים ארוזות L 18 יחידות",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "ביצים ארוזות L 18 יחידות",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 213696,
+      "normalizedName": "18 l ארוזות ביצים יחידות"
+     }
+    ]
+   },
+   {
+    "id": 150036,
+    "name": "L ביצים ארוזות 12יח",
+    "normalizedName": "12יח l ארוזות ביצים",
+    "products": [
+     {
+      "itemCode": "9226348",
+      "itemName": "L ביצים ארוזות 12יח",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "L ביצים ארוזות 12יח",
+      "unitQty": "00000",
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": "0000000000",
+      "qtyInPackage": null,
+      "groupId": 150036,
+      "normalizedName": "12יח l ארוזות ביצים"
+     }
+    ]
+   },
+   {
+    "id": 209821,
+    "name": "M ביצים 12 יח'",
+    "normalizedName": "12 m ביצים יח'",
+    "products": [
+     {
+      "itemCode": "608614325795",
+      "itemName": "ביצים 12 יח' M",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "ביצים 12 יח' M",
+      "unitQty": "יחידות",
+      "quantity": "0.000",
+      "isWeighted": false,
+      "unitOfMeasure": "יחידה",
+      "qtyInPackage": null,
+      "groupId": 209821,
+      "normalizedName": "12 m ביצים יח'"
+     },
+     {
+      "itemCode": "7290011778125",
+      "itemName": "M ביצים 12 יח'",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "M ביצים 12 יח'",
+      "unitQty": "יחידה",
+      "quantity": "12.000",
+      "isWeighted": false,
+      "unitOfMeasure": "1 יחידה",
+      "qtyInPackage": 0,
+      "groupId": 209821,
+      "normalizedName": "12 m ביצים יח'"
+     },
+     {
+      "itemCode": "7290001201596",
+      "itemName": "12 ביצי משק טריות M לסר",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "12 ביצי משק טריות M לסר",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 209821,
+      "normalizedName": "12 m ביצי טריות לסר משק"
+     },
+     {
+      "itemCode": "7290020111920",
+      "itemName": "ביצים 12 יח' M",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "ביצים 12 יח' M",
+      "unitQty": "יחידות",
+      "quantity": "0.000",
+      "isWeighted": false,
+      "unitOfMeasure": "יחידה",
+      "qtyInPackage": null,
+      "groupId": 209821,
+      "normalizedName": "12 m ביצים יח'"
+     }
+    ]
+   },
+   {
+    "id": 182871,
+    "name": "M ביצים 18 יח'",
+    "normalizedName": "18 m ביצים יח'",
+    "products": [
+     {
+      "itemCode": "7296082000226",
+      "itemName": "ביצים 18 יח' M",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "ביצים 18 יח' M",
+      "unitQty": "00000",
+      "quantity": "1.000",
+      "isWeighted": false,
+      "unitOfMeasure": "0000000000",
+      "qtyInPackage": 0,
+      "groupId": 182871,
+      "normalizedName": "18 m ביצים יח'"
+     },
+     {
+      "itemCode": "7290001201619",
+      "itemName": "ביצים ארוזות 18יח M",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "ביצים ארוזות 18יח M",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 182871,
+      "normalizedName": "18יח m ארוזות ביצים"
+     },
+     {
+      "itemCode": "7290011778187",
+      "itemName": "M ביצים 18 יח'",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "M ביצים 18 יח'",
+      "unitQty": "יחידה",
+      "quantity": "18.000",
+      "isWeighted": false,
+      "unitOfMeasure": "1 יחידה",
+      "qtyInPackage": 0,
+      "groupId": 182871,
+      "normalizedName": "18 m ביצים יח'"
+     }
+    ]
+   },
+   {
+    "id": 265667,
+    "name": "XL ביצים 12 יח'",
+    "normalizedName": "12 xl ביצים יח'",
+    "products": [
+     {
+      "itemCode": "7290000604015",
+      "itemName": "XL ביצים 12 יח'",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "XL ביצים 12 יח'",
+      "unitQty": "יחידה",
+      "quantity": "12.000",
+      "isWeighted": false,
+      "unitOfMeasure": "1 יחידה",
+      "qtyInPackage": null,
+      "groupId": 265667,
+      "normalizedName": "12 xl ביצים יח'"
+     }
+    ]
+   },
+   {
+    "id": 249302,
+    "name": "אביב מצות ביצים 300",
+    "normalizedName": "300 אביב ביצים מצות",
+    "products": [
+     {
+      "itemCode": "9608600006",
+      "itemName": "אביב מצות ביצים 300",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "אביב מצות ביצים 300",
+      "unitQty": null,
+      "quantity": "300.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 249302,
+      "normalizedName": "300 אביב ביצים מצות"
+     }
+    ]
+   },
+   {
+    "id": 221662,
+    "name": "אוריינט אטריות ביצים",
+    "normalizedName": "אוריינט אטריות ביצים",
+    "products": [
+     {
+      "itemCode": "7290002053101",
+      "itemName": "אטריות ביצים מס 12 א",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "אטריות ביצים מס 12 אוריינט 200 גר",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 221662,
+      "normalizedName": "12 א אטריות ביצים מס"
+     },
+     {
+      "itemCode": "7290017031316",
+      "itemName": "אטריות ביצים טגליטלי 400 גרם",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "אטריות ביצים טגליטלי 400 גרם",
+      "unitQty": "גרם",
+      "quantity": "400.000",
+      "isWeighted": false,
+      "unitOfMeasure": "100 גרם",
+      "qtyInPackage": 0,
+      "groupId": 221662,
+      "normalizedName": "400 אטריות ביצים גרם טגליטלי"
+     },
+     {
+      "itemCode": "7290002053118",
+      "itemName": "אטריות ביצים מס 14 א",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "אטריות ביצים מס 14 אורינט 200 גר",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 221662,
+      "normalizedName": "14 א אטריות ביצים מס"
+     }
+    ]
+   },
+   {
+    "id": 17903099,
+    "name": "אוריינט נודלס ביצים דק 400 גר",
+    "normalizedName": "400 אוריינט ביצים גר דק נודלס",
+    "products": [
+     {
+      "itemCode": "7290112191403",
+      "itemName": "אוריינט נודלס ביצים דק 400 גר",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "אוריינט נודלס ביצים דק 400 גר",
+      "unitQty": "יח'",
+      "quantity": "1.000",
+      "isWeighted": false,
+      "unitOfMeasure": "1 יח'",
+      "qtyInPackage": 18,
+      "groupId": 17903099,
+      "normalizedName": "400 אוריינט ביצים גר דק נודלס"
+     }
+    ]
+   },
+   {
+    "id": 256578,
+    "name": "אוריינט פתיתי ביצים",
+    "normalizedName": "אוריינט ביצים פתיתי",
+    "products": [
+     {
+      "itemCode": "7290120870796",
+      "itemName": "אוריינט פתיתי ביצים",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "אוריינט פתיתי ביצים",
+      "unitQty": "גרם",
+      "quantity": "400.000",
+      "isWeighted": false,
+      "unitOfMeasure": "100 גרם",
+      "qtyInPackage": 20,
+      "groupId": 256578,
+      "normalizedName": "אוריינט ביצים פתיתי"
+     }
+    ]
+   },
+   {
+    "id": 16332,
+    "name": "אטריות ביצים",
+    "normalizedName": "אטריות ביצים",
+    "products": [
+     {
+      "itemCode": "5030700566",
+      "itemName": "אטריות ביצים",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 16332,
+      "normalizedName": "אטריות ביצים"
+     },
+     {
+      "itemCode": "8014207001205",
+      "itemName": "אטריות ביצים",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 16332,
+      "normalizedName": "אטריות ביצים"
+     },
+     {
+      "itemCode": "4220127393090",
+      "itemName": "אטריות ביצים",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 16332,
+      "normalizedName": "אטריות ביצים"
+     },
+     {
+      "itemCode": "180455",
+      "itemName": "אטריות ביצים",
+      "itemType": 0,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 16332,
+      "normalizedName": "אטריות ביצים"
+     },
+     {
+      "itemCode": "4607970588642",
+      "itemName": "אטריות ביצים",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 16332,
+      "normalizedName": "אטריות ביצים"
+     },
+     {
+      "itemCode": "7290012642494",
+      "itemName": "אטריות ביצים",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "אטריות ביצים",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 16332,
+      "normalizedName": "אטריות ביצים"
+     }
+    ]
+   }
+  ],
+  "total": 537,
+  "page": 1,
+  "limit": 40
+ },
+ "timestamp": "2026-11-10T13:18:06.072Z"
+}

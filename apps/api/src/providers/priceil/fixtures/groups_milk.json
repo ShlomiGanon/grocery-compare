@@ -1,0 +1,958 @@
+{
+ "success": true,
+ "data": {
+  "bestMatch": {
+   "id": 551086,
+   "name": "חלב תנובה 3% מהדרין 2 ל' בכד",
+   "normalizedName": "2 3% בכד חלב ל' מהדרין תנובה",
+   "products": [
+    {
+     "itemCode": "7290004120832",
+     "itemName": "חלב תנובה 3% מהדרין 2 ל' בכד",
+     "itemType": null,
+     "manufacturerName": null,
+     "manufactureCountry": null,
+     "manufacturerDescription": "חלב תנובה 3% מהדרין 2 ל' בכד",
+     "unitQty": "מ\"ל",
+     "quantity": "2000.000",
+     "isWeighted": false,
+     "unitOfMeasure": "100 מ\"ל  ",
+     "qtyInPackage": null,
+     "groupId": 551086,
+     "normalizedName": "2 3% בכד חלב ל' מהדרין תנובה"
+    }
+   ]
+  },
+  "allOthers": [
+   {
+    "id": 784077,
+    "name": "חלב תנובה 3% קרטון 2 ליטר מהדרין",
+    "normalizedName": "2 3% חלב ליטר מהדרין קרטון תנובה",
+    "products": [
+     {
+      "itemCode": "7290116936307",
+      "itemName": "חלב 3% מהדרין 2ל תנובה",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "חלב 3% מהדרין 2ל תנובה",
+      "unitQty": "ליטר",
+      "quantity": "2.000",
+      "isWeighted": false,
+      "unitOfMeasure": "1ליטר",
+      "qtyInPackage": null,
+      "groupId": 784077,
+      "normalizedName": "2ל 3% חלב מהדרין תנובה"
+     }
+    ]
+   },
+   {
+    "id": 227789,
+    "name": "חלב תנובה 3% שומן 1",
+    "normalizedName": "1 3% חלב שומן תנובה",
+    "products": [
+     {
+      "itemCode": "7290110329778",
+      "itemName": "חלב",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": 16,
+      "groupId": 227789,
+      "normalizedName": "חלב"
+     }
+    ]
+   },
+   {
+    "id": 263342,
+    "name": "חלב תנובה 3% שומן קרטון 1 ליטר מהדרין",
+    "normalizedName": "1 3% חלב ליטר מהדרין קרטון שומן תנובה",
+    "products": [
+     {
+      "itemCode": "7290004131074",
+      "itemName": "חלב 3% קרטון 1 ליטר*",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "חלב 3% קרטון 1 ליטר***",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 263342,
+      "normalizedName": "1 3% חלב ליטר* קרטון"
+     }
+    ]
+   },
+   {
+    "id": 836114,
+    "name": "חלב 3% תנובה קרטון עד\"ח 2 ליטר",
+    "normalizedName": "2 3% חלב ליטר עד\"ח קרטון תנובה",
+    "products": [
+     {
+      "itemCode": "7290116936291",
+      "itemName": "חלב תנובה 3% שומן 2 ליטר",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "חלב תנובה 3% שומן 2 ליטר",
+      "unitQty": "ליטר",
+      "quantity": "2.000",
+      "isWeighted": false,
+      "unitOfMeasure": "1ליטר",
+      "qtyInPackage": null,
+      "groupId": 836114,
+      "normalizedName": "2 3% חלב ליטר שומן תנובה"
+     }
+    ]
+   },
+   {
+    "id": 997878,
+    "name": "חלב בקרטון +3%פקק}תנובה   1 ל`*.",
+    "normalizedName": "+3%פקק}תנובה 1 בקרטון חלב ל`*.",
+    "products": [
+     {
+      "itemCode": "4130787",
+      "itemName": "חלב בקרטון +3%פקק}תנובה   1 ל`*.",
+      "itemType": 0,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": "1.000",
+      "isWeighted": false,
+      "unitOfMeasure": "ליטר",
+      "qtyInPackage": null,
+      "groupId": 997878,
+      "normalizedName": "+3%פקק}תנובה 1 בקרטון חלב ל`*."
+     }
+    ]
+   },
+   {
+    "id": 401113,
+    "name": "חלב תנובה טרי 3% 2 ל",
+    "normalizedName": "2 3% חלב טרי ל תנובה",
+    "products": [
+     {
+      "itemCode": "7290000042244",
+      "itemName": "חלב",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "חלב תנובה טרי 3% 2 ל",
+      "unitQty": null,
+      "quantity": "0.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": 9,
+      "groupId": 401113,
+      "normalizedName": "חלב"
+     }
+    ]
+   },
+   {
+    "id": 151748,
+    "name": "חלב תנובה טרי הומוגני 3% 1.5  ליטר*",
+    "normalizedName": "1.5 3% הומוגני חלב טרי ליטר* תנובה",
+    "products": [
+     {
+      "itemCode": "56845",
+      "itemName": "חלב תנובה טרי הומוגני 3% 1.5  ליטר*",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": "1.500",
+      "isWeighted": false,
+      "unitOfMeasure": "ליטר",
+      "qtyInPackage": null,
+      "groupId": 151748,
+      "normalizedName": "1.5 3% הומוגני חלב טרי ליטר* תנובה"
+     }
+    ]
+   },
+   {
+    "id": 33520,
+    "name": "משקה חלב מעושר 3% תנובה",
+    "normalizedName": "3% חלב מעושר משקה תנובה",
+    "products": [
+     {
+      "itemCode": "7290110325855",
+      "itemName": "חלב תנובה בקבוק",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 33520,
+      "normalizedName": "בקבוק חלב תנובה"
+     }
+    ]
+   },
+   {
+    "id": 14892,
+    "name": "תנובה חלב 3%",
+    "normalizedName": "3% חלב תנובה",
+    "products": [
+     {
+      "itemCode": "42244",
+      "itemName": "חלב 3% תנובה",
+      "itemType": 0,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "חלב 3% תנובה",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 14892,
+      "normalizedName": "3% חלב תנובה"
+     },
+     {
+      "itemCode": "328887",
+      "itemName": "תנובה חלב 3%",
+      "itemType": 0,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 14892,
+      "normalizedName": "3% חלב תנובה"
+     }
+    ]
+   },
+   {
+    "id": 258584,
+    "name": "תנובה חלב 3% בקרטון",
+    "normalizedName": "3% בקרטון חלב תנובה",
+    "products": [
+     {
+      "itemCode": "7290000042442",
+      "itemName": "חלב טרי בקרטון 3% תנ",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "חלב טרי בקרטון 3% תנ",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 258584,
+      "normalizedName": "3% בקרטון חלב טרי תנ"
+     }
+    ]
+   },
+   {
+    "id": 401484,
+    "name": "\"יופלה\"  מועשר חלבון",
+    "normalizedName": "\"יופלה\" חלבון מועשר",
+    "products": [
+     {
+      "itemCode": "7290110320881",
+      "itemName": "\"יופלה\"  מועשר חלבון",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "\"יופלה\"  מועשר חלבון",
+      "unitQty": "יחידה",
+      "quantity": "0.000",
+      "isWeighted": false,
+      "unitOfMeasure": "יחידה",
+      "qtyInPackage": null,
+      "groupId": 401484,
+      "normalizedName": "\"יופלה\" חלבון מועשר"
+     }
+    ]
+   },
+   {
+    "id": 8414994,
+    "name": "'GSחלבון סויה  וניל 600",
+    "normalizedName": "'gsחלבון 600 וניל סויה",
+    "products": [
+     {
+      "itemCode": "7290011847012",
+      "itemName": "'GSחלבון סויה  וניל 600",
+      "itemType": null,
+      "manufacturerName": "NATURAL MARSHAL",
+      "manufactureCountry": null,
+      "manufacturerDescription": "חלבון סויה וניל",
+      "unitQty": null,
+      "quantity": "600.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 8414994,
+      "normalizedName": "'gsחלבון 600 וניל סויה"
+     }
+    ]
+   },
+   {
+    "id": 8415077,
+    "name": "'GSחלבון שוקולד לבן 600",
+    "normalizedName": "'gsחלבון 600 לבן שוקולד",
+    "products": [
+     {
+      "itemCode": "7290014981683",
+      "itemName": "'GSחלבון שוקולד לבן 600",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "'GSחלבון שוקולד",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 8415077,
+      "normalizedName": "'gsחלבון 600 לבן שוקולד"
+     }
+    ]
+   },
+   {
+    "id": 25258699,
+    "name": "- שלישיית שוקולד חלב",
+    "normalizedName": "- חלב שוקולד שלישיית",
+    "products": [
+     {
+      "itemCode": "5901588401874",
+      "itemName": "- שלישיית שוקולד חלב",
+      "itemType": null,
+      "manufacturerName": ",",
+      "manufactureCountry": "לא ידוע",
+      "manufacturerDescription": "- שלישיית שוקולד חלב",
+      "unitQty": null,
+      "quantity": "270.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 25258699,
+      "normalizedName": "- חלב שוקולד שלישיית"
+     }
+    ]
+   },
+   {
+    "id": 26737610,
+    "name": "-417 קולקציית הזנה ג'ל רחצה לגוף מרענן ומועשר בלחות בניחוח חלב ודבש 350 מ\"ל",
+    "normalizedName": "-417 350 בלחות בניחוח ג'ל הזנה ודבש ומועשר חלב לגוף מ\"ל מרענן קולקציית רחצה",
+    "products": [
+     {
+      "itemCode": "7290018855997",
+      "itemName": "-417 קולקציית הזנה ג'ל רחצה לגוף מרענן ומועשר בלחות בניחוח חלב ודבש 350 מ\"ל",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "-417 קולקציית הזנה ג'ל רחצה לגוף מרענן ומועשר בלחות בניחוח חלב ודבש 350 מ\"ל",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 26737610,
+      "normalizedName": "-417 350 בלחות בניחוח ג'ל הזנה ודבש ומועשר חלב לגוף מ\"ל מרענן קולקציית רחצה"
+     }
+    ]
+   },
+   {
+    "id": 64035,
+    "name": "-417 קולקציית הזנה פילינג גוף ארומטי מזין ניחוח חלב ודבש 400 גרם",
+    "normalizedName": "-417 400 ארומטי גוף גרם הזנה ודבש חלב מזין ניחוח פילינג קולקציית",
+    "products": [
+     {
+      "itemCode": "7290018855171",
+      "itemName": "-417 קולקציית הזנה פילינג גוף ארומטי מזין ניחוח חלב ודבש 400 גרם",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "-417 קולקציית הזנה פילינג גוף ארומטי מזין ניחוח חלב ודבש 400 גרם",
+      "unitQty": "00000",
+      "quantity": "1.000",
+      "isWeighted": false,
+      "unitOfMeasure": "0000000000",
+      "qtyInPackage": 0,
+      "groupId": 64035,
+      "normalizedName": "-417 400 ארומטי גוף גרם הזנה ודבש חלב מזין ניחוח פילינג קולקציית"
+     }
+    ]
+   },
+   {
+    "id": 64037,
+    "name": "-417 קולקציית הזנה קרם לחות ארומטי ומרענן בניחוח חלב ודבש עור הגוף 350 מ\"ל",
+    "normalizedName": "-417 350 ארומטי בניחוח הגוף הזנה ודבש ומרענן חלב לחות מ\"ל עור קולקציית קרם",
+    "products": [
+     {
+      "itemCode": "7290018855881",
+      "itemName": "-417 קולקציית הזנה קרם לחות ארומטי ומרענן בניחוח חלב ודבש עור הגוף 350 מ\"ל",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "-417 קולקציית הזנה קרם לחות ארומטי ומרענן בניחוח חלב ודבש עור הגוף 350 מ\"ל",
+      "unitQty": "00000",
+      "quantity": "1.000",
+      "isWeighted": false,
+      "unitOfMeasure": "0000000000",
+      "qtyInPackage": 0,
+      "groupId": 64037,
+      "normalizedName": "-417 350 ארומטי בניחוח הגוף הזנה ודבש ומרענן חלב לחות מ\"ל עור קולקציית קרם"
+     }
+    ]
+   },
+   {
+    "id": 9816840,
+    "name": "-417 קולקציית הזנה קרם לחות לידיים אנטי אוקסידנט בניחוח חלב ודבש 100 מ\"ל",
+    "normalizedName": "-417 100 אוקסידנט אנטי בניחוח הזנה ודבש חלב לחות לידיים מ\"ל קולקציית קרם",
+    "products": [
+     {
+      "itemCode": "7290018855911",
+      "itemName": "-417 קולקציית הזנה קרם לחות לידיים אנטי אוקסידנט בניחוח חלב ודבש 100 מ\"ל",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "-417 קולקציית הזנה קרם לחות לידיים אנטי אוקסידנט בניחוח חלב ודבש 100 מ\"ל",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 9816840,
+      "normalizedName": "-417 100 אוקסידנט אנטי בניחוח הזנה ודבש חלב לחות לידיים מ\"ל קולקציית קרם"
+     }
+    ]
+   },
+   {
+    "id": 64038,
+    "name": "-417 קולקציית הזנה קרם רגליים מזין ומרגיע בניחוח חלב ודבש 100 מ\"ל",
+    "normalizedName": "-417 100 בניחוח הזנה ודבש ומרגיע חלב מ\"ל מזין קולקציית קרם רגליים",
+    "products": [
+     {
+      "itemCode": "7290018855959",
+      "itemName": "-417 קולקציית הזנה קרם רגליים מזין ומרגיע בניחוח חלב ודבש 100 מ\"ל",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "-417 קולקציית הזנה קרם רגליים מזין ומרגיע בניחוח חלב ודבש 100 מ\"ל",
+      "unitQty": "00000",
+      "quantity": "1.000",
+      "isWeighted": false,
+      "unitOfMeasure": "0000000000",
+      "qtyInPackage": 0,
+      "groupId": 64038,
+      "normalizedName": "-417 100 בניחוח הזנה ודבש ומרגיע חלב מ\"ל מזין קולקציית קרם רגליים"
+     }
+    ]
+   },
+   {
+    "id": 401316,
+    "name": "1 ליטר חלב תנובה בטע",
+    "normalizedName": "1 בטע חלב ליטר תנובה",
+    "products": [
+     {
+      "itemCode": "7290004133627",
+      "itemName": "תנובה חלב בטעם וניל",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "תנובה חלב בטעם וניל",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 401316,
+      "normalizedName": "בטעם וניל חלב תנובה"
+     }
+    ]
+   },
+   {
+    "id": 8415407,
+    "name": "12 יופלה + חלב",
+    "normalizedName": "+ 12 חלב יופלה",
+    "products": [
+     {
+      "itemCode": "7290090953130",
+      "itemName": "12 יופלה + חלב",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "12 יופלה + חלב",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 8415407,
+      "normalizedName": "+ 12 חלב יופלה"
+     }
+    ]
+   },
+   {
+    "id": 123502,
+    "name": "150ג' פיסטוק חלבי טבעי מקולף קופסא",
+    "normalizedName": "150ג' חלבי טבעי מקולף פיסטוק קופסא",
+    "products": [
+     {
+      "itemCode": "7290014453401",
+      "itemName": "150ג' פיסטוק חלבי טבעי מקולף קופסא",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "150ג' פיסטוק חלבי טבעי מקולף קופסא",
+      "unitQty": null,
+      "quantity": "150.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": 18,
+      "groupId": 123502,
+      "normalizedName": "150ג' חלבי טבעי מקולף פיסטוק קופסא"
+     }
+    ]
+   },
+   {
+    "id": 397240,
+    "name": "1X18X50G קורני חלבון",
+    "normalizedName": "1x18x50g חלבון קורני",
+    "products": [
+     {
+      "itemCode": "4011800290030",
+      "itemName": "חטיף  קורני חלבון שו",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "חטיף  קורני חלבון שו",
+      "unitQty": null,
+      "quantity": "50.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 397240,
+      "normalizedName": "חטיף חלבון קורני שו"
+     },
+     {
+      "itemCode": "4011800290078",
+      "itemName": "1X18X50G קורני חלבון",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "1X18X50G קורני חלבון",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 397240,
+      "normalizedName": "1x18x50g חלבון קורני"
+     }
+    ]
+   },
+   {
+    "id": 397241,
+    "name": "1X18X50Gקורני חלבון",
+    "normalizedName": "1x18x50gקורני חלבון",
+    "products": [
+     {
+      "itemCode": "4011800290054",
+      "itemName": "1X18X50Gקורני חלבון",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "1X18X50Gקורני חלבון",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 397241,
+      "normalizedName": "1x18x50gקורני חלבון"
+     }
+    ]
+   },
+   {
+    "id": 8415278,
+    "name": "2 חלב מועשר 1%",
+    "normalizedName": "1% 2 חלב מועשר",
+    "products": [
+     {
+      "itemCode": "7290090948747",
+      "itemName": "2 חלב מועשר 1%",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "2 חלב מועשר 1%",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 8415278,
+      "normalizedName": "1% 2 חלב מועשר"
+     }
+    ]
+   },
+   {
+    "id": 8415277,
+    "name": "2 חלב מועשר 3%",
+    "normalizedName": "2 3% חלב מועשר",
+    "products": [
+     {
+      "itemCode": "7290090948723",
+      "itemName": "2 חלב מועשר 3%",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "2 חלב מועשר 3%",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 8415277,
+      "normalizedName": "2 3% חלב מועשר"
+     }
+    ]
+   },
+   {
+    "id": 8415276,
+    "name": "2 חלב על הבוקר",
+    "normalizedName": "2 הבוקר חלב על",
+    "products": [
+     {
+      "itemCode": "7290090948730",
+      "itemName": "2 חלב על הבוקר",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "2 חלב על הבוקר",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 8415276,
+      "normalizedName": "2 הבוקר חלב על"
+     },
+     {
+      "itemCode": "7290090948716",
+      "itemName": "2 חלב על הבוקר",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "2 חלב על הבוקר",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 8415276,
+      "normalizedName": "2 הבוקר חלב על"
+     }
+    ]
+   },
+   {
+    "id": 394898,
+    "name": "3 חטיפי שוקולד חלב מ",
+    "normalizedName": "3 חטיפי חלב מ שוקולד",
+    "products": [
+     {
+      "itemCode": "7290017513751",
+      "itemName": "3 חטיפי שוקולד חלב מ",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "3 חטיפי שוקולד חלב מ",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 394898,
+      "normalizedName": "3 חטיפי חלב מ שוקולד"
+     }
+    ]
+   },
+   {
+    "id": 8415275,
+    "name": "3 חלב +שי",
+    "normalizedName": "+שי 3 חלב",
+    "products": [
+     {
+      "itemCode": "7290090948693",
+      "itemName": "3 חלב +שי",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "3 חלב +שי",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 8415275,
+      "normalizedName": "+שי 3 חלב"
+     }
+    ]
+   },
+   {
+    "id": 8415402,
+    "name": "3 קטטג' =3%מתנה",
+    "normalizedName": "3 =3%מתנה קטטג'",
+    "products": [
+     {
+      "itemCode": "7290090953055",
+      "itemName": "3 קטטג' =3%מתנה",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "3 קטטג' =3%מתנה",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 8415402,
+      "normalizedName": "3 =3%מתנה קטטג'"
+     }
+    ]
+   },
+   {
+    "id": 401318,
+    "name": "3% יופלה מוקה 150 גר",
+    "normalizedName": "150 3% גר יופלה מוקה",
+    "products": [
+     {
+      "itemCode": "7290004134945",
+      "itemName": "יופלה 3 אחוז מוקה",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": "גרמים",
+      "quantity": "150.000",
+      "isWeighted": false,
+      "unitOfMeasure": "100 גרם",
+      "qtyInPackage": null,
+      "groupId": 401318,
+      "normalizedName": "3 אחוז יופלה מוקה"
+     }
+    ]
+   },
+   {
+    "id": 401099,
+    "name": "3% יופלה פטל 150 גרם",
+    "normalizedName": "150 3% גרם יופלה פטל",
+    "products": [
+     {
+      "itemCode": "7290000040059",
+      "itemName": "3% יופלה פטל 150 גרם",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "3% יופלה פטל 150 גרם",
+      "unitQty": "יחידה",
+      "quantity": "0.000",
+      "isWeighted": false,
+      "unitOfMeasure": "יחידה",
+      "qtyInPackage": null,
+      "groupId": 401099,
+      "normalizedName": "150 3% גרם יופלה פטל"
+     }
+    ]
+   },
+   {
+    "id": 401323,
+    "name": "3% פיראוס בולגרית מע",
+    "normalizedName": "3% בולגרית מע פיראוס",
+    "products": [
+     {
+      "itemCode": "7290004135621",
+      "itemName": "פיראוס בולגרית 3%",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": "0.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 401323,
+      "normalizedName": "3% בולגרית פיראוס"
+     }
+    ]
+   },
+   {
+    "id": 118331,
+    "name": "50 3%יופלה תפ\"ע",
+    "normalizedName": "3%יופלה 50 תפ\"ע",
+    "products": [
+     {
+      "itemCode": "7290000040141",
+      "itemName": "50 3%יופלה תפ\"ע",
+      "itemType": 0,
+      "manufacturerName": "לא ידוע",
+      "manufactureCountry": null,
+      "manufacturerDescription": "50 3%יופלה תפ\"ע",
+      "unitQty": "מיליליטרים",
+      "quantity": "150.000",
+      "isWeighted": false,
+      "unitOfMeasure": "100 מ\"ל",
+      "qtyInPackage": null,
+      "groupId": 118331,
+      "normalizedName": "3%יופלה 50 תפ\"ע"
+     }
+    ]
+   },
+   {
+    "id": 3243826,
+    "name": "50M 3% PEROXIDE HYDROGEN",
+    "normalizedName": "3% 50m hydrogen peroxide",
+    "products": [
+     {
+      "itemCode": "7290008103626",
+      "itemName": "50M 3% PEROXIDE HYDROGEN",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "HYDROGEN PEROXIDE 3% 50ML",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 3243826,
+      "normalizedName": "3% 50m hydrogen peroxide"
+     }
+    ]
+   },
+   {
+    "id": 24942303,
+    "name": "56 מדבקות לתבלינים-בשרי/חלבי/פרווה - עגולות",
+    "normalizedName": "- 56 לתבלינים-בשרי/חלבי/פרווה מדבקות עגולות",
+    "products": [
+     {
+      "itemCode": "7290114294690",
+      "itemName": "56 מדבקות לתבלינים-בשרי/חלבי/פרווה - עגולות",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "56 מדבקות לתבלינים-בשרי/חלבי/פרווה - עגולות",
+      "unitQty": null,
+      "quantity": "0.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 24942303,
+      "normalizedName": "- 56 לתבלינים-בשרי/חלבי/פרווה מדבקות עגולות"
+     }
+    ]
+   },
+   {
+    "id": 24883410,
+    "name": "63 שוקלד חלב",
+    "normalizedName": "63 חלב שוקלד",
+    "products": [
+     {
+      "itemCode": "7290106658899",
+      "itemName": "63 שוקלד חלב",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "63 שוקלד חלב",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 24883410,
+      "normalizedName": "63 חלב שוקלד"
+     }
+    ]
+   },
+   {
+    "id": 8415408,
+    "name": "8 יופלה + חלב",
+    "normalizedName": "+ 8 חלב יופלה",
+    "products": [
+     {
+      "itemCode": "7290090953147",
+      "itemName": "8 יופלה + חלב",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "8 יופלה + חלב",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 8415408,
+      "normalizedName": "+ 8 חלב יופלה"
+     }
+    ]
+   },
+   {
+    "id": 22462073,
+    "name": "ABK-בונבונירה גוליבר 125 גרם שוקולד חלב",
+    "normalizedName": "125 abk-בונבונירה גוליבר גרם חלב שוקולד",
+    "products": [
+     {
+      "itemCode": "4823105811489",
+      "itemName": "בונבוניירה גוליבר 12",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "בונבוניירה גוליבר 125 גר",
+      "unitQty": null,
+      "quantity": "125.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 22462073,
+      "normalizedName": "12 בונבוניירה גוליבר"
+     }
+    ]
+   },
+   {
+    "id": 54074,
+    "name": "Anua - טונר חלבי 250 מ\"ל",
+    "normalizedName": "- 250 anua חלבי טונר מ\"ל",
+    "products": [
+     {
+      "itemCode": "8809640735455",
+      "itemName": "Anua - טונר חלבי 250 מ\"ל",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "Anua - טונר חלבי 250 מ\"ל",
+      "unitQty": null,
+      "quantity": "250.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 54074,
+      "normalizedName": "- 250 anua חלבי טונר מ\"ל"
+     }
+    ]
+   }
+  ],
+  "total": 4520,
+  "page": 1,
+  "limit": 40
+ },
+ "timestamp": "2026-11-10T13:17:59.207Z"
+}

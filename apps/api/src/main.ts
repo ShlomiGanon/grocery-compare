@@ -1,0 +1,123 @@
+import { buildApp } from './app';
+import { bootstrapData } from './bootstrap';
+import { createCache } from './cache/cache';
+import { backfillSizes } from './catalog/size-backfill';
+import { PriceDataService } from './cache/price-data';
+import { loadEnv } from './config/env';
+import { openDatabase } from './db/database';
+import { chooseStoreGeocoder } from './geocode/choose';
+import { StoreLocator } from './geocode/store-locator';
+import { GoogleGeocoder, NominatimGeocoder, type Geocoder } from './geocode/geocoder';
+import { MockPriceProvider } from './providers/mock/mock-provider';
+import { PriceIlClient } from './providers/priceil/client';
+import { PriceIlProvider } from './providers/priceil/priceil-provider';
+import { isBasketProvider, type PriceProvider } from './providers/price-provider';
+import { KyselyAccountRepository } from './repos/accounts';
+import { straightLineDistance } from './repos/stores';
+import { StoreSync } from './sync/store-sync';
+
+// optional repo-root .env (variables already set in the environment win)
+for (const p of ['.env', '../../.env']) {
+  try {
+    process.loadEnvFile(p);
+    break;
+  } catch {
+    /* no such file */
+  }
+}
+
+async function main() {
+  const env = loadEnv();
+  // the app logger only exists after buildApp; until then (and for the provider) log through this late-bound adapter
+  let appLog: { info(o: unknown, m?: string): void; warn(o: unknown, m?: string): void } | null = null;
+  const log = {
+    info: (o: unknown, m?: string) => (appLog ? appLog.info(o, m) : console.log(m ?? '')),
+    warn: (o: unknown, m?: string) => (appLog ? appLog.warn(o, m) : console.warn(m ?? '')),
+  };
+
+  const geocoder: Geocoder =
+    env.GEOCODER === 'google'
+      ? new GoogleGeocoder(env.GOOGLE_GEOCODING_API_KEY ?? (() => { throw new Error('GOOGLE_GEOCODING_API_KEY is required when GEOCODER=google'); })())
+      : new NominatimGeocoder(env.NOMINATIM_URL, env.NOMINATIM_USER_AGENT);
+
+  // Store geocoding (PriceIL delivers no coordinates): Google when a key is set (fast), otherwise Nominatim under its usage policy
+  const storeGeo = chooseStoreGeocoder(env);
+
+  // Single-file SQLite database (WAL, foreign keys). No external services required.
+  const handle = openDatabase(env.DATABASE_PATH);
+  const cache = createCache(env.REDIS_URL, env.LRU_MAX_ENTRIES);
+
+  const provider: PriceProvider =
+    env.PRICE_PROVIDER === 'priceil'
+      ? new PriceIlProvider({
+          client: new PriceIlClient({
+            baseUrl: env.PRICEIL_BASE_URL,
+            apiKey: env.PRICEIL_API_KEY,
+            timeoutMs: env.PRICEIL_TIMEOUT_MS,
+            maxRetries: env.PRICEIL_MAX_RETRIES,
+            rateLimit: env.PRICEIL_RATE_LIMIT,
+            rateWindowMs: env.PRICEIL_RATE_WINDOW_MS,
+            maxConcurrent: env.PRICEIL_MAX_CONCURRENCY,
+            cache,
+            log,
+          }),
+          ttl: { search: env.PRICEIL_TTL_SEARCH, groups: env.PRICEIL_TTL_GROUPS, basket: env.PRICEIL_TTL_BASKET },
+          log,
+        })
+      : new MockPriceProvider();
+  const basket = isBasketProvider(provider);
+
+  // basket sources sync stores in the background (see StoreSync); per-chain mock data is seeded right away
+  const { stores, registry } = await bootstrapData(handle, provider, console.log, { syncStores: !basket });
+  const accounts = new KyselyAccountRepository(handle.db);
+
+  console.log(`provider: ${provider.name}; cache: ${env.REDIS_URL ? 'redis' : 'in-memory LRU'}; database: ${env.DATABASE_PATH}`);
+  const data = new PriceDataService(provider, registry, cache, { prices: env.CACHE_TTL_PRICES, promos: env.CACHE_TTL_PROMOS, products: env.CACHE_TTL_PRODUCTS });
+  const holder: { sync: StoreSync | null } = { sync: null };
+  const app = await buildApp({
+    env, data, stores, distance: straightLineDistance, accounts, geocoder,
+    storeSync: basket ? { status: () => holder.sync?.status() ?? { ready: false, storeCount: 0, geocoding: null }, prioritize: (ids) => holder.sync?.prioritize(ids) } : undefined,
+  });
+  appLog = app.log;
+
+  const sync = basket
+    ? new StoreSync(
+        provider,
+        stores,
+        env.PRICEIL_STORE_GEOCODE === 'off' ? null : new StoreLocator(handle.db, storeGeo.geocoder, { source: storeGeo.name, minIntervalMs: storeGeo.initialIntervalMs, log: app.log }),
+        {
+          intervalHours: env.STORE_SYNC_INTERVAL_HOURS,
+          log: app.log,
+          geocode: env.PRICEIL_STORE_GEOCODE,
+          initialIntervalMs: storeGeo.initialIntervalMs,
+          periodicIntervalMs: storeGeo.periodicIntervalMs,
+        },
+      )
+    : null;
+  holder.sync = sync;
+
+  const close = async () => {
+    sync?.stop();
+    await app.close();
+    await cache.close();
+    await handle.close();
+    process.exit(0);
+  };
+  process.on('SIGINT', close);
+  process.on('SIGTERM', close);
+
+  await app.listen({ port: env.PORT, host: env.HOST });
+  await sync?.start();
+
+  // one-time: give every saved PriceIL product its pack size from the source's own fields (background, rate-limited)
+  if (isBasketProvider(provider) && !(await stores.getState('size_backfill_v1'))) {
+    void backfillSizes(registry, provider, { log: app.log })
+      .then((r) => (r.failed === 0 ? stores.setState('size_backfill_v1', new Date().toISOString()) : undefined))
+      .catch((e) => app.log.warn({ err: e instanceof Error ? e.message : String(e) }, 'size backfill failed; it runs again on the next start'));
+  }
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

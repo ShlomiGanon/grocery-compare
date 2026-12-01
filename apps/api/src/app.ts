@@ -1,0 +1,276 @@
+import { randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
+import type { Writable } from 'node:stream';
+import { promisify } from 'node:util';
+import cors from '@fastify/cors';
+import jwt from '@fastify/jwt';
+import rateLimit from '@fastify/rate-limit';
+import swagger from '@fastify/swagger';
+import swaggerUi from '@fastify/swagger-ui';
+import Fastify, { LogController, type FastifyReply, type FastifyRequest } from 'fastify';
+import {
+  hasZodFastifySchemaValidationErrors,
+  jsonSchemaTransform,
+  serializerCompiler,
+  validatorCompiler,
+  type ZodTypeProvider,
+} from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { loggerOptions, registerRequestLogging } from './logging';
+import {
+  AuthTokenResponseSchema,
+  ClubsResponseSchema,
+  CompareRequestSchema,
+  CompareResponseSchema,
+  CredentialsSchema,
+  ErrorResponseSchema,
+  GeocodeQuerySchema,
+  GeocodeResponseSchema,
+  ProductSearchQuerySchema,
+  ProductSearchResponseSchema,
+  SavedBasketInputSchema,
+  SavedBasketSchema,
+  SavedBasketsResponseSchema,
+  StoresNearQuerySchema,
+  StoresNearResponseSchema,
+  UserPreferencesSchema,
+  SettingsResponseSchema,
+} from '@grocery/shared';
+import type { PriceDataService } from './cache/price-data';
+import { CompareService } from './compare/service';
+import { validateCompareResponse } from '@grocery/shared';
+import type { Env } from './config/env';
+import { borrowedRatioProblem, publicSettings } from './config/settings';
+import type { Geocoder } from './geocode/geocoder';
+import { EmailTakenError, type AccountRepository } from './repos/accounts';
+import type { DistanceProvider, StoreRepository } from './repos/stores';
+
+const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
+async function hashPassword(pw: string) {
+  const salt = randomBytes(16);
+  return `${salt.toString('hex')}:${(await scrypt(pw, salt, 32)).toString('hex')}`;
+}
+async function verifyPassword(pw: string, stored: string | null) {
+  if (!stored) return false;
+  const [s, h] = stored.split(':');
+  const got = await scrypt(pw, Buffer.from(s, 'hex'), 32);
+  const want = Buffer.from(h, 'hex');
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+
+export interface AppDeps {
+  env: Env;
+  data: PriceDataService;
+  stores: StoreRepository;
+  distance: DistanceProvider;
+  accounts: AccountRepository;
+  geocoder: Geocoder;
+  /** store sync state and priority hook (basket sources that locate stores in the background) */
+  storeSync?: { status(): { ready: boolean; storeCount: number; geocoding: { done: number; total: number } | null }; prioritize(ids: string[]): void };
+  now?: () => Date;
+  /** capture log output (tests) */
+  logStream?: Writable;
+}
+
+export async function buildApp(deps: AppDeps) {
+  const { env } = deps;
+  const app = Fastify({
+    logger: loggerOptions({ nodeEnv: env.NODE_ENV, level: env.LOG_LEVEL, stream: deps.logStream }),
+    logController: new LogController({ disableRequestLogging: true }), // replaced by the one-line hook below (no query strings / no Hebrew)
+    trustProxy: true,
+  }).withTypeProvider<ZodTypeProvider>();
+  registerRequestLogging(app);
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+
+  /* ---- uniform error envelope ---- */
+  app.setErrorHandler((err: Error & { statusCode?: number }, req, reply) => {
+    if (hasZodFastifySchemaValidationErrors(err)) {
+      return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'Invalid request', details: err.validation } });
+    }
+    const status = (err as { statusCode?: number }).statusCode ?? 500;
+    if (status >= 500) req.log.error({ err }, 'unhandled error');
+    return reply.status(status).send({
+      error: { code: status === 429 ? 'RATE_LIMITED' : status >= 500 ? 'INTERNAL' : 'ERROR', message: status >= 500 ? 'Internal server error' : err.message },
+    });
+  });
+
+  /* ---- plugins ---- */
+  const origins = env.CORS_ORIGINS.split(',').map((s) => s.trim());
+  await app.register(cors, {
+    origin: origins.includes('*') ? true : origins,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    maxAge: 86400,
+  });
+  await app.register(rateLimit, { max: env.RATE_LIMIT_MAX, timeWindow: env.RATE_LIMIT_WINDOW });
+  await app.register(jwt, { secret: env.JWT_SECRET, sign: { expiresIn: '90d' } });
+  await app.register(swagger, {
+    openapi: {
+      info: { title: 'Grocery Basket Comparison API', version: '1.0.0', description: 'All pricing, promo, distance and ranking logic runs on the server. Clients only send input and render results.' },
+      servers: [{ url: '/' }],
+      components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } },
+    },
+    transform: jsonSchemaTransform,
+  });
+  await app.register(swaggerUi, { routePrefix: '/docs' });
+
+  const auth = async (req: FastifyRequest, reply: FastifyReply) => {
+    try {
+      await req.jwtVerify();
+    } catch {
+      return reply.status(401).send({ error: { code: 'UNAUTHORIZED', message: 'Missing or invalid token' } });
+    }
+  };
+  const uid = (req: FastifyRequest) => (req.user as { sub: string }).sub;
+  const issue = (u: { id: string; email: string | null; isAnonymous: boolean }) => ({
+    token: app.jwt.sign({ sub: u.id }),
+    user: { id: u.id, email: u.email, isAnonymous: u.isAnonymous },
+  });
+  const secured = { security: [{ bearer: [] }] };
+  const errs = { 400: ErrorResponseSchema, 401: ErrorResponseSchema };
+
+  const settings = publicSettings(env);
+  const compare = new CompareService({
+    data: deps.data,
+    stores: deps.stores,
+    distance: deps.distance,
+    config: env,
+    now: deps.now,
+    log: app.log,
+    storeStatus: deps.storeSync ? () => deps.storeSync!.status() : undefined,
+    prioritizeStores: deps.storeSync ? (ids) => deps.storeSync!.prioritize(ids) : undefined,
+  });
+
+  /* ---------------------------------- v1 ---------------------------------- */
+  await app.register(
+    async (v1) => {
+      const r = v1.withTypeProvider<ZodTypeProvider>();
+
+      r.get('/health', { schema: { tags: ['meta'], response: { 200: z.object({ status: z.literal('ok'), provider: z.string() }) } }, config: { rateLimit: false } }, async () => ({
+        status: 'ok' as const,
+        provider: deps.data.provider.name,
+      }));
+
+      r.get(
+        '/status',
+        {
+          schema: {
+            tags: ['meta'],
+            summary: 'Store data status: ready flag, store count by location precision, background geocoding progress',
+            response: { 200: z.object({ provider: z.string(), stores: z.object({ ready: z.boolean(), count: z.number(), byPrecision: z.record(z.number()), geocoding: z.object({ done: z.number(), total: z.number() }).nullable() }) }) },
+          },
+          config: { rateLimit: false },
+        },
+        async () => {
+          const s = deps.storeSync?.status();
+          return { provider: deps.data.provider.name, stores: { ready: s ? s.ready : true, count: s ? s.storeCount : await deps.stores.count(), byPrecision: await deps.stores.precisionCounts(), geocoding: s?.geocoding ?? null } };
+        },
+      );
+
+      /* ---- catalog ---- */
+      r.get('/products/search', { schema: { tags: ['catalog'], summary: 'Autocomplete by Hebrew name or barcode', querystring: ProductSearchQuerySchema, response: { 200: ProductSearchResponseSchema } } },
+        async (req) => ({ items: await deps.data.searchProducts(req.query.q, req.query.limit) }));
+
+      // client-visible settings and allowed ranges (all from the environment): the web UI builds its controls from these
+      r.get('/settings', { schema: { tags: ['meta'], summary: 'Defaults and allowed ranges of user-adjustable settings', response: { 200: SettingsResponseSchema } } }, async () => settings);
+
+      r.get('/clubs', { schema: { tags: ['catalog'], response: { 200: ClubsResponseSchema } } }, async () => ({ items: await deps.data.provider.listClubs() }));
+
+      r.get('/stores/near', { schema: { tags: ['catalog'], querystring: StoresNearQuerySchema, response: { 200: StoresNearResponseSchema } } }, async (req) => {
+        const list = await deps.stores.near(req.query.lat, req.query.lng, req.query.radiusKm, 100);
+        return { items: list.map((s) => ({ id: s.id, chainId: s.chainId, chainName: s.chainName, name: s.name, address: s.address, city: s.city, location: s.location, distanceKm: Math.round(s.distanceKm * 100) / 100 })) };
+      });
+
+      r.get('/geocode', { schema: { tags: ['location'], summary: 'Address/city → coordinates', querystring: GeocodeQuerySchema, response: { 200: GeocodeResponseSchema, 502: ErrorResponseSchema } } }, async (req, reply) => {
+        try {
+          const items = await deps.geocoder.search(req.query.q);
+          const seen = new Set<string>();
+          return { items: items.filter((i) => (seen.has(i.label) ? false : (seen.add(i.label), true))) }; // the same place is often returned twice (two map objects)
+        } catch (e) {
+          req.log.warn({ err: String(e).replace(/[^ -~]/g, '?') }, 'geocoder failed');
+          return reply.status(502).send({ error: { code: 'GEOCODER_UNAVAILABLE', message: 'Address lookup is temporarily unavailable' } });
+        }
+      });
+
+      /* ---- comparison ---- */
+      r.post('/baskets/compare', {
+        schema: { tags: ['compare'], summary: 'Rank nearby stores for a basket (single store per option)', body: CompareRequestSchema, response: { 200: CompareResponseSchema, 400: ErrorResponseSchema } },
+        config: { rateLimit: { max: env.COMPARE_RATE_LIMIT_MAX, timeWindow: env.RATE_LIMIT_WINDOW } },
+      }, async (req, reply) => {
+        const problem = borrowedRatioProblem(req.body.preferences.borrowedPriceRatio, settings);
+        if (problem) return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: problem } });
+        const res = await compare.compare(req.body);
+        // every compare response must carry the FULL meta object (and every option/item field): check it before the serializer
+        // fills in defaults, so a gap in the service shows up as a logged server error instead of a silently padded answer
+        const check = validateCompareResponse(res);
+        if (!check.ok) {
+          req.log.error({ problems: check.problems }, 'compare response is incomplete; this is a server bug');
+          throw new Error('incomplete compare response');
+        }
+        return res;
+      });
+
+      /* ---- auth ---- */
+      r.post('/auth/anonymous', { schema: { tags: ['auth'], summary: 'Start an anonymous session', response: { 200: AuthTokenResponseSchema } } }, async () =>
+        issue(await deps.accounts.createUser()));
+
+      r.post('/auth/register', { schema: { tags: ['auth'], summary: 'Register; if a bearer token of an anonymous user is sent, that account (and its baskets) is upgraded', ...secured, body: CredentialsSchema, response: { 200: AuthTokenResponseSchema, 409: ErrorResponseSchema } } }, async (req, reply) => {
+        const hash = await hashPassword(req.body.password);
+        let current = null;
+        try {
+          await req.jwtVerify();
+          current = await deps.accounts.getUser(uid(req));
+        } catch { /* no/invalid token → fresh account */ }
+        try {
+          const u = current?.isAnonymous ? await deps.accounts.claim(current.id, req.body.email, hash) : await deps.accounts.createUser(req.body.email, hash);
+          return issue(u);
+        } catch (e) {
+          if (e instanceof EmailTakenError) return reply.status(409).send({ error: { code: 'EMAIL_TAKEN', message: 'Email already registered' } });
+          throw e;
+        }
+      });
+
+      r.post('/auth/login', { schema: { tags: ['auth'], body: CredentialsSchema, response: { 200: AuthTokenResponseSchema, 401: ErrorResponseSchema } } }, async (req, reply) => {
+        const u = await deps.accounts.findByEmail(req.body.email);
+        // always run a hash to keep timing similar for unknown emails
+        const ok = await verifyPassword(req.body.password, u?.passwordHash ?? `${'0'.repeat(32)}:${'0'.repeat(64)}`);
+        if (!u || !ok) return reply.status(401).send({ error: { code: 'INVALID_CREDENTIALS', message: 'Wrong email or password' } });
+        return issue(u);
+      });
+
+      // Hook for Google (OIDC) sign-in: verify the ID token, upsert by (auth_provider='google', auth_subject), then issue().
+      r.post('/auth/google', { schema: { tags: ['auth'], summary: 'Reserved: Google login (not implemented)', response: { 501: ErrorResponseSchema } } }, async (_req, reply) =>
+        reply.status(501).send({ error: { code: 'NOT_IMPLEMENTED', message: 'Google login is not implemented yet' } }));
+
+      /* ---- baskets & preferences (authenticated; anonymous tokens count) ---- */
+      const IdParam = z.object({ id: z.string().uuid() });
+      const notFound = { 404: ErrorResponseSchema };
+
+      r.get('/baskets', { preHandler: auth, schema: { tags: ['baskets'], ...secured, response: { 200: SavedBasketsResponseSchema, ...errs } } }, async (req) => ({ items: await deps.accounts.listBaskets(uid(req)) }));
+      r.post('/baskets', { preHandler: auth, schema: { tags: ['baskets'], ...secured, body: SavedBasketInputSchema, response: { 201: SavedBasketSchema, ...errs } } }, async (req, reply) =>
+        reply.status(201).send(await deps.accounts.createBasket(uid(req), req.body)));
+      r.get('/baskets/:id', { preHandler: auth, schema: { tags: ['baskets'], ...secured, params: IdParam, response: { 200: SavedBasketSchema, ...notFound, ...errs } } }, async (req, reply) => {
+        const b = await deps.accounts.getBasket(uid(req), req.params.id);
+        return b ?? reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Basket not found' } });
+      });
+      r.put('/baskets/:id', { preHandler: auth, schema: { tags: ['baskets'], ...secured, params: IdParam, body: SavedBasketInputSchema, response: { 200: SavedBasketSchema, ...notFound, ...errs } } }, async (req, reply) => {
+        const b = await deps.accounts.updateBasket(uid(req), req.params.id, req.body);
+        return b ?? reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Basket not found' } });
+      });
+      r.delete('/baskets/:id', { preHandler: auth, schema: { tags: ['baskets'], ...secured, params: IdParam, response: { 204: z.null(), ...notFound, ...errs } } }, async (req, reply) => {
+        const ok = await deps.accounts.deleteBasket(uid(req), req.params.id);
+        return ok ? reply.status(204).send(null) : reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Basket not found' } });
+      });
+
+      r.get('/me/preferences', { preHandler: auth, schema: { tags: ['me'], ...secured, response: { 200: UserPreferencesSchema, ...errs } } }, async (req) => deps.accounts.getPreferences(uid(req)));
+      r.put('/me/preferences', { preHandler: auth, schema: { tags: ['me'], ...secured, body: UserPreferencesSchema, response: { 200: UserPreferencesSchema, ...errs } } }, async (req, reply) => {
+        const problem = borrowedRatioProblem(req.body.borrowedPriceRatio, settings);
+        if (problem) return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: problem } });
+        return deps.accounts.setPreferences(uid(req), req.body);
+      });
+    },
+    { prefix: '/v1' },
+  );
+
+  return app;
+}

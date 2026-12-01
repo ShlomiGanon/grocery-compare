@@ -1,0 +1,125 @@
+'use client';
+
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { dateTime, km, money, sizeText, storeAddress, useAppState } from '@/lib/state';
+
+export default function StoreDetailPage() {
+  const { index } = useParams<{ index: string }>();
+  const { hydrated, last } = useAppState();
+
+  if (!hydrated) return <div className="spinner" role="status" />;
+
+  // "u3" = the 4th store with no known location (unlocatedOptions); a plain number = an option of the main ranking
+  const unlocated = index.startsWith('u');
+  const option = unlocated ? last?.unlocatedOptions[Number(index.slice(1))] : last?.options[Number(index)];
+  if (!last || !option) {
+    return (
+      <div className="card">
+        <p>לא נמצאו נתוני חנות. בצעו השוואה מחדש.</p>
+        <Link href="/results" className="btn">לתוצאות</Link>
+      </div>
+    );
+  }
+  const staleHours = last.meta.staleAfterHours;
+
+  return (
+    <>
+      <Link href="/results">→ חזרה לתוצאות</Link>
+      <h1>
+        {option.store.chainName} · {option.store.name}
+      </h1>
+      <p className="muted">
+        {storeAddress(option.store)}
+        {option.distanceKm === null ? (
+          <span className="badge warn" style={{ marginInlineStart: 6 }} data-testid="unknown-location">מיקום לא ידוע · אין נתוני מרחק</span>
+        ) : option.store.locationPrecision === 'city' ? (
+          <span className="badge" style={{ marginInlineStart: 6 }}>מיקום משוער</span>
+        ) : (
+          <> · {km(option.distanceKm)}</>
+        )}
+      </p>
+
+      <div className="card">
+        <table className="kv">
+          <tbody>
+            <tr><td>{last.meta.promotionsIncluded === false ? 'סכום המוצרים' : 'סכום לפני מבצעים'}</td><td className="num">{money(option.subtotal)}</td></tr>
+            {last.meta.promotionsIncluded !== false && <tr><td>חיסכון מבצעים</td><td className="num">{money(option.savings)}</td></tr>}
+            {option.clubSavings > 0 && (
+              <tr><td>מתוכו חיסכון מועדון</td><td className="num">{money(option.clubSavings)}</td></tr>
+            )}
+            <tr><td><strong>סה״כ לתשלום</strong></td><td className="num"><strong>{money(option.finalTotal)}</strong></td></tr>
+          </tbody>
+        </table>
+        <p style={{ marginBottom: 0 }}>{option.explanation}</p>
+      </div>
+
+      {option.appliedPromos.length > 0 && (
+        <div className="card">
+          <h2>מבצעים שהופעלו</h2>
+          <ul className="list">
+            {option.appliedPromos.map((p) => (
+              <li key={p.promoId} className="row spread">
+                <span>
+                  {p.label} {p.clubOnly && <span className="badge club">מועדון</span>}{' '}
+                  {p.scope === 'basket' && <span className="badge">על כל הסל</span>}
+                </span>
+                <span className="num">−{money(p.savings)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="card">
+        <h2>פירוט פריטים</h2>
+        {last.meta.promotionsIncluded === false && <p className="muted">המחירים אינם כוללים מבצעים או הטבות מועדון.</p>}
+        <ul className="list">
+          {option.items.map((it) => (
+            <li key={it.productId} data-testid="item-row">
+              <div className="row spread">
+                <strong className="grow">
+                  {it.nameHe}{' '}
+                  {it.priceSource === 'name' && <span className="badge warn" data-testid="price-source-name">מחיר לפי התאמת שם</span>}
+                  {it.match?.sizeStatus === 'different' && <span className="badge warn" data-testid="size-different">גודל שונה מהמבוקש</span>}
+                  {it.priceSource === 'chain' && <span className="badge warn" data-testid="price-source-chain">מחיר מסניף אחר ברשת · זמינות בסניף לא מאומתת</span>}
+                </strong>
+                <span className="num">
+                  {it.finalTotal !== it.regularTotal && <span className="strike">{money(it.regularTotal)} </span>}
+                  {money(it.finalTotal)}
+                </span>
+              </div>
+              {it.match && (
+                <div className="muted" data-testid="matched-item">
+                  המוצר שנמצא בחנות: <strong>{it.match.name}</strong>
+                  {it.match.size ? ` (${sizeText(it.match.size)})` : ' (גודל לא ידוע)'} · מחיר מדף {money(it.match.listedPrice)}
+                  {it.match.sizeStatus === 'different' && (
+                    <> — המחיר מנורמל לפי מחיר ליחידה ל-{sizeText(it.match.requestedSize)} שביקשתם: {money(it.unitPrice)}</>
+                  )}
+                  {it.match.sizeStatus === 'incomparable' && <> — לא ניתן להשוות גודל (יחידות מידה שונות), המחיר לא נורמל</>}
+                  {it.match.sizeStatus === 'unknown' && <> — לא ניתן לאמת את הגודל</>}
+                </div>
+              )}
+              <div className="muted">
+                {it.qty} × {money(it.unitPrice)}
+                {' · '}
+                עודכן {dateTime(it.priceUpdatedAt)}
+                {it.isStale && (
+                  <span className="badge warn" style={{ marginInlineStart: 6 }}>
+                    מחיר ישן (מעל {staleHours} שעות)
+                  </span>
+                )}
+              </div>
+              {it.appliedPromos.map((p) => (
+                <div key={p.promoId} className="muted">
+                  🏷 {p.label}{' '}
+                  {p.clubOnly && <span className="badge club">מועדון</span>} (−{money(p.savings)})
+                </div>
+              ))}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+}

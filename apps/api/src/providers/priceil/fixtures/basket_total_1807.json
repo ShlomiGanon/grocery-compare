@@ -1,0 +1,34 @@
+{
+ "success": true,
+ "data": {
+  "storeId": 1807,
+  "storeName": "סיטי מרקט בכיכר חולון, חנקין 95 חולון",
+  "chain": "סיטי מרקט",
+  "city": null,
+  "address": null,
+  "total": 29.68,
+  "found": 3,
+  "missing": [],
+  "items": [
+   {
+    "name": "לחם אחיד פרוס",
+    "itemCode": "8500361",
+    "price": 9.5,
+    "fallback": null
+   },
+   {
+    "name": "12 ביצים L",
+    "itemCode": "7290011219093",
+    "price": 14.24,
+    "fallback": null
+   },
+   {
+    "name": "חלב תנובה 3% שומן 1",
+    "itemCode": "7290110329778",
+    "price": 5.94,
+    "fallback": null
+   }
+  ]
+ },
+ "timestamp": "2026-11-10T13:20:58.699Z"
+}

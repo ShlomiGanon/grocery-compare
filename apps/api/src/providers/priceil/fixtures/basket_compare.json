@@ -1,0 +1,3542 @@
+{
+ "success": true,
+ "data": [
+  {
+   "storeId": 190,
+   "storeName": "36 עפולה ביה\"ח העמק",
+   "chain": "מחסני השוק",
+   "city": "עפולה",
+   "address": "יוסף ברזילאי 7",
+   "total": 5.9,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:490714"
+   ]
+  },
+  {
+   "storeId": 215,
+   "storeName": "83 גבעת שמואל",
+   "chain": "מחסני השוק",
+   "city": "גבעת שמואל",
+   "address": "דוד בן גוריון 18",
+   "total": 5.9,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:490714"
+   ]
+  },
+  {
+   "storeId": 1849,
+   "storeName": "סיטי מרקט פרימיום, רח רוטשילד 57 ראשל\"צ",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 5.94,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:490714"
+   ]
+  },
+  {
+   "storeId": 508,
+   "storeName": "שדרות האמוראים 45",
+   "chain": "שפע ברכת השם בע\"מ",
+   "city": "בית שמש",
+   "address": "שדרות האמוראים 16",
+   "total": 6,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:490714"
+   ]
+  },
+  {
+   "storeId": 1854,
+   "storeName": "סיטי מרקט תל כביר בע\"מ, רח'  גרינבויים 41 ת\"א",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 7.11,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:490714"
+   ]
+  },
+  {
+   "storeId": 1324,
+   "storeName": "נטו חיסכון מרכז רימון אלעד* ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": null,
+   "address": null,
+   "total": 7.2,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:490714"
+   ]
+  },
+  {
+   "storeId": 1330,
+   "storeName": "המכולת בת ים זכיין ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": "בת ים",
+   "address": "הים 2",
+   "total": 7.28,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:490714"
+   ]
+  },
+  {
+   "storeId": 1342,
+   "storeName": "שדרות",
+   "chain": "סופר ספיר בע\"מ",
+   "city": "שדרות",
+   "address": "הרב עובדיה יוסף 55",
+   "total": 7.28,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:490714"
+   ]
+  },
+  {
+   "storeId": 1305,
+   "storeName": "סופר ספיר בית אל* ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": null,
+   "address": null,
+   "total": 7.28,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:490714"
+   ]
+  },
+  {
+   "storeId": 1298,
+   "storeName": "חדרה סיטי ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": "חדרה",
+   "address": "חטיבת הנחל 4",
+   "total": 7.28,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:490714"
+   ]
+  },
+  {
+   "storeId": 1826,
+   "storeName": "סיטי מרקט חנקין, חנקין 95 חולון",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 7.35,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:490714"
+   ]
+  },
+  {
+   "storeId": 389,
+   "storeName": "ניסן",
+   "chain": "פוליצר",
+   "city": null,
+   "address": "יצחק רבין 11",
+   "total": 7.9,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 387,
+   "storeName": "ויתקין",
+   "chain": "פוליצר",
+   "city": null,
+   "address": "דרך הכפר מרכז הכפר",
+   "total": 7.9,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 390,
+   "storeName": "כרכור",
+   "chain": "פוליצר",
+   "city": null,
+   "address": "הנחילות 2",
+   "total": 7.9,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 388,
+   "storeName": "קיסריה",
+   "chain": "פוליצר",
+   "city": null,
+   "address": "הרקיע  1 סי סנטר",
+   "total": 7.9,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 391,
+   "storeName": "פרדס חנה",
+   "chain": "פוליצר",
+   "city": null,
+   "address": "הגלעד 1",
+   "total": 7.9,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 394,
+   "storeName": "אור עקיבא",
+   "chain": "פוליצר",
+   "city": null,
+   "address": "מיכאל גלהנשטיין 1",
+   "total": 7.9,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 386,
+   "storeName": "רמב\"ם",
+   "chain": "פוליצר",
+   "city": "0",
+   "address": "רמב\"ם 24",
+   "total": 7.9,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 265,
+   "storeName": "קיטי ריש לקיש 5",
+   "chain": "קי טי יבוא ושווק בע\"מ",
+   "city": null,
+   "address": "ריש לקיש 5",
+   "total": 8.3,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 118924,
+   "storeName": "זכיין ארלוזרוב ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": "רמת גן",
+   "address": "ארלוזרוב 27",
+   "total": 8.3,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 268,
+   "storeName": "קיטי רב חנן 3",
+   "chain": "קי טי יבוא ושווק בע\"מ",
+   "city": null,
+   "address": "רב חנן 3",
+   "total": 8.3,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 209079,
+   "storeName": "זכיין הגר קמעונאות חדרה ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": "חדרה",
+   "address": "חטיבת גולני 4",
+   "total": 8.3,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1340,
+   "storeName": "המכולת אבן יהודה ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": null,
+   "address": null,
+   "total": 8.3,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 292863,
+   "storeName": "המכולת סביון ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": "unknown",
+   "address": "unknown",
+   "total": 8.3,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1336,
+   "storeName": "המכולת חולון ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": null,
+   "address": null,
+   "total": 8.3,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1297,
+   "storeName": "פרדס חנה סיטי ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": "פרדס חנה-כרכור",
+   "address": "התחיה 4",
+   "total": 8.3,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1337,
+   "storeName": "זכיין המכולת נורדיה ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": null,
+   "address": null,
+   "total": 8.3,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1325,
+   "storeName": "נטו חיסכון בת ים* ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": null,
+   "address": null,
+   "total": 8.3,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 209078,
+   "storeName": "המכולת שלנו קרית טבעון",
+   "chain": "סופר ספיר בע\"מ",
+   "city": null,
+   "address": null,
+   "total": 8.3,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 269,
+   "storeName": "קיטי ריש לקיש 5",
+   "chain": "קי טי יבוא ושווק בע\"מ",
+   "city": null,
+   "address": "ריש לקיש 5",
+   "total": 8.3,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 263,
+   "storeName": "קיטי מרקט האמוראים 14",
+   "chain": "קי טי יבוא ושווק בע\"מ",
+   "city": "בית שמש",
+   "address": "האמוראים 14",
+   "total": 8.3,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1329,
+   "storeName": "המכולת גני תקוה זכיין ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": "unknown",
+   "address": "unknown",
+   "total": 8.3,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 604,
+   "storeName": "אקספרס חולון - זלמן ארן",
+   "chain": "",
+   "city": "חולון",
+   "address": "זלמן ארן 1",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 796,
+   "storeName": "שופרסל אקספרס הרוא\"ה רמת גן",
+   "chain": "",
+   "city": "רמת גן",
+   "address": "רח' הרוא\"ה 152",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 896,
+   "storeName": "יוניברס אשקלון- פאור סנטר",
+   "chain": "",
+   "city": "אשקלון",
+   "address": "צומת כפר סילבר",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 941,
+   "storeName": "יוניברס רמלה לוד- הצופית",
+   "chain": "",
+   "city": "רמלה",
+   "address": "הצופית 40",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 904,
+   "storeName": "יוניברס בית שמש- העליה",
+   "chain": "",
+   "city": "בית-שמש",
+   "address": "העליה 1",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 921,
+   "storeName": "יוניברס קרית גת- מלכי ישראל",
+   "chain": "",
+   "city": "קרית גת",
+   "address": "מלכי ישראל 178",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 898,
+   "storeName": "יוניברס אמט\"ל רחובות",
+   "chain": "",
+   "city": "רחובות",
+   "address": "רח משה יתום  46",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 724,
+   "storeName": "דיל גבעת אולגה-הרב ניסים",
+   "chain": "",
+   "city": "גבעת אולגה",
+   "address": "שד' ברוך בוארון1",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 651,
+   "storeName": "שלי ראשל\"צ- נווה הדרים",
+   "chain": "",
+   "city": "ראשון לציון",
+   "address": "ברנשטיין 2",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 657,
+   "storeName": "אקספרס רמת גן- הרוא\"ה",
+   "chain": "",
+   "city": "רמת גן",
+   "address": "הרוא\"ה 131",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 671,
+   "storeName": "שלי הרצליה- הבנים",
+   "chain": "",
+   "city": "הרצליה",
+   "address": "הבנים 46",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 906,
+   "storeName": "יוניברס גזית כ\"ס- ויצמן",
+   "chain": "",
+   "city": "כפר סבא",
+   "address": "ויצמן 300 מתחם G",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 889,
+   "storeName": "יוניברס ראשל\"צ- שמוטקין",
+   "chain": "",
+   "city": "ראשון לציון",
+   "address": "שמוטקין 30",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 727,
+   "storeName": "אקספרסשבזי ראש העין",
+   "chain": "",
+   "city": "ראש העין",
+   "address": "שלמה שבזי 172",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 928,
+   "storeName": "יוניברס יהוד- אלטלף",
+   "chain": "",
+   "city": "יהוד",
+   "address": "אלטלף 4 א.ת יהוד",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 808,
+   "storeName": "אקספרס סוקולוב פ\"ת",
+   "chain": "",
+   "city": "פתח תקווה",
+   "address": "סוקולוב 26",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 601,
+   "storeName": "דיל שדרות- הפלדה",
+   "chain": "",
+   "city": "שדרות",
+   "address": "הפלדה קניון אחים",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 771,
+   "storeName": "דיל ירושלים- תלפיות",
+   "chain": "",
+   "city": "ירושלים",
+   "address": "פייר קניג 35",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 757,
+   "storeName": "דיל  פ\"ת- יכין סנטר",
+   "chain": "",
+   "city": "פתח-תקווה",
+   "address": "יצחק רבין 17",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 899,
+   "storeName": "יוניברס פ\"ת- סגולה",
+   "chain": "",
+   "city": "פתח תקווה",
+   "address": "הרב מסעוד אשר20א",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 751,
+   "storeName": "דיל טבריה- העמקים",
+   "chain": "",
+   "city": "טבריה",
+   "address": "העמקים 1",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 927,
+   "storeName": "יוניברס באר שבע וולפסון",
+   "chain": "",
+   "city": "באר שבע",
+   "address": "רח' וולפסון 13",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 893,
+   "storeName": "יוניברס נס ציונה - הפטיש",
+   "chain": "",
+   "city": "נס ציונה",
+   "address": "הפטיש 8,א.ת.",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 702,
+   "storeName": "אקספרס גב ים באר שבע",
+   "chain": "",
+   "city": "באר שבע",
+   "address": "האנרגיה 77",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 650,
+   "storeName": "שלי רמת השרון- אוסישקין",
+   "chain": "",
+   "city": "רמת השרון",
+   "address": "אוסישקין 5",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 765,
+   "storeName": "אקספרס המעפיל רמת גן",
+   "chain": "",
+   "city": "רמת גן",
+   "address": "המעפיל",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 536,
+   "storeName": "אקספרס כפר נטר",
+   "chain": "",
+   "city": "כפר נטר",
+   "address": "ההדרים 17",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 701,
+   "storeName": "דיל רעננה- החרושת",
+   "chain": "",
+   "city": "רעננה",
+   "address": "החרושת 8",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 691,
+   "storeName": "דיל ראשל\"צ- זבוטינסקי",
+   "chain": "",
+   "city": "ראשון לציון",
+   "address": "זבוטינסקי 16",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 613,
+   "storeName": "דיל ב\"ש- הר בוקר",
+   "chain": "",
+   "city": "באר שבע",
+   "address": "הר בוקר  17",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 194373,
+   "storeName": "יוניברס אמט\"ל רחובות",
+   "chain": "",
+   "city": "8400",
+   "address": "רח משה יתום  46",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 834,
+   "storeName": "אקספרס הכרמל כפר סבא",
+   "chain": "",
+   "city": "כפר סבא",
+   "address": "הגליל 31",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 618,
+   "storeName": "דיל שבירו כפר סבא",
+   "chain": "",
+   "city": "כפר סבא",
+   "address": "רפפורט 6",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 652,
+   "storeName": "דיל אשדוד- שבט לוי",
+   "chain": "",
+   "city": "אשדוד",
+   "address": "שבט לוי 12",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 641,
+   "storeName": "דיל מודיעין- סנטר",
+   "chain": "",
+   "city": "מודיעין",
+   "address": "צאלון 21",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 538,
+   "storeName": "אקספרס גבעת עדה",
+   "chain": "",
+   "city": "גבעת עדה",
+   "address": "חי 67",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 626,
+   "storeName": "'אקספרס ת\"א- קינג ג'ורג",
+   "chain": "",
+   "city": "תל אביב",
+   "address": "קינג ג'ורג' 58",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 723,
+   "storeName": "דיל מעלות- דרך האלוף עוז",
+   "chain": "",
+   "city": "מעלות",
+   "address": "קניון כוכב הצפון",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 728,
+   "storeName": "שופרסל ONLINE",
+   "chain": "",
+   "city": null,
+   "address": "WWW.SHUFERSAL.CO.IL",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 815,
+   "storeName": "אקספרס כוכב הצפון",
+   "chain": "",
+   "city": "ת\"א",
+   "address": "בוני העיר 9",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 640,
+   "storeName": "דיל ירושלים- גילה",
+   "chain": "",
+   "city": "ירושלים",
+   "address": "צביה ויצחק 17",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 917,
+   "storeName": "יוניברס בני ברק איילון",
+   "chain": "",
+   "city": "בני ברק",
+   "address": "הלח\"י 28",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 194380,
+   "storeName": "יוניברס קרית גת- מלכי ישראל",
+   "chain": "",
+   "city": "2630",
+   "address": "מלכי ישראל 178",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 801,
+   "storeName": "אקספרס יפו- הדרור",
+   "chain": "",
+   "city": "תל אביב",
+   "address": "הדרור 2",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 577,
+   "storeName": "דיל ראשל\"צ- גולדה מאיר",
+   "chain": "",
+   "city": "ראשל\"צ",
+   "address": "גולדה מאיר 1",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 690,
+   "storeName": "דיל אופקים- ז'בוטינסקי",
+   "chain": "",
+   "city": "אופקים",
+   "address": "זבוטינסקי 25",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 527,
+   "storeName": "שלי גבעתיים- סירקין",
+   "chain": "",
+   "city": "גבעתיים",
+   "address": "סירקין 17",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 826,
+   "storeName": "אקספרס יותם",
+   "chain": "",
+   "city": "חיפה",
+   "address": "יותם 20",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 912,
+   "storeName": "יוניברס בת ים- אורט ישראל",
+   "chain": "",
+   "city": "בת-ים",
+   "address": "אורט ישראל 25",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 194390,
+   "storeName": "יוניברס נתניה- המלאכה",
+   "chain": "",
+   "city": "7400",
+   "address": "רח' המלאכה 32",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 549,
+   "storeName": "אקספרס אלקנה",
+   "chain": "",
+   "city": "אלנקווה",
+   "address": "אלנקווה",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 683,
+   "storeName": "אקספרס חולון",
+   "chain": "",
+   "city": "חולון",
+   "address": "שמריהו לוין 2",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 643,
+   "storeName": "דיל קניון מעלה אדומים",
+   "chain": "",
+   "city": "מעלה אדומים",
+   "address": "דרך קדם 5",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 667,
+   "storeName": "שלי נהריה- הגעתון",
+   "chain": "",
+   "city": "נהריה",
+   "address": "רח.הרצל-שד.הגעתו",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 584,
+   "storeName": "דיל חולון- גולדה",
+   "chain": "",
+   "city": "חולון",
+   "address": "גולדה מאיר  7",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 835,
+   "storeName": "דיל הקדר נתניה",
+   "chain": "",
+   "city": "נתניה",
+   "address": "האורזים 2",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 612,
+   "storeName": "שלי חיפה- דניה",
+   "chain": "",
+   "city": "חיפה",
+   "address": "ליבריה 2 דניה",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 813,
+   "storeName": "שלי חיפה- נתיב חן",
+   "chain": "",
+   "city": "חיפה",
+   "address": "נתיב חן 1,נוה שא",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 895,
+   "storeName": "יוניברס מודיעין- ישפרו סנטר",
+   "chain": "",
+   "city": "מודיעין",
+   "address": "ישפרו סנטר",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 944,
+   "storeName": "יוניברס נהריה- לוחמי הגטאות",
+   "chain": "",
+   "city": "נהריה",
+   "address": "לוחמי הגטאות 36",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 653,
+   "storeName": "דיל חדרה- קניון אורות",
+   "chain": "",
+   "city": "אור עקיבא",
+   "address": "1ניון אורות",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 770,
+   "storeName": "שלי חיפה- סטלה",
+   "chain": "",
+   "city": "חיפה",
+   "address": "טשרניחובסקי/35",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 656,
+   "storeName": "אקספרס ת\"א- יהודה המכבי",
+   "chain": "",
+   "city": "תל אביב-יפו",
+   "address": "יהודה מכבי 81",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 655,
+   "storeName": "שלי חיפה- קלר",
+   "chain": "",
+   "city": "חיפה",
+   "address": "קלר 7",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 682,
+   "storeName": "שלי ת\"א- רמת אביב ב",
+   "chain": "",
+   "city": "תל אביב",
+   "address": "טאגור 38",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 791,
+   "storeName": "דיל רמת הנשיא חיפה",
+   "chain": "",
+   "city": "חיפה",
+   "address": "שלמה המלך 55",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 622,
+   "storeName": "דיל-איקאה קרית אתא",
+   "chain": "",
+   "city": "קרית אתא",
+   "address": "דרך חיפה 52",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 837,
+   "storeName": "אקספרס.ב\"ש אביסרור",
+   "chain": "",
+   "city": "באר שבע",
+   "address": "רח' יעקב כהן 8",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 708,
+   "storeName": "דיל נתניה- קלאוזנר עמליה",
+   "chain": "",
+   "city": "נתניה",
+   "address": "קלאוזנר 1",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 902,
+   "storeName": "יוניברס קריון- דרך עכו",
+   "chain": "",
+   "city": "קרית ביאליק",
+   "address": "דרך עכו  192",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 775,
+   "storeName": "דיל ק.מוצקין- בן גוריון",
+   "chain": "",
+   "city": "קרית מוצקין",
+   "address": "שד' בן גוריון 84",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 929,
+   "storeName": "דיל האגס",
+   "chain": "",
+   "city": "אשדוד",
+   "address": "2 מנגו",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 914,
+   "storeName": "יוניברס כרמיאל- אזור התעשיה",
+   "chain": "",
+   "city": "כרמיאל",
+   "address": "א.ת חוצות כרמיאל",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 592,
+   "storeName": "דיל עזריאלי - רמלה",
+   "chain": "",
+   "city": "רמלה",
+   "address": "שמשון הגיבור 32",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 900,
+   "storeName": "יוניברס תל חנן  נשר",
+   "chain": "",
+   "city": "נשר",
+   "address": "בר יהודה 147",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 748,
+   "storeName": "דיל נתניה- פולג",
+   "chain": "",
+   "city": "נתניה",
+   "address": "גיבורי ישראל 5",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 787,
+   "storeName": "דיל יוקנעם- שדרות רבין",
+   "chain": "",
+   "city": "יקנעם",
+   "address": "שדרות רבין 9",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 908,
+   "storeName": "יוניברס עפולה- כורש",
+   "chain": "",
+   "city": "עפולה",
+   "address": "כורש 5",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 890,
+   "storeName": "יוניברס חדרה- ארבע האגודות",
+   "chain": "",
+   "city": "חדרה",
+   "address": "ארבע אגודות 1",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 642,
+   "storeName": "דיל כפר יונה",
+   "chain": "",
+   "city": "כפר יונה",
+   "address": "נעמי שמר",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 905,
+   "storeName": "יוניברס עפולה- יצחק רבין",
+   "chain": "",
+   "city": "עפולה",
+   "address": "שד' יצחק רבין 5",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 916,
+   "storeName": "יוניברס עמק חפר- אזור תעשיה",
+   "chain": "",
+   "city": "חדרה",
+   "address": "א.ת. עמק חפר",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 714,
+   "storeName": "אקספרס דניה",
+   "chain": "",
+   "city": null,
+   "address": "חיים הזז 5",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 940,
+   "storeName": "יוניברס נתניה- המלאכה",
+   "chain": "",
+   "city": "נתניה",
+   "address": "רח' המלאכה 32",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 773,
+   "storeName": "שלי פרדסיה- הנשיא",
+   "chain": "",
+   "city": "פרדסיה",
+   "address": "הנשיא 1 צ.פרדסיה",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 918,
+   "storeName": "דיל צורן קדימה- לב השרון",
+   "chain": "",
+   "city": "צורן",
+   "address": "דרך לב השרון 422",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 799,
+   "storeName": "דיל בת ים- בלפור",
+   "chain": "",
+   "city": "בת ים",
+   "address": "בלפור 25",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 590,
+   "storeName": "דיל ב\"ש- צ'ורלי",
+   "chain": "",
+   "city": "באר-שבע",
+   "address": "אורגים פינת ב.ג",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 924,
+   "storeName": "שלי באר יעקב",
+   "chain": "",
+   "city": "באר יעקב",
+   "address": "17 יצחק שמיר",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 620,
+   "storeName": "דיל צור יגאל- מרכז מסחרי",
+   "chain": "",
+   "city": "צור יגאל",
+   "address": "מרכז מסחרי",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 625,
+   "storeName": "אקספרס טבעון - יהודה הנשיא",
+   "chain": "",
+   "city": "קרית טבעון",
+   "address": "יהודה הנשיא",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 659,
+   "storeName": "אקספרס מאיר יערי תל אביב",
+   "chain": "",
+   "city": "תל אביב",
+   "address": "מאיר יערי 19",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 721,
+   "storeName": "אקספרס חיפה- ראול ולנברג",
+   "chain": "",
+   "city": "חיפה",
+   "address": "ראול וולנברג 9",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 700,
+   "storeName": "דיל ב\"ש- שאול המלך",
+   "chain": "",
+   "city": "באר-שבע",
+   "address": "קניון שאול המלך",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 907,
+   "storeName": "דיל בית שאן-ירושלים הבירה",
+   "chain": "",
+   "city": "בית שאן",
+   "address": "ירושלים הבירה",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 666,
+   "storeName": "שלי פ\"ת -העצמאות",
+   "chain": "",
+   "city": "פתח תקוה",
+   "address": "העצמאות 65",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 784,
+   "storeName": "שלי גבעתיים- ויצמן",
+   "chain": "",
+   "city": "גבעתיים",
+   "address": "ויצמן 20",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 744,
+   "storeName": "אקספרס ראשל\"צ-נווה דקלים",
+   "chain": "",
+   "city": "ראשון לציון",
+   "address": "נווה דקלים 44",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 706,
+   "storeName": "דיל יבנה- ברוש דרך הים",
+   "chain": "",
+   "city": "יבנה",
+   "address": "דרך הים 3",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 605,
+   "storeName": "שלי קרית אתא- איינשטין",
+   "chain": "",
+   "city": "קרית אתא",
+   "address": "איינשטיין 20",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 793,
+   "storeName": "דיל ערד- קניון",
+   "chain": "",
+   "city": "ערד",
+   "address": "הקנאים 29",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 716,
+   "storeName": "שופרסל אקספרס מקס ברוד",
+   "chain": "",
+   "city": "תל אביב",
+   "address": "רח' מקס ברוד34",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 531,
+   "storeName": "שלי נתניה- ויצמן",
+   "chain": "",
+   "city": "נתניה",
+   "address": "שד' ויצמן 27",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 194375,
+   "storeName": "יוניברס גזית כ\"ס- ויצמן",
+   "chain": "",
+   "city": "6900",
+   "address": "ויצמן 300 מתחם G",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 745,
+   "storeName": "שלי צפת- מ.מסחר רמת רזים",
+   "chain": "",
+   "city": "צפת",
+   "address": "מרכז מסחרי רמת",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 858,
+   "storeName": "אקספרס מטודלה תל אביב",
+   "chain": "",
+   "city": "תל אביב",
+   "address": "30 מטודלה",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 790,
+   "storeName": "דיל רעננה- קניון רננים",
+   "chain": "",
+   "city": "רעננה",
+   "address": "רח.המלאכה 2",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 619,
+   "storeName": "אקספרס רודנסקי ת\"א",
+   "chain": "",
+   "city": "תל אביב",
+   "address": "רודנסקי 5",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 910,
+   "storeName": "אקספרס אשקלון",
+   "chain": "",
+   "city": "אשקלון",
+   "address": "2 עמק האלה",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 812,
+   "storeName": "אקספרס ששת הימים נס ציונ",
+   "chain": "",
+   "city": "נס ציונה",
+   "address": "ששת הימים 1",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 710,
+   "storeName": "דיל מצפה רמון- בן גוריון",
+   "chain": "",
+   "city": "מצפה-רמון",
+   "address": "מרכז מסחרי",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 194382,
+   "storeName": "יוניברס ראשל\"צ- שמוטקין",
+   "chain": "",
+   "city": "8300",
+   "address": "שמוטקין 30",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 946,
+   "storeName": "יוניברס גלילות רמת השרון",
+   "chain": "",
+   "city": "רמת השרון",
+   "address": "צומת גלילות",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 920,
+   "storeName": "יוניברס דימונה- גולדה מאיר",
+   "chain": "",
+   "city": "דימונה",
+   "address": "גולדה מאיר 1",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 709,
+   "storeName": "דיל ערד- ישפרו המנוף",
+   "chain": "",
+   "city": "ערד",
+   "address": "המנוף 7",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 596,
+   "storeName": "שלי ת\"א- ברזיל",
+   "chain": "",
+   "city": "רמת אביב א",
+   "address": "ברזיל 15",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 729,
+   "storeName": "אקספרס רחובות",
+   "chain": "",
+   "city": "רחובות",
+   "address": "רח' יעקב 41",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 194374,
+   "storeName": "יוניברס פ\"ת- סגולה",
+   "chain": "",
+   "city": "7900",
+   "address": "הרב מסעוד אשר20א",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 565,
+   "storeName": "שלי מיתר",
+   "chain": "",
+   "city": "מיתר",
+   "address": "מרכז מסחרי מיתר",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 725,
+   "storeName": "שלי פרדס חנה כרכור- קדמה",
+   "chain": "",
+   "city": "כרכור",
+   "address": "דרך הקידמה צמרת",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 704,
+   "storeName": "דיל פ\"ת- אליעזרפרדימן",
+   "chain": "",
+   "city": "פתח תקוה",
+   "address": "אליעזר פרידמן 9",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 777,
+   "storeName": "דיל ירושלים-קניון תלפיות",
+   "chain": "",
+   "city": "ירושלים",
+   "address": "האומן 17",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 870,
+   "storeName": "אקספרס סביון",
+   "chain": "",
+   "city": "סביון",
+   "address": "1 השיקמה",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 749,
+   "storeName": "אקספרס רחובות- בוסתנאי",
+   "chain": "",
+   "city": "רחובות",
+   "address": "בוסתנאי 14",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 632,
+   "storeName": "דיל ת\"א- יגאל אלון",
+   "chain": "",
+   "city": "תל אביב",
+   "address": "יגאל אלון 76",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 194394,
+   "storeName": "יוניברס נס ציונה - הפטיש",
+   "chain": "",
+   "city": "7200",
+   "address": "הפטיש 8,א.ת.",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 718,
+   "storeName": "דיל צומת גבעת מרדכי",
+   "chain": "",
+   "city": "ירושלים",
+   "address": "רח' שחר 79, ירושלים.",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 529,
+   "storeName": "שלי ירושלים- יובל",
+   "chain": "",
+   "city": "ירושלים",
+   "address": "אורוגאי 3",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 568,
+   "storeName": "דיל חולון-קרן היסוד",
+   "chain": "",
+   "city": "חולון",
+   "address": "קרן היסוד 1 ק.שר",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 575,
+   "storeName": "שלי ב\"ש- עומר",
+   "chain": "",
+   "city": "עומר",
+   "address": "רותם מרכ מסחרי ע",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 194384,
+   "storeName": "יוניברס רמלה לוד- הצופית",
+   "chain": "",
+   "city": "8500",
+   "address": "הצופית 40",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 697,
+   "storeName": "שלי כ\"ס- רוטשילד",
+   "chain": "",
+   "city": "כפר-סבא",
+   "address": "רוטשילד 65",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 855,
+   "storeName": "דיל רמלה",
+   "chain": "",
+   "city": "רמלה",
+   "address": "10 משה לוי",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 881,
+   "storeName": "אקספרס קריית גת",
+   "chain": "",
+   "city": "קריית גת",
+   "address": "28 הגבורה",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 922,
+   "storeName": "יוניברס קרית עקרון- ביל\"ו",
+   "chain": "",
+   "city": "רחובות",
+   "address": "מ.תדיראן,ק.עקרון",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 817,
+   "storeName": "דיל הפארק ב\"ש",
+   "chain": "",
+   "city": "באר שבע",
+   "address": "20 נחלפרת",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 623,
+   "storeName": "דיל באר יעקב",
+   "chain": "",
+   "city": "באר יעקב",
+   "address": "רח' שא - נס 17",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 194398,
+   "storeName": "יוניברס בית שמש- העליה",
+   "chain": "",
+   "city": "2610",
+   "address": "העליה 1",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 585,
+   "storeName": "אקספרס באר שבע",
+   "chain": "",
+   "city": "באר שבע",
+   "address": "אפרים לרון 20",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 776,
+   "storeName": "דיל רמות ב\"ש ב'",
+   "chain": "",
+   "city": "באר שבע",
+   "address": "הערים התאומות 28",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 712,
+   "storeName": "אקספרס התשבי",
+   "chain": "",
+   "city": "חיפה",
+   "address": "התשבי 9",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 742,
+   "storeName": "דיל אשקלון- רוטשילד",
+   "chain": "",
+   "city": "אשקלון",
+   "address": "אדמונד רוטשילד 8",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 872,
+   "storeName": "אקספרס הירדן",
+   "chain": "",
+   "city": null,
+   "address": "רמת גן הירדן 29",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 194389,
+   "storeName": "יוניברס מודיעין- ישפרו סנטר",
+   "chain": "",
+   "city": "1200",
+   "address": "ישפרו סנטר",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 633,
+   "storeName": "שלי כ\"ס- ויצמן",
+   "chain": "",
+   "city": "כפר סבא",
+   "address": "ויצמן 29",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 574,
+   "storeName": "דיל ברנע אשקלון",
+   "chain": "",
+   "city": "אשקלון",
+   "address": "שדרות ירושלים 122",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 828,
+   "storeName": "אקספרס מאירוביץ ראשל\"צ",
+   "chain": "",
+   "city": "ראשון לציון",
+   "address": "מאירוביץ 17",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 194383,
+   "storeName": "יוניברס יהוד- אלטלף",
+   "chain": "",
+   "city": "9400",
+   "address": "אלטלף 4 א.ת יהוד",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 843,
+   "storeName": "אקספרס קרניצי רמת גן",
+   "chain": "",
+   "city": null,
+   "address": null,
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 567,
+   "storeName": "שלי נתניה- סמילנסקי",
+   "chain": "",
+   "city": "נתניה",
+   "address": "סמילנסקי 13",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 194388,
+   "storeName": "יוניברס אשקלון- פאור סנטר",
+   "chain": "",
+   "city": "7100",
+   "address": "צומת כפר סילבר",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 851,
+   "storeName": "דיל כרמי גת",
+   "chain": "",
+   "city": "קרית גת",
+   "address": "1 אבני חושן",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 696,
+   "storeName": "אקספרס נגבה רמת גן",
+   "chain": "",
+   "city": "רמת גן",
+   "address": "נגבה 8",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 919,
+   "storeName": "יוניברס אקסטרה  אשדוד- הבושם",
+   "chain": "",
+   "city": "אשדוד",
+   "address": "הבושם 7 א.ת. קלה",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 897,
+   "storeName": "דילאשדוד- הרצל",
+   "chain": "",
+   "city": "אשדוד",
+   "address": "1 רח' הרצל",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 603,
+   "storeName": "דיל ירושלים- פסגת זאב",
+   "chain": "",
+   "city": "ירושלים",
+   "address": "שד' משה דין 106",
+   "total": 8.38,
+   "found": 1,
+   "missing": [
+    "group:490714",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1804,
+   "storeName": "סיטי מרקט אשדוד, י\"ג 2 אשדוד",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 11.45,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1815,
+   "storeName": "סיטי מרקט האצ\"ל פינת ההגנה, סיטי מרקט אצ\"ל בע\"מ",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 13.97,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1823,
+   "storeName": "סיטי מרקט ולנטינו חולון, אהרונוביץ 2 חולון",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 14.09,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 121,
+   "storeName": "באר שבע",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "באר שבע",
+   "address": "קישון  32,מרכז מסחרי חוצות להב 0",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 142,
+   "storeName": "רהט סבן",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "רהט",
+   "address": "עומר אלמוכתאר , מתחם סבן 0",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 135,
+   "storeName": "צים סנטר נוף הגליל",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "נצרת עילית -  נוף הגליל",
+   "address": "שדרות מעלה יצחק 29 29",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 118,
+   "storeName": "קלנסווה",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "קלנסווה",
+   "address": "כביש ראשי 5614 0",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 126,
+   "storeName": "כבאביר חיפה",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "חיפה",
+   "address": "הלבונה 7 0",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 117,
+   "storeName": "פרידיס",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "פוריידיס",
+   "address": "כביש 4, בכניסה לפוריידיס 0",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 124,
+   "storeName": "נוף הגליל דודג' סנטר",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "נצרת עילית -  נוף הגליל",
+   "address": "דרך העמק 4, קניון עופר סנטר 0",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 133,
+   "storeName": "מיני קינגסטור רהט",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "רהט",
+   "address": "אלפג'ר 37 37",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 143,
+   "storeName": "טייבה",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "טייבה",
+   "address": "עבד אללטיף אלטיבאוי 1",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1339,
+   "storeName": "המכולת כרמל חיפה ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": null,
+   "address": null,
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 120,
+   "storeName": "סכנין",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "סכנין",
+   "address": "אל ג'ליל  , קניון סכנין מול 805",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1748,
+   "storeName": "הפסגה 16",
+   "chain": "זול ובגדול בע\"מ",
+   "city": null,
+   "address": "הפסגה 16",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 115,
+   "storeName": "אום אלפחם",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "אום אל פחם",
+   "address": "שרפה 22, כביש ראשי של העיר 0",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1767,
+   "storeName": "אוהלי יוסף",
+   "chain": "זול ובגדול בע\"מ",
+   "city": null,
+   "address": "אוהלי יוסף 3",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1764,
+   "storeName": "הבקעה",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "בקעת הירדן",
+   "address": "מפגש הבשקעה(מפגש יפית) 0",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1825,
+   "storeName": "סיטי מרקט חולון, שנקר 25 חולון",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 141,
+   "storeName": "מיני קינג סח'נין",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "סח'נין",
+   "address": "מחמוד דרויש , אסלאם 23",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1317,
+   "storeName": "נטו קרית שמונה * ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": "קרית שמונה",
+   "address": "א.התעשיה הדרומי 0",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 128,
+   "storeName": "עכו",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "עכו",
+   "address": "בן עמי 67",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1769,
+   "storeName": "עוזיאל  111",
+   "chain": "זול ובגדול בע\"מ",
+   "city": null,
+   "address": "עוזיאל 111",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1761,
+   "storeName": "מושב יתד",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "unknown",
+   "address": "אבשלום אזור תעשיה 0",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1754,
+   "storeName": "אשדוד",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "אשדוד",
+   "address": "הרי הגולן  רובע י\"א 12",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1759,
+   "storeName": "מבשרת ציון",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "מבשרת ציון",
+   "address": "החושן 3",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1745,
+   "storeName": "בית וגן חכמי",
+   "chain": "זול ובגדול בע\"מ",
+   "city": null,
+   "address": "יוסף חכמי 30 30",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1744,
+   "storeName": "הרב קוק",
+   "chain": "זול ובגדול בע\"מ",
+   "city": null,
+   "address": "הרב קוק 8 8",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1333,
+   "storeName": "המכולת אפקה זכיין ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": null,
+   "address": null,
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1747,
+   "storeName": "פסגת זאב הגדול",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "ירושלים",
+   "address": "יקותיאל אדם 2",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 132,
+   "storeName": "בסמת טבעון",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "בסמת טבעון",
+   "address": "דרך יצחק רבין 1 1",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1774,
+   "storeName": "פסגת זאב",
+   "chain": "זול ובגדול בע\"מ",
+   "city": null,
+   "address": "חיל האוויר 15",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1741,
+   "storeName": "רמות עליית נוער",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "ירושלים",
+   "address": "עליית הנוער 5",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 119,
+   "storeName": "שפרעם",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "שפרעם",
+   "address": "הדקל ,אזור תעשייה צפוני 0",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 116,
+   "storeName": "דבוריה",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "דבוריה",
+   "address": "דרך אלשראר,כביש ראשי 0",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1763,
+   "storeName": "מעלה אדומים העירית II",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "מעלה אדומים",
+   "address": "העירית 1",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 129,
+   "storeName": "יפיע",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "יפיע",
+   "address": "דרך 75,רחוב 300 1ג 142",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 123,
+   "storeName": "דליית אל כרמל",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "דליית אל כרמל",
+   "address": "ואדי אלפש, כביש 672 0",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1756,
+   "storeName": "אשקלון סיטי",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "אשקלון",
+   "address": "בן גוריון 21",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 130,
+   "storeName": "יפת-יפו תל אביב יום ביום",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "תל אביב - יפו",
+   "address": "יפת 65 65",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 131,
+   "storeName": "רמלה",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "רמלה",
+   "address": "שדרות הרצל, קריית הממשלה 91",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 140,
+   "storeName": "יפו מכללה יום ביום",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "תל אביב - יפו",
+   "address": "רבנו ירוחם 2",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1743,
+   "storeName": "הפסגה 39 החדש",
+   "chain": "זול ובגדול בע\"מ",
+   "city": null,
+   "address": "הפסגה 39 39",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1760,
+   "storeName": "ניות- הרצוג",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "ירושלים",
+   "address": "הרצוג 61",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1770,
+   "storeName": "הרב אויירבך בית שמש",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "בית שמש",
+   "address": "הרב אויירבך 62",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1753,
+   "storeName": "אשקלון עתיקות",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "אשקלון",
+   "address": "יהודה הלוי 38",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1766,
+   "storeName": "כל זול בר אילן",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "ירושלים",
+   "address": "בר אילן 5",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1758,
+   "storeName": "רמות ב'",
+   "chain": "זול ובגדול בע\"מ",
+   "city": null,
+   "address": "צונדק 109",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1750,
+   "storeName": "פ.זאב מרידור",
+   "chain": "זול ובגדול בע\"מ",
+   "city": null,
+   "address": "אליהו מרידור 2",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 136,
+   "storeName": "ואדי אלגוז'",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "ירושלים",
+   "address": "חאלד אבן אל וליד 0",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1833,
+   "storeName": "סיטי מרקט יוסי&גבי בע\"מ, המצודה 24 חולון",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1829,
+   "storeName": "סיטי מרקט י.ח.ר הסתדרות חולון בע\"מ, ההסתדרות 106 חולון",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1828,
+   "storeName": "סיטי מרקט טווינס לח\"י בע\"מ, לח\"י 36 תל אביב",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 125,
+   "storeName": "קאסם",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "כפר קאסם",
+   "address": "התאנה , אזור תעשייה לב הארץ 5",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1757,
+   "storeName": "רמות לואי ליפסקי",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "ירושלים",
+   "address": "לואי ליפסקי 39",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1762,
+   "storeName": "נביאים",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "ירושלים",
+   "address": "הנביאים 84",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1749,
+   "storeName": "הר נוף",
+   "chain": "זול ובגדול בע\"מ",
+   "city": null,
+   "address": "שאולזון 57",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1751,
+   "storeName": "קרית יובל",
+   "chain": "זול ובגדול בע\"מ",
+   "city": null,
+   "address": "אורגוואי 31",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1771,
+   "storeName": "יפו 212",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "ירושלים",
+   "address": "יפו 212",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1752,
+   "storeName": "מחנה יהודה",
+   "chain": "זול ובגדול בע\"מ",
+   "city": null,
+   "address": "יפו 113",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1755,
+   "storeName": "כפר עזר",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "unknown",
+   "address": "מרכז מסחרי השחף 20",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1773,
+   "storeName": "קליינמן",
+   "chain": "זול ובגדול בע\"מ",
+   "city": null,
+   "address": "קליימן 6",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1772,
+   "storeName": "ארץ חפץ",
+   "chain": "זול ובגדול בע\"מ",
+   "city": null,
+   "address": "ארץ חפץ 106",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1768,
+   "storeName": "הפלמח 38",
+   "chain": "זול ובגדול בע\"מ",
+   "city": null,
+   "address": "פלמח 38",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1838,
+   "storeName": "סיטי מרקט מח\"ל, מח\"ל 16 תל אביב",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1746,
+   "storeName": "מעלה אדומים האבן",
+   "chain": "זול ובגדול בע\"מ",
+   "city": "מעלה אדומים",
+   "address": "האבן 15 אזור 07 15",
+   "total": 14.24,
+   "found": 1,
+   "missing": [
+    "group:15084",
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1293,
+   "storeName": "פרדס חנה ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": "פרדס חנה-כרכור",
+   "address": "המעלה 5",
+   "total": 15.58,
+   "found": 2,
+   "missing": [
+    "group:490714"
+   ]
+  },
+  {
+   "storeId": 1852,
+   "storeName": "סיטי מרקט רוטשילד בע\"מ, הרצל 199 רחובות",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 17.2,
+   "found": 2,
+   "missing": [
+    "group:15084"
+   ]
+  },
+  {
+   "storeId": 1844,
+   "storeName": "סיטי מרקט עין גנים, עין גנים 65 פתח תקווה",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 17.2,
+   "found": 2,
+   "missing": [
+    "group:15084"
+   ]
+  },
+  {
+   "storeId": 1794,
+   "storeName": "מתוק בשוק הכרמל בע\"מ, דניאל 25 תל אביב",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 20.14,
+   "found": 2,
+   "missing": [
+    "group:15084"
+   ]
+  },
+  {
+   "storeId": 1843,
+   "storeName": "סיטי מרקט עדן טאוור, הקוממיות 2 בת ים",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 20.14,
+   "found": 2,
+   "missing": [
+    "group:15084"
+   ]
+  },
+  {
+   "storeId": 1811,
+   "storeName": "סיטי מרקט דב הוז, דב הוז 45 חולון",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 20.18,
+   "found": 2,
+   "missing": [
+    "group:15084"
+   ]
+  },
+  {
+   "storeId": 1841,
+   "storeName": "סיטי מרקט סוקולוב חולון - סניף 2, סוקולוב 63",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 20.18,
+   "found": 2,
+   "missing": [
+    "group:15084"
+   ]
+  },
+  {
+   "storeId": 1842,
+   "storeName": "סיטי מרקט סטרומה חולון, סוקולוב 3 חולון",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 20.18,
+   "found": 2,
+   "missing": [
+    "group:15084"
+   ]
+  },
+  {
+   "storeId": 1800,
+   "storeName": "סיטי מרקט \"השדרה\" חולון, סיטי מרקט \"השדרה\" חולון בע\"מ",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 20.18,
+   "found": 2,
+   "missing": [
+    "group:15084"
+   ]
+  },
+  {
+   "storeId": 1840,
+   "storeName": "סיטי מרקט סוקולוב חולון , רח' סוקולוב 75 חולון",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 20.18,
+   "found": 2,
+   "missing": [
+    "group:15084"
+   ]
+  },
+  {
+   "storeId": 1827,
+   "storeName": "סיטי מרקט טאוור בע\"מ, משה דיין 2 תל אביב",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 20.19,
+   "found": 2,
+   "missing": [
+    "group:15084"
+   ]
+  },
+  {
+   "storeId": 1848,
+   "storeName": "סיטי מרקט פרדס חנה כרכור בע\"מ, הדקלים 102 פרדס חנה",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 21.05,
+   "found": 2,
+   "missing": [
+    "group:15084"
+   ]
+  },
+  {
+   "storeId": 1334,
+   "storeName": "המכולת פיכמן זכיין אושרה בן אבו ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": null,
+   "address": null,
+   "total": 22.54,
+   "found": 2,
+   "missing": [
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1338,
+   "storeName": "המכולת שורש זכיין/פרוטאה בהר",
+   "chain": "סופר ספיר בע\"מ",
+   "city": null,
+   "address": null,
+   "total": 22.54,
+   "found": 2,
+   "missing": [
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1332,
+   "storeName": "המכולת רמת השרון זכיין ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": null,
+   "address": null,
+   "total": 22.54,
+   "found": 2,
+   "missing": [
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1331,
+   "storeName": "המכולת גדרה ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": null,
+   "address": null,
+   "total": 22.54,
+   "found": 2,
+   "missing": [
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 127,
+   "storeName": "כרמיאל",
+   "chain": "אלמשהדאוי קינג סטור בע\"מ",
+   "city": "כרמיאל",
+   "address": "היוצרים 15",
+   "total": 22.62,
+   "found": 2,
+   "missing": [
+    "group:227789"
+   ]
+  },
+  {
+   "storeId": 1807,
+   "storeName": "סיטי מרקט בכיכר חולון, חנקין 95 חולון",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 29.68,
+   "found": 3,
+   "missing": []
+  },
+  {
+   "storeId": 1335,
+   "storeName": "המכולת כפר סבא זכיין ת.",
+   "chain": "סופר ספיר בע\"מ",
+   "city": null,
+   "address": null,
+   "total": 29.82,
+   "found": 3,
+   "missing": []
+  },
+  {
+   "storeId": 1809,
+   "storeName": "סיטי מרקט ברכאל חולון בע\"מ,  יוסף אהרונוביץ' 92 חולון",
+   "chain": "סיטי מרקט",
+   "city": null,
+   "address": null,
+   "total": 37.04,
+   "found": 3,
+   "missing": []
+  }
+ ],
+ "timestamp": "2026-11-10T13:20:13.372Z"
+}

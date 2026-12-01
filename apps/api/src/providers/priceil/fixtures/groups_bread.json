@@ -1,0 +1,1003 @@
+{
+ "success": true,
+ "data": {
+  "bestMatch": {
+   "id": 333148,
+   "name": "****לחם אחיד 750 גר",
+   "normalizedName": "****לחם 750 אחיד גר",
+   "products": [
+    {
+     "itemCode": "7290002079552",
+     "itemName": "****לחם אחיד 750 גר",
+     "itemType": null,
+     "manufacturerName": "דוידוביץ",
+     "manufactureCountry": "לא ידוע",
+     "manufacturerDescription": "****לחם אחיד 750 גר דוידוביץ",
+     "unitQty": "גרם",
+     "quantity": null,
+     "isWeighted": false,
+     "unitOfMeasure": "100 גרם",
+     "qtyInPackage": 1,
+     "groupId": 333148,
+     "normalizedName": "****לחם 750 אחיד גר"
+    }
+   ]
+  },
+  "allOthers": [
+   {
+    "id": 21256,
+    "name": "לחם אחיד",
+    "normalizedName": "אחיד לחם",
+    "products": [
+     {
+      "itemCode": "7290000542492",
+      "itemName": "לחם אחיד",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 21256,
+      "normalizedName": "אחיד לחם"
+     }
+    ]
+   },
+   {
+    "id": 402420,
+    "name": "לחם אחיד (כהה) \"אנג'",
+    "normalizedName": "\"אנג' (כהה) אחיד לחם",
+    "products": [
+     {
+      "itemCode": "7290000379623",
+      "itemName": "לחם אחיד (כהה) \"אנג'",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד (כהה) \"אנג'",
+      "unitQty": null,
+      "quantity": "750.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 402420,
+      "normalizedName": "\"אנג' (כהה) אחיד לחם"
+     }
+    ]
+   },
+   {
+    "id": 399394,
+    "name": "לחם אחיד (כהה) \"ברמן",
+    "normalizedName": "\"ברמן (כהה) אחיד לחם",
+    "products": [
+     {
+      "itemCode": "7290000481241",
+      "itemName": "לחם אחיד (כהה) \"ברמן",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד (כהה) \"ברמן",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 399394,
+      "normalizedName": "\"ברמן (כהה) אחיד לחם"
+     }
+    ]
+   },
+   {
+    "id": 278023,
+    "name": "לחם אחיד 750 גרם",
+    "normalizedName": "750 אחיד גרם לחם",
+    "products": [
+     {
+      "itemCode": "7290000002026",
+      "itemName": "לחם אחיד 750 גרם",
+      "itemType": 1,
+      "manufacturerName": "מאפית ברמן",
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד 750 גרם",
+      "unitQty": "גרם",
+      "quantity": "750.000",
+      "isWeighted": false,
+      "unitOfMeasure": "100 גרם",
+      "qtyInPackage": null,
+      "groupId": 278023,
+      "normalizedName": "750 אחיד גרם לחם"
+     },
+     {
+      "itemCode": "211",
+      "itemName": "קולורבי",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "קולורבי",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 278023,
+      "normalizedName": "קולורבי"
+     },
+     {
+      "itemCode": "7290000001056",
+      "itemName": "לחם אחיד 750 גרם",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד 750 גרם",
+      "unitQty": "גרם",
+      "quantity": "750.000",
+      "isWeighted": false,
+      "unitOfMeasure": "100 גרם",
+      "qtyInPackage": null,
+      "groupId": 278023,
+      "normalizedName": "750 אחיד גרם לחם"
+     }
+    ]
+   },
+   {
+    "id": 20422265,
+    "name": "לחם אחיד אגמי פרוס 750ג'",
+    "normalizedName": "750ג' אגמי אחיד לחם פרוס",
+    "products": [
+     {
+      "itemCode": "30020",
+      "itemName": "לחם אחיד אגמי פרוס 750ג'",
+      "itemType": null,
+      "manufacturerName": "מוצרים בפיקוח",
+      "manufactureCountry": "לא ידוע",
+      "manufacturerDescription": "לחם אחיד אגמי פרוס 750ג'",
+      "unitQty": "גרם",
+      "quantity": "750.000",
+      "isWeighted": false,
+      "unitOfMeasure": "100 גרם",
+      "qtyInPackage": null,
+      "groupId": 20422265,
+      "normalizedName": "750ג' אגמי אחיד לחם פרוס"
+     }
+    ]
+   },
+   {
+    "id": 390159,
+    "name": "לחם אחיד אורנים 750 גר",
+    "normalizedName": "750 אורנים אחיד גר לחם",
+    "products": [
+     {
+      "itemCode": "7290002012016",
+      "itemName": "לחם אחיד אורנים 750 גר",
+      "itemType": null,
+      "manufacturerName": "מוצרים בפיקוח",
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד אורנים 750 גר",
+      "unitQty": "גרם",
+      "quantity": "750.000",
+      "isWeighted": false,
+      "unitOfMeasure": "100 גרם",
+      "qtyInPackage": 0,
+      "groupId": 390159,
+      "normalizedName": "750 אורנים אחיד גר לחם"
+     }
+    ]
+   },
+   {
+    "id": 224047,
+    "name": "לחם אחיד אנג'ל 750 גרם",
+    "normalizedName": "750 אחיד אנג'ל גרם לחם",
+    "products": [
+     {
+      "itemCode": "379623",
+      "itemName": "לחם אחיד אנג'ל 750 גרם",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד אנג'ל 750 גרם",
+      "unitQty": "גרם",
+      "quantity": "750.000",
+      "isWeighted": false,
+      "unitOfMeasure": "100 גרם",
+      "qtyInPackage": 0,
+      "groupId": 224047,
+      "normalizedName": "750 אחיד אנג'ל גרם לחם"
+     }
+    ]
+   },
+   {
+    "id": 24880427,
+    "name": "לחם אחיד אנגל",
+    "normalizedName": "אחיד אנגל לחם",
+    "products": [
+     {
+      "itemCode": "7810018500361",
+      "itemName": "לחם אחיד אנגל",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 24880427,
+      "normalizedName": "אחיד אנגל לחם"
+     }
+    ]
+   },
+   {
+    "id": 384112,
+    "name": "לחם אחיד דגנית",
+    "normalizedName": "אחיד דגנית לחם",
+    "products": [
+     {
+      "itemCode": "7290003268740",
+      "itemName": "לחם אחיד דגנית",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד דגנית",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": 0,
+      "groupId": 384112,
+      "normalizedName": "אחיד דגנית לחם"
+     }
+    ]
+   },
+   {
+    "id": 475447,
+    "name": "לחם אחיד כהה 750 גרם",
+    "normalizedName": "750 אחיד גרם כהה לחם",
+    "products": [
+     {
+      "itemCode": "7290000000002",
+      "itemName": "תפוזים",
+      "itemType": null,
+      "manufacturerName": "לא ידוע",
+      "manufactureCountry": null,
+      "manufacturerDescription": "תפוזים",
+      "unitQty": "קילוגרם",
+      "quantity": "1.000",
+      "isWeighted": true,
+      "unitOfMeasure": "קילוגרם",
+      "qtyInPackage": null,
+      "groupId": 475447,
+      "normalizedName": "תפוזים"
+     }
+    ]
+   },
+   {
+    "id": 21942,
+    "name": "לחם אחיד פלוס כוסמין",
+    "normalizedName": "אחיד כוסמין לחם פלוס",
+    "products": [
+     {
+      "itemCode": "7290018296202",
+      "itemName": "לחם אחיד פלוס כוסמין",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד פלוס כוסמין",
+      "unitQty": null,
+      "quantity": "650.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 21942,
+      "normalizedName": "אחיד כוסמין לחם פלוס"
+     }
+    ]
+   },
+   {
+    "id": 376051,
+    "name": "לחם אחיד פלוס כוסמין 700 גרם",
+    "normalizedName": "700 אחיד גרם כוסמין לחם פלוס",
+    "products": [
+     {
+      "itemCode": "7290018296653",
+      "itemName": "לחם אחיד פלוס כוסמין",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד פלוס כוסמין מרובע 700גר חלי ממן",
+      "unitQty": null,
+      "quantity": "700.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 376051,
+      "normalizedName": "אחיד כוסמין לחם פלוס"
+     }
+    ]
+   },
+   {
+    "id": 24868143,
+    "name": "לחם אחיד פרום",
+    "normalizedName": "אחיד לחם פרום",
+    "products": [
+     {
+      "itemCode": "7290002279884",
+      "itemName": "לחם אחיד פרום",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד פרום",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 24868143,
+      "normalizedName": "אחיד לחם פרום"
+     }
+    ]
+   },
+   {
+    "id": 15084,
+    "name": "לחם אחיד פרוס",
+    "normalizedName": "אחיד לחם פרוס",
+    "products": [
+     {
+      "itemCode": "8500361",
+      "itemName": "לחם אחיד פרוס",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 15084,
+      "normalizedName": "אחיד לחם פרוס"
+     },
+     {
+      "itemCode": "7290002994329",
+      "itemName": "לחם אחיד פרוס אגמי",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד פרוס אגמי",
+      "unitQty": null,
+      "quantity": "750.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": 0,
+      "groupId": 15084,
+      "normalizedName": "אגמי אחיד לחם פרוס"
+     },
+     {
+      "itemCode": "7296073219347",
+      "itemName": "לחם אחיד פרוס750ג שופרסל",
+      "itemType": null,
+      "manufacturerName": "מאפית ברמן",
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד פרוס750ג שופרסל",
+      "unitQty": null,
+      "quantity": "750.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 15084,
+      "normalizedName": "אחיד לחם פרוס750ג שופרסל"
+     }
+    ]
+   },
+   {
+    "id": 282710,
+    "name": "לחם אחיד פרוס 750 גרם",
+    "normalizedName": "750 אחיד גרם לחם פרוס",
+    "products": [
+     {
+      "itemCode": "7296073415855",
+      "itemName": "לחם אחיד פרוס 750 גרם",
+      "itemType": null,
+      "manufacturerName": "דגנית עין בר תעשיות מזון",
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד פרוס 750 גרם",
+      "unitQty": null,
+      "quantity": "750.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 282710,
+      "normalizedName": "750 אחיד גרם לחם פרוס"
+     },
+     {
+      "itemCode": "7290002079477",
+      "itemName": "****לחם שחור פרוס 75",
+      "itemType": null,
+      "manufacturerName": "דוידוביץ",
+      "manufactureCountry": "IL",
+      "manufacturerDescription": "****לחם שחור פרוס 750 גר דוידוביץ",
+      "unitQty": null,
+      "quantity": "750.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": 1,
+      "groupId": 282710,
+      "normalizedName": "****לחם 75 פרוס שחור"
+     }
+    ]
+   },
+   {
+    "id": 25041639,
+    "name": "לחם אחיד פרוס 900 ג רמי לוי",
+    "normalizedName": "900 אחיד ג לוי לחם פרוס רמי",
+    "products": [
+     {
+      "itemCode": "7290018500408",
+      "itemName": "לחם אחיד פרוס 900 ג רמי לוי",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד פרוס 900 ג רמי לוי",
+      "unitQty": null,
+      "quantity": "900.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": 1,
+      "groupId": 25041639,
+      "normalizedName": "900 אחיד ג לוי לחם פרוס רמי"
+     }
+    ]
+   },
+   {
+    "id": 275647,
+    "name": "לחם אחיד פרוס 900 גרם",
+    "normalizedName": "900 אחיד גרם לחם פרוס",
+    "products": [
+     {
+      "itemCode": "7290018500361",
+      "itemName": "לחם אחיד פרוס 900 גרם",
+      "itemType": null,
+      "manufacturerName": "מאפיית שלמה א. אנגל",
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד פרוס 900 גרם",
+      "unitQty": null,
+      "quantity": "900.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 275647,
+      "normalizedName": "900 אחיד גרם לחם פרוס"
+     }
+    ]
+   },
+   {
+    "id": 27415265,
+    "name": "לחם אחיד פרוס אנגל",
+    "normalizedName": "אחיד אנגל לחם פרוס",
+    "products": [
+     {
+      "itemCode": "5296418500361",
+      "itemName": "לחם אחיד פרוס אנגל",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": "גרמים",
+      "quantity": "900.000",
+      "isWeighted": false,
+      "unitOfMeasure": "100 גרם",
+      "qtyInPackage": null,
+      "groupId": 27415265,
+      "normalizedName": "אחיד אנגל לחם פרוס"
+     }
+    ]
+   },
+   {
+    "id": 195068,
+    "name": "לחם אחיד פרוס קל 750 גרם",
+    "normalizedName": "750 אחיד גרם לחם פרוס קל",
+    "products": [
+     {
+      "itemCode": "7290002079996",
+      "itemName": "לחם אחיד פרוס קל 750 גרם",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד פרוס קל 750 גרם",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 195068,
+      "normalizedName": "750 אחיד גרם לחם פרוס קל"
+     }
+    ]
+   },
+   {
+    "id": 296387,
+    "name": "לחם אחיד פרוס שופרסל 750",
+    "normalizedName": "750 אחיד לחם פרוס שופרסל",
+    "products": [
+     {
+      "itemCode": "7296073270973",
+      "itemName": "לחם אחיד פרוס שופרסל 750",
+      "itemType": null,
+      "manufacturerName": "דגנית עין בר תעשיות מזון",
+      "manufactureCountry": "IL",
+      "manufacturerDescription": "לחם אחיד פרוס שופרסל 750",
+      "unitQty": "גרם",
+      "quantity": "750.000",
+      "isWeighted": false,
+      "unitOfMeasure": "100 גרם",
+      "qtyInPackage": null,
+      "groupId": 296387,
+      "normalizedName": "750 אחיד לחם פרוס שופרסל"
+     }
+    ]
+   },
+   {
+    "id": 20686319,
+    "name": "לחם אחיד פרוס שופרסל750ג",
+    "normalizedName": "אחיד לחם פרוס שופרסל750ג",
+    "products": [
+     {
+      "itemCode": "7296073219330",
+      "itemName": "לחם אחיד פרוס שופרסל750ג",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד פרוס שופרסל750ג",
+      "unitQty": null,
+      "quantity": "750.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 20686319,
+      "normalizedName": "אחיד לחם פרוס שופרסל750ג"
+     }
+    ]
+   },
+   {
+    "id": 296395,
+    "name": "לחם אחיד פרוס שופרסל900ג",
+    "normalizedName": "אחיד לחם פרוס שופרסל900ג",
+    "products": [
+     {
+      "itemCode": "7296073579649",
+      "itemName": "לחם אחיד פרוס שופרסל900ג",
+      "itemType": null,
+      "manufacturerName": "מאפיית שלמה א. אנגל",
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד פרוס שופרסל900ג",
+      "unitQty": "גרם",
+      "quantity": "900.000",
+      "isWeighted": false,
+      "unitOfMeasure": "100 גרם",
+      "qtyInPackage": null,
+      "groupId": 296395,
+      "normalizedName": "אחיד לחם פרוס שופרסל900ג"
+     }
+    ]
+   },
+   {
+    "id": 173513,
+    "name": "לחם אחיד פרוס, 750 גרם",
+    "normalizedName": "750 אחיד גרם לחם פרוס,",
+    "products": [
+     {
+      "itemCode": "7290002661184",
+      "itemName": "לחם פרוס חן 750 גרם",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם פרוס חן 750 גרם",
+      "unitQty": null,
+      "quantity": "750.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 173513,
+      "normalizedName": "750 גרם חן לחם פרוס"
+     }
+    ]
+   },
+   {
+    "id": 189701,
+    "name": "לחם אחיד שחור",
+    "normalizedName": "אחיד לחם שחור",
+    "products": [
+     {
+      "itemCode": "7290000498355",
+      "itemName": "לחם אחיד שחור",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם אחיד שחור",
+      "unitQty": null,
+      "quantity": "750.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 189701,
+      "normalizedName": "אחיד לחם שחור"
+     }
+    ]
+   },
+   {
+    "id": 24353975,
+    "name": "קופון לחם אחיד פרוס אנגל",
+    "normalizedName": "אחיד אנגל לחם פרוס קופון",
+    "products": [
+     {
+      "itemCode": "8752369",
+      "itemName": "קופון לחם אחיד פרוס אנגל",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "קופון לחם אחיד פרוס אנגל",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 24353975,
+      "normalizedName": "אחיד אנגל לחם פרוס קופון"
+     }
+    ]
+   },
+   {
+    "id": 15182,
+    "name": "לחם שחור פרוס אחיד",
+    "normalizedName": "אחיד לחם פרוס שחור",
+    "products": [
+     {
+      "itemCode": "7290000574257",
+      "itemName": "לחם שחור",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם שחור",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 15182,
+      "normalizedName": "לחם שחור"
+     }
+    ]
+   },
+   {
+    "id": 10968631,
+    "name": " לחם\"שלנו\"  600גר",
+    "normalizedName": "600גר לחם\"שלנו\"",
+    "products": [
+     {
+      "itemCode": "7290012981500",
+      "itemName": " לחם\"שלנו\"  600גר",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 10968631,
+      "normalizedName": "600גר לחם\"שלנו\""
+     }
+    ]
+   },
+   {
+    "id": 348806,
+    "name": "****לחם לבן 750 גר ד",
+    "normalizedName": "****לחם 750 גר ד לבן",
+    "products": [
+     {
+      "itemCode": "7290002079569",
+      "itemName": "****לחם לבן 750 גר ד",
+      "itemType": null,
+      "manufacturerName": "דוידוביץ",
+      "manufactureCountry": "לא ידוע",
+      "manufacturerDescription": "****לחם לבן 750 גר דוידוביץ",
+      "unitQty": null,
+      "quantity": "750.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": 1,
+      "groupId": 348806,
+      "normalizedName": "****לחם 750 גר ד לבן"
+     }
+    ]
+   },
+   {
+    "id": 22488779,
+    "name": "**לחם חיטה מלאה דגני",
+    "normalizedName": "**לחם דגני חיטה מלאה",
+    "products": [
+     {
+      "itemCode": "7290000574141",
+      "itemName": "לחם חיטה מלא 750 גרם",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם חיטה מלא 750 גרם",
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 22488779,
+      "normalizedName": "750 גרם חיטה לחם מלא"
+     }
+    ]
+   },
+   {
+    "id": 402449,
+    "name": "100 לחם \"אנג'ל\" מלא",
+    "normalizedName": "\"אנג'ל\" 100 לחם מלא",
+    "products": [
+     {
+      "itemCode": "7290013027016",
+      "itemName": "100 לחם \"אנג'ל\" מלא",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "100 לחם \"אנג'ל\" מלא",
+      "unitQty": "יחידה",
+      "quantity": "0.000",
+      "isWeighted": false,
+      "unitOfMeasure": "יחידה",
+      "qtyInPackage": 0,
+      "groupId": 402449,
+      "normalizedName": "\"אנג'ל\" 100 לחם מלא"
+     }
+    ]
+   },
+   {
+    "id": 11542201,
+    "name": "B B לחם שום",
+    "normalizedName": "b b לחם שום",
+    "products": [
+     {
+      "itemCode": "1004409",
+      "itemName": "B B לחם שום",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 11542201,
+      "normalizedName": "b b לחם שום"
+     }
+    ]
+   },
+   {
+    "id": 25258007,
+    "name": "BARILI לחם כפרי EXTR",
+    "normalizedName": "barili extr כפרי לחם",
+    "products": [
+     {
+      "itemCode": "7290010561421",
+      "itemName": "ברילי לחם כפרי אקסטר",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "ברילי לחם כפרי אקסטר",
+      "unitQty": null,
+      "quantity": "500.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 25258007,
+      "normalizedName": "אקסטר ברילי כפרי לחם"
+     }
+    ]
+   },
+   {
+    "id": 428183,
+    "name": "BEFIT כיכרות לחם קיטו 6*35 גרם",
+    "normalizedName": "6*35 befit גרם כיכרות לחם קיטו",
+    "products": [
+     {
+      "itemCode": "6291100606313",
+      "itemName": "כיכרות לחם קיטו 210",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "כיכרות לחם קיטו 210",
+      "unitQty": null,
+      "quantity": "210.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 428183,
+      "normalizedName": "210 כיכרות לחם קיטו"
+     }
+    ]
+   },
+   {
+    "id": 437407,
+    "name": "BEFIT לחם קיטו מרובה זרעים 250 גרם",
+    "normalizedName": "250 befit גרם זרעים לחם מרובה קיטו",
+    "products": [
+     {
+      "itemCode": "6291100600137",
+      "itemName": "לחם קיטו פרוס מרובה",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם קיטו פרוס מרובה",
+      "unitQty": "גרם",
+      "quantity": "250.000",
+      "isWeighted": false,
+      "unitOfMeasure": "100 גרם",
+      "qtyInPackage": null,
+      "groupId": 437407,
+      "normalizedName": "לחם מרובה פרוס קיטו"
+     }
+    ]
+   },
+   {
+    "id": 442271,
+    "name": "BEFIT לחם קיטו קלאסי פרוס 190 גרם",
+    "normalizedName": "190 befit גרם לחם פרוס קיטו קלאסי",
+    "products": [
+     {
+      "itemCode": "6291100600120",
+      "itemName": "לחם קיטו קלאסי פרוס",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": "לחם קיטו קלאסי פרוס",
+      "unitQty": null,
+      "quantity": "190.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 442271,
+      "normalizedName": "לחם פרוס קיטו קלאסי"
+     }
+    ]
+   },
+   {
+    "id": 439863,
+    "name": "BOIIETJE לחם פופמרניקל 500 גר",
+    "normalizedName": "500 boiietje גר לחם פופמרניקל",
+    "products": [
+     {
+      "itemCode": "8710649000751",
+      "itemName": "BOIIETJE לחם פופמרניקל 500 גר",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": "לא ידוע",
+      "manufacturerDescription": "BOIIETJE לחם פופמרני",
+      "unitQty": null,
+      "quantity": "500.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 439863,
+      "normalizedName": "500 boiietje גר לחם פופמרניקל"
+     }
+    ]
+   },
+   {
+    "id": 356951,
+    "name": "FRE מברשת למריחה קלה ואחידה BRONZE ME",
+    "normalizedName": "bronze fre me ואחידה למריחה מברשת קלה",
+    "products": [
+     {
+      "itemCode": "7290020091031",
+      "itemName": "FRE מברשת למריחה קלה ואחידה BRONZE ME",
+      "itemType": null,
+      "manufacturerName": "FRE",
+      "manufactureCountry": "סין",
+      "manufacturerDescription": "BRONZE ME מברשת למריחה קלה ואחידה",
+      "unitQty": null,
+      "quantity": "0.000",
+      "isWeighted": false,
+      "unitOfMeasure": "0.00",
+      "qtyInPackage": null,
+      "groupId": 356951,
+      "normalizedName": "bronze fre me ואחידה למריחה מברשת קלה"
+     }
+    ]
+   },
+   {
+    "id": 439002,
+    "name": "LESS&MORE לחם הפלא 420 גרם",
+    "normalizedName": "420 less&more גרם הפלא לחם",
+    "products": [
+     {
+      "itemCode": "7290014321359",
+      "itemName": "LESS&MORE לחם הפלא 420 גרם",
+      "itemType": null,
+      "manufacturerName": "מאפיית ברון",
+      "manufactureCountry": null,
+      "manufacturerDescription": "LESS&MORE לחם הפלא 4",
+      "unitQty": null,
+      "quantity": "420.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 439002,
+      "normalizedName": "420 less&more גרם הפלא לחם"
+     }
+    ]
+   },
+   {
+    "id": 50307,
+    "name": "אבקה להכנת לחם לבן ביתי",
+    "normalizedName": "אבקה ביתי לבן להכנת לחם",
+    "products": [
+     {
+      "itemCode": "4607012299437",
+      "itemName": "אבקה להכנת לחם לבן ביתי",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": null,
+      "manufacturerDescription": null,
+      "unitQty": null,
+      "quantity": null,
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 50307,
+      "normalizedName": "אבקה ביתי לבן להכנת לחם"
+     }
+    ]
+   },
+   {
+    "id": 422915,
+    "name": "אגם פירורי לחם מוזהבים 400גרם",
+    "normalizedName": "400גרם אגם לחם מוזהבים פירורי",
+    "products": [
+     {
+      "itemCode": "7290015375696",
+      "itemName": "פרורי לחם עם שומשום",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": "IL",
+      "manufacturerDescription": "פרורי לחם עם שומשום",
+      "unitQty": null,
+      "quantity": "400.000",
+      "isWeighted": false,
+      "unitOfMeasure": null,
+      "qtyInPackage": null,
+      "groupId": 422915,
+      "normalizedName": "לחם עם פרורי שומשום"
+     },
+     {
+      "itemCode": "7290013760999",
+      "itemName": "פרורי לחם מוזהבים 40",
+      "itemType": null,
+      "manufacturerName": null,
+      "manufactureCountry": "ישראל",
+      "manufacturerDescription": "פרורי לחם מוזהבים 40",
+      "unitQty": "גרם",
+      "quantity": "400.000",
+      "isWeighted": false,
+      "unitOfMeasure": "100 גרם",
+      "qtyInPackage": null,
+      "groupId": 422915,
+      "normalizedName": "40 לחם מוזהבים פרורי"
+     }
+    ]
+   }
+  ],
+  "total": 1441,
+  "page": 1,
+  "limit": 40
+ },
+ "timestamp": "2026-11-10T13:18:12.590Z"
+}

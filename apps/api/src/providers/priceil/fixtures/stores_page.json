@@ -1,0 +1,171 @@
+{
+ "success": true,
+ "data": {
+  "items": [
+   {
+    "id": 704,
+    "chain": {
+     "chainId": "7290027600007",
+     "chainName": ""
+    },
+    "chainId": "7290027600007",
+    "subchainId": "2",
+    "storeId": "105",
+    "subchainName": "שופרסל דיל",
+    "storeName": "דיל פ\"ת- אליעזרפרדימן",
+    "storeType": null,
+    "address": "אליעזר פרידמן 9",
+    "city": "פתח תקוה",
+    "zipcode": "4941916",
+    "bikoretNo": null,
+    "lastUpdateDate": "2026-05-31",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "id": 554,
+    "chain": {
+     "chainId": "7290027600007",
+     "chainName": ""
+    },
+    "chainId": "7290027600007",
+    "subchainId": "5",
+    "storeId": "643",
+    "subchainName": "Be",
+    "storeName": "BE פתח תקוה",
+    "storeType": null,
+    "address": "פתח תקוה",
+    "city": "פתח תקוה",
+    "zipcode": null,
+    "bikoretNo": null,
+    "lastUpdateDate": "2026-05-31",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "id": 194395,
+    "chain": {
+     "chainId": "7290027600007",
+     "chainName": ""
+    },
+    "chainId": "7290027600007",
+    "subchainId": "0",
+    "storeId": "91",
+    "subchainName": null,
+    "storeName": "יוניברס עמק חפר- אזור תעשיה",
+    "storeType": null,
+    "address": "א.ת. עמק חפר",
+    "city": "10018",
+    "zipcode": "3877701",
+    "bikoretNo": null,
+    "lastUpdateDate": "2026-08-23",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "id": 1706,
+    "chain": {
+     "chainId": "7290803800003",
+     "chainName": "מ. יוחננוף ובניו"
+    },
+    "chainId": "7290803800003",
+    "subchainId": "1",
+    "storeId": "21",
+    "subchainName": "1",
+    "storeName": "סגולה פתח תקווה",
+    "storeType": null,
+    "address": "סגולה",
+    "city": null,
+    "zipcode": null,
+    "bikoretNo": 2,
+    "lastUpdateDate": "2026-08-23",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "id": 177,
+    "chain": {
+     "chainId": "7290058159628",
+     "chainName": "ג.מ. מעיין אלפיים (07) בע\"מ"
+    },
+    "chainId": "7290058159628",
+    "subchainId": "1",
+    "storeId": "61",
+    "subchainName": "1",
+    "storeName": "ויצמן",
+    "storeType": null,
+    "address": "unknown",
+    "city": "unknown",
+    "zipcode": "0000000",
+    "bikoretNo": 6,
+    "lastUpdateDate": "2026-08-23",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "id": 9242,
+    "chain": {
+     "chainId": "7290058197699",
+     "chainName": "גוד פארם בע\"מ"
+    },
+    "chainId": "7290058197699",
+    "subchainId": "1",
+    "storeId": "264",
+    "subchainName": "1",
+    "storeName": "אור עקיבא - קניון אורות",
+    "storeType": null,
+    "address": "שד' הנשיא ויצמן 1",
+    "city": "אור עקיבא",
+    "zipcode": "3062001",
+    "bikoretNo": 5,
+    "lastUpdateDate": "2026-08-23",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "id": 1463,
+    "chain": {
+     "chainId": "7290696200003",
+     "chainName": "ויקטורי"
+    },
+    "chainId": "7290696200003",
+    "subchainId": "1",
+    "storeId": "47",
+    "subchainName": "ויקטורי",
+    "storeName": "אופקים",
+    "storeType": null,
+    "address": "החיד\"א 1",
+    "city": "אופקים",
+    "zipcode": "8759102",
+    "bikoretNo": null,
+    "lastUpdateDate": "2016-01-03",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "id": 1401,
+    "chain": {
+     "chainId": "7290873255550",
+     "chainName": "טיב טעם"
+    },
+    "chainId": "7290873255550",
+    "subchainId": "1",
+    "storeId": "30",
+    "subchainName": "1",
+    "storeName": "מפגש מזרע",
+    "storeType": null,
+    "address": "קיבוץ מזרע",
+    "city": "104",
+    "zipcode": "1931200",
+    "bikoretNo": 8,
+    "lastUpdateDate": "2026-08-23",
+    "latitude": null,
+    "longitude": null
+   }
+  ],
+  "total": 8,
+  "page": 1,
+  "limit": 1000
+ },
+ "timestamp": "2026-11-10T13:06:43.416Z"
+}

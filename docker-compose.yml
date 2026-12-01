@@ -1,0 +1,38 @@
+# Default:            docker compose up --build          (API + web, SQLite file on a volume, in-memory cache)
+# With Redis cache:   docker compose --profile redis up --build   and set REDIS_URL=redis://redis:6379 (see below)
+services:
+  redis:
+    profiles: ["redis"]
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file: [.env.example]
+    environment:
+      DATABASE_PATH: /data/grocery.db
+      # Unset by default (in-memory LRU). To use Redis: REDIS_URL=redis://redis:6379 docker compose --profile redis up
+      REDIS_URL: ${REDIS_URL:-}
+      CORS_ORIGINS: http://localhost:3000
+    volumes: [apidata:/data]
+    ports: ["4000:4000"]
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # URL the BROWSER uses to reach the API (inlined at build time)
+        NEXT_PUBLIC_API_URL: http://localhost:4000
+    ports: ["3000:3000"]
+    depends_on: [api]
+
+volumes:
+  apidata:

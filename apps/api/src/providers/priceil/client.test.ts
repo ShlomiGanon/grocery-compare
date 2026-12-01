@@ -1,0 +1,252 @@
+import { describe, expect, it } from 'vitest';
+import { LruCache } from '../../cache/cache';
+import { HEBREW } from '../../logging';
+import { PriceIlClient, PriceIlError, TokenBucket } from './client';
+import { envelope, errorEnvelope, fakePriceIl } from './fake-priceil';
+
+/** a virtual clock: sleeping advances time instantly */
+const clock = () => {
+  let t = 1_000_000;
+  const sleeps: number[] = [];
+  return { now: () => t, sleep: async (ms: number) => { sleeps.push(ms); t += ms; }, sleeps, advance: (ms: number) => { t += ms; } };
+};
+const logSink = () => {
+  const lines: Array<{ level: string; obj: any; msg: string }> = [];
+  return { lines, log: { info: (obj: unknown, msg?: string) => lines.push({ level: 'info', obj, msg: msg ?? '' }), warn: (obj: unknown, msg?: string) => lines.push({ level: 'warn', obj, msg: msg ?? '' }) } };
+};
+const make = (over: Partial<ConstructorParameters<typeof PriceIlClient>[0]> = {}, handlers: Parameters<typeof fakePriceIl>[0] = []) => {
+  const c = clock();
+  const fake = fakePriceIl(handlers);
+  const sink = logSink();
+  const client = new PriceIlClient({ baseUrl: 'https://api.priceil.dev', timeoutMs: 1000, maxRetries: 3, fetchImpl: fake.fetchImpl, sleep: c.sleep, now: c.now, random: () => 0.5, log: sink.log, ...over });
+  return { client, fake, c, sink };
+};
+
+describe('PriceIlClient: envelope, auth, query', () => {
+  it('unwraps { success, data, timestamp } and sends no auth header without a key', async () => {
+    const { client, fake } = make({}, [(c) => (c.path === '/x' ? { json: envelope({ ok: 1 }) } : undefined)]);
+    expect(await client.get('/x')).toEqual({ ok: 1 });
+    expect(fake.calls[0].headers['x-api-key']).toBeUndefined();
+  });
+  it('sends x-api-key when configured and encodes Hebrew query text as UTF-8', async () => {
+    const { client, fake } = make({ apiKey: 'secret' }, [() => ({ json: envelope({}) })]);
+    await client.get('/products/groups', { query: { q: 'חלב תנובה 3%', limit: 5 } });
+    expect(fake.calls[0].headers['x-api-key']).toBe('secret');
+    expect(fake.calls[0].query).toEqual({ q: 'חלב תנובה 3%', limit: '5' });
+  });
+  it('POST sends JSON', async () => {
+    const { client, fake } = make({}, [() => ({ json: envelope([]) })]);
+    await client.post('/basket/compare', { groupIds: [1, 2] });
+    expect(fake.calls[0]).toMatchObject({ method: 'POST', body: { groupIds: [1, 2] } });
+    expect(fake.calls[0].headers['content-type']).toBe('application/json');
+  });
+  it('error envelope becomes PriceIlError with the status; 4xx is not retried', async () => {
+    const { client, fake } = make({}, [() => ({ status: 404, json: errorEnvelope(404, 'Product not found') })]);
+    await expect(client.get('/products/123')).rejects.toMatchObject({ name: 'PriceIlError', status: 404 });
+    expect(fake.calls).toHaveLength(1);
+  });
+  it('an HTTP 200 with success:false is an error too', async () => {
+    const { client } = make({ maxRetries: 0 }, [() => ({ json: errorEnvelope(400, 'bad') })]);
+    await expect(client.get('/x')).rejects.toBeInstanceOf(PriceIlError);
+  });
+});
+
+describe('PriceIlClient: retries', () => {
+  it('retries 429 (honouring Retry-After) and 5xx with exponential backoff + jitter, then succeeds', async () => {
+    let n = 0;
+    const { client, fake, c } = make({}, [
+      () => {
+        n++;
+        if (n === 1) return { status: 429, json: errorEnvelope(429, 'slow down'), headers: { 'retry-after': '7' } };
+        if (n === 2) return { status: 503, json: errorEnvelope(503, 'down') };
+        if (n === 3) return { status: 500, json: errorEnvelope(500, 'boom') };
+        return { json: envelope('done') };
+      },
+    ]);
+    expect(await client.get('/x')).toBe('done');
+    expect(fake.calls).toHaveLength(4);
+    // 1st wait = Retry-After (7000 ms > backoff), then backoff = 500 * 2^attempt * (0.5 + 0.5 * random=0.5) = 375 -> 750 ms
+    const waits = c.sleeps.filter((s) => s > 0 && s < 60_000);
+    expect(waits[0]).toBe(7000);
+    expect(waits[1]).toBe(500 * 2 * 0.75);
+    expect(waits[2]).toBe(500 * 4 * 0.75);
+  });
+  it('gives up after maxRetries and reports the last status', async () => {
+    const { client, fake } = make({ maxRetries: 2 }, [() => ({ status: 503, json: errorEnvelope(503, 'down') })]);
+    await expect(client.get('/x')).rejects.toMatchObject({ status: 503 });
+    expect(fake.calls).toHaveLength(3);
+  });
+  it('retries network errors', async () => {
+    let n = 0;
+    const fetchImpl = (async () => {
+      if (++n < 3) throw new TypeError('fetch failed');
+      return new Response(JSON.stringify(envelope(1)), { status: 200 });
+    }) as typeof fetch;
+    const { client } = make({ fetchImpl });
+    expect(await client.get('/x')).toBe(1);
+    expect(n).toBe(3);
+  });
+});
+
+describe('TokenBucket / rate limiting', () => {
+  it('lets `capacity` requests through at once, then queues the next one until a token is a full window old', async () => {
+    const c = clock();
+    const b = new TokenBucket(20, 60_000, c.now, c.sleep);
+    for (let i = 0; i < 20; i++) await b.acquire();
+    expect(c.sleeps).toEqual([]); // the whole burst was immediate
+    expect(b.available).toBe(0);
+    const t0 = c.now();
+    await b.acquire(); // 21st: waits until the first token is 60 s old
+    expect(c.now() - t0).toBe(60_000);
+  });
+  it('never exceeds capacity per window over a long run (free tier: 20 per 60 s)', async () => {
+    const c = clock();
+    const b = new TokenBucket(20, 60_000, c.now, c.sleep);
+    const stamps: number[] = [];
+    for (let i = 0; i < 100; i++) {
+      await b.acquire();
+      stamps.push(c.now());
+    }
+    for (let i = 0; i + 20 < stamps.length; i++) expect(stamps[i + 20] - stamps[i]).toBeGreaterThanOrEqual(60_000); // any 21 consecutive requests span a full window: never more than 20 in 60 s
+  });
+  it('is FIFO under concurrency', async () => {
+    const c = clock();
+    const b = new TokenBucket(1, 1000, c.now, c.sleep);
+    const order: number[] = [];
+    await Promise.all([1, 2, 3, 4].map((n) => b.acquire().then(() => order.push(n))));
+    expect(order).toEqual([1, 2, 3, 4]);
+  });
+  it('defaults: 20 per 60 s without a key, 500 per 60 s with a key; configurable', () => {
+    expect(make().client.bucket.available).toBe(20);
+    expect(make({ apiKey: 'k' }).client.bucket.available).toBe(500);
+    expect(make({ rateLimit: 7 }).client.bucket.available).toBe(7);
+  });
+  it('the client queues a burst of 25 calls and all of them succeed', async () => {
+    const { client, fake, c } = make({}, [() => ({ json: envelope(1) })]);
+    const results = await Promise.all(Array.from({ length: 25 }, (_, i) => client.get('/x', { query: { i } })));
+    expect(results).toHaveLength(25);
+    expect(fake.calls).toHaveLength(25);
+    expect(c.sleeps.length).toBeGreaterThan(0); // some had to wait
+  });
+  it('retries also consume tokens', async () => {
+    let n = 0;
+    const { client } = make({ rateLimit: 100 }, [() => (++n < 3 ? { status: 503, json: errorEnvelope(503, 'x') } : { json: envelope(1) })]);
+    await client.get('/x');
+    expect(100 - client.bucket.available).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('PriceIlClient: concurrency', () => {
+  it('never has more than maxConcurrent requests in flight (default 2)', async () => {
+    let active = 0;
+    let peak = 0;
+    const fetchImpl = (async () => {
+      active++;
+      peak = Math.max(peak, active);
+      await new Promise((r) => setTimeout(r, 5));
+      active--;
+      return new Response(JSON.stringify(envelope(1)), { status: 200 });
+    }) as typeof fetch;
+    const { client } = make({ fetchImpl, rateLimit: 1000 });
+    await Promise.all(Array.from({ length: 12 }, (_, i) => client.get('/x', { query: { i } })));
+    expect(peak).toBe(2);
+    const wide = make({ fetchImpl, rateLimit: 1000, maxConcurrent: 4 });
+    peak = 0;
+    await Promise.all(Array.from({ length: 12 }, (_, i) => wide.client.get('/x', { query: { i } })));
+    expect(peak).toBe(4);
+  });
+});
+
+describe('PriceIlClient: caching and logging', () => {
+  it('caches responses: the second identical call is a hit and does not touch the network', async () => {
+    const { client, fake, sink } = make({ cache: new LruCache() }, [() => ({ json: envelope({ v: 1 }) })]);
+    const opts = { cache: { key: 'k1', ttl: 60 } };
+    expect(await client.get('/products/groups', { query: { q: 'חלב' }, ...opts })).toEqual({ v: 1 });
+    expect(await client.get('/products/groups', { query: { q: 'חלב' }, ...opts })).toEqual({ v: 1 });
+    expect(fake.calls).toHaveLength(1);
+    expect(client.stats).toMatchObject({ network: 1, cacheHits: 1, calls: 2 });
+    const caches = sink.lines.map((l) => l.obj.cache);
+    expect(caches).toEqual(['miss', 'hit']);
+  });
+  it('does not cache failures', async () => {
+    let n = 0;
+    const { client } = make({ cache: new LruCache(), maxRetries: 0 }, [() => (++n === 1 ? { status: 503, json: errorEnvelope(503, 'x') } : { json: envelope(2) })]);
+    const opts = { cache: { key: 'k', ttl: 60 } };
+    await expect(client.get('/x', opts)).rejects.toBeTruthy();
+    expect(await client.get('/x', opts)).toBe(2);
+  });
+  it('logs every call in English: endpoint, status, duration, cache; free text only as length + hash', async () => {
+    const { client, sink } = make({ cache: new LruCache() }, [() => ({ json: envelope([]) })]);
+    await client.get('/products/groups', { query: { q: 'חלב תנובה', limit: 40 }, cache: { key: 'a', ttl: 5 } });
+    await client.post('/basket/compare', { groupIds: [1] });
+    const [a, b] = sink.lines;
+    expect(a.obj).toMatchObject({ method: 'GET', endpoint: '/products/groups?limit=40', status: 200, cache: 'miss', qLen: 9 });
+    expect(a.obj.qHash).toMatch(/^[0-9a-f]{8}$/);
+    expect(typeof a.obj.ms).toBe('number');
+    expect(b.obj).toMatchObject({ method: 'POST', endpoint: '/basket/compare', status: 200, cache: 'none' });
+    expect(JSON.stringify(sink.lines)).not.toMatch(HEBREW);
+  });
+  it('error messages never contain Hebrew from the response body', async () => {
+    const { client } = make({ maxRetries: 0 }, [() => ({ status: 400, json: errorEnvelope(400, 'שגיאה בפרמטרים') })]);
+    const err = (await client.get('/x').catch((e) => e)) as Error;
+    expect(String(err.message)).not.toMatch(HEBREW);
+  });
+});
+
+describe("PriceIlClient: the server's own rate-limit state", () => {
+  const hdr = (remaining: number, reset: number) => ({ 'x-ratelimit-limit-free': '20', 'x-ratelimit-remaining-free': String(remaining), 'x-ratelimit-reset-free': String(reset) });
+
+  it('a 429 waits for the server window to reset (x-ratelimit-reset), not a short backoff', async () => {
+    let n = 0;
+    const { client, c } = make({}, [() => (++n === 1 ? { status: 429, json: errorEnvelope(429, 'ThrottlerException: Too Many Requests'), headers: hdr(0, 42) } : { json: envelope('ok') })]);
+    expect(await client.get('/x')).toBe('ok');
+    expect(c.sleeps.some((ms) => ms >= 42_000)).toBe(true);
+  });
+
+  it('believes the server when it has fewer requests left than our own count (a restart forgets earlier requests)', async () => {
+    const { client } = make({ rateLimit: 20 }, [() => ({ json: envelope(1), headers: hdr(3, 50) })]);
+    expect(client.bucket.available).toBe(20);
+    await client.get('/x');
+    expect(client.bucket.available).toBe(3); // the server has 3 left, so we do too
+  });
+
+  it('when the server reports 0 left, nothing is sent until its window resets', async () => {
+    let n = 0;
+    const { client, c } = make({}, [() => ({ json: envelope(++n), headers: n === 1 ? hdr(0, 30) : hdr(19, 60) })]);
+    await client.get('/a');
+    c.sleeps.length = 0;
+    await client.get('/b');
+    expect(c.sleeps.some((ms) => ms >= 29_000)).toBe(true);
+  });
+
+  it('waitForCapacity leaves headroom: background work waits until enough requests are free', async () => {
+    const { client, c } = make({ rateLimit: 10 });
+    for (let i = 0; i < 6; i++) await client.bucket.acquire(); // 4 free
+    const t0 = c.now();
+    await client.waitForCapacity(8); // needs 8 free: waits for the earliest tokens to age out of the window
+    expect(c.now() - t0).toBeGreaterThan(0);
+    expect(client.bucket.available).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('describeNetworkError', () => {
+  it('names the cause instead of an anonymous "network-error"', async () => {
+    const { describeNetworkError } = await import('./client');
+    expect(describeNetworkError(Object.assign(new Error('x'), { name: 'AbortError' }))).toBe('timeout');
+    expect(describeNetworkError(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } }))).toBe('connection reset');
+    expect(describeNetworkError(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } }))).toBe('dns lookup failed');
+    expect(describeNetworkError(new TypeError('fetch failed'))).toBe('fetch failed');
+  });
+  it('the retry log line carries the reason (English only)', async () => {
+    let n = 0;
+    const fetchImpl = (async () => {
+      if (++n < 2) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+      return new Response(JSON.stringify(envelope(1)), { status: 200 });
+    }) as typeof fetch;
+    const { client, sink } = make({ fetchImpl });
+    await client.get('/x');
+    const retry = sink.lines.find((l) => /retrying/.test(l.msg))!;
+    expect(retry.msg).toContain('network error (timeout)');
+    expect(retry.obj.reason).toBe('timeout');
+  });
+});
