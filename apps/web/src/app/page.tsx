@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { sizeText, useAppState } from '@/lib/state';
+import { errorText } from '@/lib/errors';
 import type { Product, SavedBasket } from '@/lib/types';
 
 export default function SearchAndBasketPage() {
@@ -34,7 +35,7 @@ export default function SearchAndBasketPage() {
           setSearchError(null);
         }
       } catch (e) {
-        if (!cancelled) setSearchError(e instanceof Error ? e.message : 'שגיאת חיפוש');
+        if (!cancelled) setSearchError(errorText(e));
       } finally {
         if (!cancelled) setSearching(false);
       }
@@ -49,7 +50,7 @@ export default function SearchAndBasketPage() {
     try {
       setSaved((await api.listBaskets()).items);
     } catch (e) {
-      setMsg({ kind: 'err', text: e instanceof Error ? e.message : 'שגיאה בטעינת סלים' });
+      setMsg({ kind: 'err', text: `טעינת הסלים השמורים נכשלה. ${errorText(e)}` });
     }
   }
   useEffect(() => {
@@ -68,7 +69,7 @@ export default function SearchAndBasketPage() {
       setMsg({ kind: 'info', text: 'הסל נשמר' });
       await loadSaved();
     } catch (e) {
-      setMsg({ kind: 'err', text: e instanceof Error ? e.message : 'שמירה נכשלה' });
+      setMsg({ kind: 'err', text: `שמירת הסל נכשלה. ${errorText(e)}` });
     }
   }
 
@@ -77,7 +78,7 @@ export default function SearchAndBasketPage() {
       await api.deleteBasket(id);
       await loadSaved();
     } catch (e) {
-      setMsg({ kind: 'err', text: e instanceof Error ? e.message : 'מחיקה נכשלה' });
+      setMsg({ kind: 'err', text: `מחיקת הסל נכשלה. ${errorText(e)}` });
     }
   }
 
