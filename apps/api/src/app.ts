@@ -177,14 +177,14 @@ export async function buildApp(deps: AppDeps) {
         {
           schema: {
             tags: ['meta'],
-            summary: 'Store data status: ready flag, store count by location precision, background geocoding progress',
-            response: { 200: z.object({ provider: z.string(), stores: z.object({ ready: z.boolean(), count: z.number(), byPrecision: z.record(z.number()), geocoding: z.object({ done: z.number(), total: z.number() }).nullable() }) }) },
+            summary: 'Store data status: ready flag, store count by location precision, background geocoding progress; price cache and refresh queue',
+            response: { 200: z.object({ provider: z.string(), stores: z.object({ ready: z.boolean(), count: z.number(), byPrecision: z.record(z.number()), geocoding: z.object({ done: z.number(), total: z.number() }).nullable() }), prices: z.record(z.unknown()).nullable() }) },
           },
           config: { rateLimit: false },
         },
         async () => {
           const s = deps.storeSync?.status();
-          return { provider: deps.data.provider.name, stores: { ready: s ? s.ready : true, count: s ? s.storeCount : await deps.stores.count(), byPrecision: await deps.stores.precisionCounts(), geocoding: s?.geocoding ?? null } };
+          return { provider: deps.data.provider.name, stores: { ready: s ? s.ready : true, count: s ? s.storeCount : await deps.stores.count(), byPrecision: await deps.stores.precisionCounts(), geocoding: s?.geocoding ?? null }, prices: deps.refresher ? await deps.refresher.status() : null };
         },
       );
 

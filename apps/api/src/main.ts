@@ -17,6 +17,8 @@ import { straightLineDistance } from './repos/stores';
 import { StoreSync } from './sync/store-sync';
 import { PriceFetcher } from './prices/fetcher';
 import { PriceCacheRepository } from './prices/price-cache';
+import { loadPopularBaskets, PriceRefresher } from './prices/refresher';
+import { resolve } from 'node:path';
 
 // optional repo-root .env (variables already set in the environment win)
 for (const p of ['.env', '../../.env']) {
@@ -49,10 +51,9 @@ async function main() {
   const handle = openDatabase(env.DATABASE_PATH);
   const cache = createCache(env.REDIS_URL, env.LRU_MAX_ENTRIES);
 
-  const provider: PriceProvider =
+  const priceIlClient =
     env.PRICE_PROVIDER === 'priceil'
-      ? new PriceIlProvider({
-          client: new PriceIlClient({
+      ? new PriceIlClient({
             baseUrl: env.PRICEIL_BASE_URL,
             apiKey: env.PRICEIL_API_KEY,
             timeoutMs: env.PRICEIL_TIMEOUT_MS,
@@ -63,11 +64,11 @@ async function main() {
             maxConcurrent: env.PRICEIL_MAX_CONCURRENCY,
             cache,
             log,
-          }),
-          ttl: { search: env.PRICEIL_TTL_SEARCH, groups: env.PRICEIL_TTL_GROUPS, basket: env.PRICEIL_TTL_BASKET },
-          log,
-        })
-      : new MockPriceProvider();
+          })
+      : null;
+  const provider: PriceProvider = priceIlClient
+    ? new PriceIlProvider({ client: priceIlClient, ttl: { search: env.PRICEIL_TTL_SEARCH, groups: env.PRICEIL_TTL_GROUPS, basket: env.PRICEIL_TTL_BASKET }, log })
+    : new MockPriceProvider();
   const basket = isBasketProvider(provider);
 
   // basket sources sync stores in the background (see StoreSync); per-chain mock data is seeded right away
@@ -80,8 +81,14 @@ async function main() {
   // basket sources: prices are cached per (store, product) in SQLite and fetched in batches (docs/PRICEIL_NOTES.md)
   const priceCache = new PriceCacheRepository(handle.db);
   const prices = isBasketProvider(provider) ? { cache: priceCache, fetcher: new PriceFetcher({ source: provider, registry, cache: priceCache, batchSize: env.PRICEIL_BATCH_SIZE, log }) } : undefined;
+  // background refresh of the cache: compared baskets first, then the popular baskets (started once the server listens)
+  const refresher =
+    prices && isBasketProvider(provider) && env.REFRESH_ENABLED
+      ? new PriceRefresher({ cache: priceCache, fetcher: prices.fetcher, stores, registry, sourceName: provider.name, config: env, popular: loadPopularBaskets(resolve(env.POPULAR_BASKETS_FILE), log), log })
+      : null;
   const app = await buildApp({
     env, data, stores, distance: straightLineDistance, accounts, geocoder, prices,
+    refresher: refresher ? { status: async () => ({ ...(await refresher.status()), queuedRequests: priceIlClient?.queued ?? 0 }) } : undefined,
     storeSync: basket ? { status: () => holder.sync?.status() ?? { ready: false, storeCount: 0, geocoding: null }, prioritize: (ids) => holder.sync?.prioritize(ids) } : undefined,
   });
   appLog = app.log;
@@ -104,6 +111,7 @@ async function main() {
 
   const close = async () => {
     sync?.stop();
+    refresher?.stop();
     await app.close();
     await cache.close();
     await handle.close();
@@ -114,6 +122,7 @@ async function main() {
 
   await app.listen({ port: env.PORT, host: env.HOST });
   await sync?.start();
+  refresher?.start();
 
   // one-time: give every saved PriceIL product its pack size from the source's own fields (background, rate-limited)
   if (isBasketProvider(provider) && !(await stores.getState('size_backfill_v1'))) {
