@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { LargeTitle } from '@/components/AppBar';
 import { useAppState } from '@/lib/state';
 import { errorText } from '@/lib/errors';
 
@@ -26,11 +27,11 @@ export default function AccountPage() {
 
   return (
     <>
-      <h1>חשבון</h1>
+      <LargeTitle text="חשבון">חשבון</LargeTitle>
       <p className="muted">אפשר להשתמש באפליקציה ללא הרשמה. הרשמה מאפשרת לסנכרן סלים שמורים בין מכשירים.</p>
       <div className="card">
         {msg && <div className={`notice ${msg.kind}`}>{msg.text}</div>}
-        <label>
+        <label style={{ marginBottom: 12 }}>
           אימייל
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
         </label>
@@ -43,7 +44,7 @@ export default function AccountPage() {
             autoComplete="current-password"
           />
         </label>
-        <div className="row" style={{ marginTop: 10 }}>
+        <div className="btn-row">
           <button className="primary" disabled={busy || !email || password.length < 8} onClick={() => submit('register')}>
             הרשמה
           </button>

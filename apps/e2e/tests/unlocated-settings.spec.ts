@@ -93,7 +93,8 @@ test('stores with no known location: a separate list, clearly labelled, no dista
   await expect(card).toContainText('כתובת לא ידועה');
   await expect(card).not.toContainText('ק״מ');
   const mainCards = await page.getByTestId('option-card').count();
-  await expect(page.locator('.leaflet-marker-icon')).toHaveCount(mainCards + 1); // the main options + the user's own position, nothing for the unlocated store
+  // the main options (full baskets filled, partial ones hollow) + the user's own position, nothing for the unlocated store
+  await expect(page.locator('.leaflet-marker-icon')).toHaveCount(mainCards + (await page.getByTestId('partial-card').count()) + 1);
   await card.getByRole('link', { name: 'פירוט מוצר-מוצר' }).click();
   await expect(page).toHaveURL(/\/store\/u0$/);
   await expect(page.getByTestId('unknown-location')).toBeVisible();

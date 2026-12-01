@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { ChevronRight, Minus, Plus, X } from 'lucide-react';
+import { LargeTitle } from '@/components/AppBar';
 import { sizeText, useAppState } from '@/lib/state';
 import { errorText } from '@/lib/errors';
 import type { Product, SavedBasket } from '@/lib/types';
@@ -84,7 +86,7 @@ export default function SearchAndBasketPage() {
 
   return (
     <>
-      <h1>בנו את הסל</h1>
+      <LargeTitle text="בנו את הסל">בנו את הסל</LargeTitle>
       {msg && <div className={`notice ${msg.kind}`}>{msg.text}</div>}
 
       <div className="card">
@@ -101,7 +103,7 @@ export default function SearchAndBasketPage() {
           <div className="muted" style={{ marginTop: 8 }}>לא נמצאו מוצרים</div>
         )}
         {results.length > 0 && (
-          <ul className="list" style={{ marginTop: 8 }}>
+          <ul className="list inset" style={{ marginTop: 8 }}>
             {results.map((p) => {
               const inBasket = basket.some((l) => l.productId === p.id);
               return (
@@ -129,7 +131,7 @@ export default function SearchAndBasketPage() {
         {basket.length === 0 ? (
           <p className="muted">הסל ריק. חפשו מוצרים והוסיפו אותם.</p>
         ) : (
-          <ul className="list">
+          <ul className="list inset">
             {basket.map((l) => (
               <li key={l.productId} className="row spread">
                 <div className="grow">
@@ -139,11 +141,11 @@ export default function SearchAndBasketPage() {
                   )}
                 </div>
                 <div className="qty">
-                  <button aria-label="הפחת" onClick={() => changeQty(l.productId, -1)}>−</button>
+                  <button aria-label={`הפחת ${l.nameHe}`} onClick={() => changeQty(l.productId, -1)}><Minus className="icon" aria-hidden="true" /></button>
                   <span className="num">{l.qty}</span>
-                  <button aria-label="הוסף" onClick={() => changeQty(l.productId, 1)}>+</button>
+                  <button aria-label={`הוסף ${l.nameHe}`} onClick={() => changeQty(l.productId, 1)}><Plus className="icon" aria-hidden="true" /></button>
                 </div>
-                <button className="small" onClick={() => removeLine(l.productId)} aria-label="הסר">✕</button>
+                <button className="icon-btn plain" onClick={() => removeLine(l.productId)} aria-label={`הסר ${l.nameHe}`}><X className="icon" aria-hidden="true" /></button>
               </li>
             ))}
           </ul>
@@ -155,6 +157,7 @@ export default function SearchAndBasketPage() {
               placeholder="שם לשמירת הסל"
               value={basketName}
               onChange={(e) => setBasketName(e.target.value)}
+              aria-label="שם לשמירת הסל"
               style={{ flex: 1 }}
             />
             <button onClick={save} disabled={!basketName.trim()}>שמירה</button>
@@ -165,7 +168,7 @@ export default function SearchAndBasketPage() {
       {saved.length > 0 && (
         <div className="card">
           <h2>סלים שמורים</h2>
-          <ul className="list">
+          <ul className="list inset">
             {saved.map((b) => (
               <li key={b.id} className="row spread">
                 <div className="grow">
@@ -186,8 +189,9 @@ export default function SearchAndBasketPage() {
         </div>
       )}
 
-      <Link href="/location" className="btn primary" aria-disabled={basket.length === 0}>
-        המשך למיקום והעדפות ←
+      <Link href="/location" className="btn primary block" aria-disabled={basket.length === 0}>
+        המשך למיקום והעדפות
+        <ChevronRight className="icon dir" aria-hidden="true" />
       </Link>
     </>
   );
