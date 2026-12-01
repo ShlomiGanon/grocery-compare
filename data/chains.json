@@ -1,0 +1,436 @@
+{
+  "description": "Chain registry keyed by the chain id in grocery.db (chains.id). name_he/name_en: display names; aliases: names matchChain() falls back to when the chain id is unknown (whole-word match on the store or chain name); major: large chain (named by the owner, or 30+ stores in grocery.db); color/color_on: brand colour and the text/icon colour on it (contrast >= 4.5:1), from docs/BRAND_ASSETS.md; logo: path under apps/web/public/logos/ once approved, else null (generic icon). demo: chain of the demo data source; same_as: the real chain whose brand fields it mirrors.",
+  "updated": "2026-12-01",
+  "chains": {
+    "2222222": {
+      "name_he": "קיטי מרקט",
+      "name_en": "KT Market",
+      "aliases": [],
+      "major": false,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290027600007": {
+      "name_he": "שופרסל",
+      "name_en": "Shufersal",
+      "aliases": [
+        "שופרסל",
+        "Shufersal"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290172900007": {
+      "name_he": "סופר-פארם",
+      "name_en": "Super-Pharm",
+      "aliases": [
+        "סופר-פארם",
+        "סופרפארם",
+        "Super-Pharm"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290055700007": {
+      "name_he": "קרפור",
+      "name_en": "Carrefour",
+      "aliases": [
+        "קרפור",
+        "Carrefour",
+        "יינות ביתן",
+        "Yeinot Bitan"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290058140886": {
+      "name_he": "רמי לוי",
+      "name_en": "Rami Levy",
+      "aliases": [
+        "רמי לוי",
+        "Rami Levy"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290058160839": {
+      "name_he": "נתיב החסד",
+      "name_en": "Netiv HaHesed",
+      "aliases": [
+        "נתיב החסד",
+        "סופר חסד",
+        "Netiv HaHesed"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290058197699": {
+      "name_he": "גוד פארם",
+      "name_en": "Good Pharm",
+      "aliases": [
+        "גוד פארם",
+        "Good Pharm"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290058156016": {
+      "name_he": "סופר ספיר",
+      "name_en": "Super Sapir",
+      "aliases": [
+        "סופר ספיר",
+        "Super Sapir"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290661400001": {
+      "name_he": "מחסני השוק",
+      "name_en": "Machsanei HaShuk",
+      "aliases": [
+        "מחסני השוק",
+        "Machsanei HaShuk"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290000000003": {
+      "name_he": "סיטי מרקט",
+      "name_en": "City Market",
+      "aliases": [
+        "סיטי מרקט",
+        "City Market"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290696200003": {
+      "name_he": "ויקטורי",
+      "name_en": "Victory",
+      "aliases": [
+        "ויקטורי",
+        "Victory"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290873255550": {
+      "name_he": "טיב טעם",
+      "name_en": "Tiv Taam",
+      "aliases": [
+        "טיב טעם",
+        "Tiv Taam"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290803800003": {
+      "name_he": "יוחננוף",
+      "name_en": "Yochananof",
+      "aliases": [
+        "יוחננוף",
+        "Yochananof"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290058159628": {
+      "name_he": "מעיין 2000",
+      "name_en": "Mayan 2000",
+      "aliases": [
+        "מעיין אלפיים",
+        "מעיין 2000",
+        "Mayan 2000"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290058173198": {
+      "name_he": "זול ובגדול",
+      "name_en": "Zol uBegadol",
+      "aliases": [
+        "זול ובגדול",
+        "Zol uBegadol"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290058249350": {
+      "name_he": "וולט מרקט",
+      "name_en": "Wolt Market",
+      "aliases": [
+        "וולט מרקט",
+        "Wolt Market"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290058108879": {
+      "name_he": "קינג סטור",
+      "name_en": "King Store",
+      "aliases": [
+        "קינג סטור",
+        "King Store"
+      ],
+      "major": false,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290785400000": {
+      "name_he": "קשת טעמים",
+      "name_en": "Keshet Teamim",
+      "aliases": [
+        "קשת טעמים",
+        "Keshet Teamim"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290058177776": {
+      "name_he": "סופר יודה",
+      "name_en": "Super Yuda",
+      "aliases": [
+        "סופר יודה"
+      ],
+      "major": false,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290103152017": {
+      "name_he": "אושר עד",
+      "name_en": "Osher Ad",
+      "aliases": [
+        "אושר עד",
+        "Osher Ad"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290058134977": {
+      "name_he": "שפע ברכת השם",
+      "name_en": "Shefa Birkat Hashem",
+      "aliases": [
+        "שפע ברכת השם"
+      ],
+      "major": false,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290058148776": {
+      "name_he": "שוק העיר",
+      "name_en": "Shuk HaIr",
+      "aliases": [
+        "שוק העיר"
+      ],
+      "major": false,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290875100001": {
+      "name_he": "סופר ברקת",
+      "name_en": "Super Bareket",
+      "aliases": [
+        "סופר ברקת"
+      ],
+      "major": false,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290639000004": {
+      "name_he": "סטופ מרקט",
+      "name_en": "Stop Market",
+      "aliases": [
+        "סטופמרקט",
+        "סטופ מרקט",
+        "Stop Market"
+      ],
+      "major": false,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290700100008": {
+      "name_he": "חצי חינם",
+      "name_en": "Hazi Hinam",
+      "aliases": [
+        "חצי חינם",
+        "Hazi Hinam"
+      ],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290526500006": {
+      "name_he": "Dabach",
+      "name_en": "Dabach",
+      "aliases": [
+        "Dabach"
+      ],
+      "major": false,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7291059100008": {
+      "name_he": "פוליצר",
+      "name_en": "Politzer",
+      "aliases": [
+        "פוליצר"
+      ],
+      "major": false,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290058289400": {
+      "name_he": "קיטי מרקט",
+      "name_en": "KT Market",
+      "aliases": [
+        "קיטי מרקט",
+        "קיטי"
+      ],
+      "major": false,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "5144744100001": {
+      "name_he": "קיטי מרקט",
+      "name_en": "KT Market",
+      "aliases": [],
+      "major": false,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "5144744100002": {
+      "name_he": "משנת יוסף",
+      "name_en": "Mishnat Yosef",
+      "aliases": [],
+      "major": false,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "7290455000004": {
+      "name_he": "ח. כהן",
+      "name_en": "H. Cohen",
+      "aliases": [
+        "ח. כהן"
+      ],
+      "major": false,
+      "color": null,
+      "color_on": null,
+      "logo": null
+    },
+    "mega": {
+      "name_he": "מגה",
+      "name_en": "Mega",
+      "aliases": [
+        "מגה בעיר",
+        "Mega"
+      ],
+      "major": false,
+      "color": null,
+      "color_on": null,
+      "logo": null,
+      "demo": true
+    },
+    "osher_ad": {
+      "name_he": "אושר עד",
+      "name_en": "Osher Ad",
+      "aliases": [],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null,
+      "demo": true,
+      "same_as": "7290103152017"
+    },
+    "rami_levy": {
+      "name_he": "רמי לוי",
+      "name_en": "Rami Levy",
+      "aliases": [],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null,
+      "demo": true,
+      "same_as": "7290058140886"
+    },
+    "shufersal": {
+      "name_he": "שופרסל",
+      "name_en": "Shufersal",
+      "aliases": [],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null,
+      "demo": true,
+      "same_as": "7290027600007"
+    },
+    "victory": {
+      "name_he": "ויקטורי",
+      "name_en": "Victory",
+      "aliases": [],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null,
+      "demo": true,
+      "same_as": "7290696200003"
+    },
+    "yochananof": {
+      "name_he": "יוחננוף",
+      "name_en": "Yochananof",
+      "aliases": [],
+      "major": true,
+      "color": null,
+      "color_on": null,
+      "logo": null,
+      "demo": true,
+      "same_as": "7290803800003"
+    }
+  }
+}
