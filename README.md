@@ -274,49 +274,51 @@ Command: `pnpm measure -- --demo --api <api url> --web <web url>` (or `--real`).
 
 Measured 2026-12-01 with the same script against v0.3.0 (exported from its tag) and v0.4.0, one after the other. On v0.4.0 a
 change of radius, club or ranking mode re-runs the comparison by itself (no tap); on v0.3.0 the script taps "השוואת חנויות".
-**The demo-data columns are the meaningful before/after.** The real-data columns marked † were measured **during a PriceIL outage**
-(most per-store price requests failed or timed out; product search still answered), each run starting from the same cold copy of the
-local database with the background refresh and store sync off; they show the outage more than either version, and will be replaced
-when PriceIL is healthy (see docs/BACKLOG.md).
+The real-data columns were measured with PriceIL healthy (18:05–18:20 UTC; a first run during a PriceIL outage was replaced), each
+version starting from the same **cold** copy of the local database (empty price cache) with the background refresh and store sync
+off. On the free plan (about 18 requests a minute, 2 at a time) a cold area answers partially at the 15 s budget and the five warm-up
+comparisons are not enough to price it fully, so the real UI rows are repeats of a partly priced area (the warm numbers are in the
+v0.2.0 table below). The machine was busier during these runs than during the demo runs, so compare the two real columns with each
+other, not with the demo ones.
 
-| Action (p50 / p95) | v0.3.0 — demo | **v0.4.0 — demo** | v0.3.0 — real † | v0.4.0 — real † |
+| Action (p50 / p95) | v0.3.0 — demo | **v0.4.0 — demo** | v0.3.0 — real, cold | **v0.4.0 — real, cold** |
 |---|---|---|---|---|
-| Compare 3 items, first comparison per area (API) | 11 / 32 ms | 10 / 22 ms | 15.0 / 15.0 s, all partial | 15.0 / 15.0 s, all partial |
-| Compare 3 items, repeat (API) | 9 / 14 ms | 8 / 10 ms | 68 ms / 15.0 s, all partial | 15.0 / 15.0 s, all partial |
-| First store on screen (stream) | 7 / 13 ms | 7 / 9 ms | 123 ms (1 of 3 areas) | 15.0 s (3 of 3 areas) |
-| Add product to basket (tap → line shown) | 57 / 69 ms | 58 / 73 ms | 58 / 91 ms | 57 / 81 ms |
-| Remove product (tap → line gone) | 43 / 45 ms | 41 / 58 ms | 41 / 45 ms | 43 / 45 ms |
-| Set location with GPS (tap → selected) | 51 / 136 ms | 51 / 133 ms | 49 / 112 ms | 53 / 133 ms |
-| Change radius → results shown | 133 / 181 ms (+ a tap) | 519 / 552 ms, no tap ‡ | 112 / 129 ms (+ a tap) | 553 ms / 15.7 s, no tap ‡ |
+| Compare 3 items, first comparison per area (API) | 11 / 32 ms | 10 / 22 ms | 15.1 / 15.1 s, all partial | 15.1 / 15.1 s, all partial |
+| Compare 3 items, repeat (API) | 9 / 14 ms | 8 / 10 ms | 15.0 / 15.0 s, partial (52 of 770 stores priced) | 15.1 / 15.6 s, partial (25 of 770) |
+| First store on screen (stream) | 7 / 13 ms | 7 / 9 ms | 40 ms / 15.0 s (2 of 3 areas) | 28 / 33 ms (3 of 3 areas) |
+| Add product to basket (tap → line shown) | 57 / 69 ms | 58 / 73 ms | 63 / 100 ms | 60 / 107 ms |
+| Remove product (tap → line gone) | 43 / 45 ms | 41 / 58 ms | 57 / 74 ms | 57 / 63 ms |
+| Set location with GPS (tap → selected) | 51 / 136 ms | 51 / 133 ms | 68 / 140 ms | 66 / 138 ms |
+| Change radius → results shown | 133 / 181 ms (+ a tap) | 519 / 552 ms, no tap ‡ | 154 / 168 ms (+ a tap) | 640 ms / 15.8 s, no tap ‡ § |
 | Toggle a loyalty club → results shown | 169 / 211 ms (+ a tap) | 549 / 563 ms, no tap ‡ | n/a (no clubs) | n/a (no clubs) |
-| Compare again (tap "רענון" → results) | 72 / 148 ms | 106 / 210 ms | 85 / 511 ms | 133 / 315 ms |
-| Switch ranking mode → re-ranked results | – | 501 / 513 ms ‡ | – | 536 / 547 ms ‡ |
-| Page load `/` (LCP) | 56 / 88 ms | 56 / 68 ms | 56 / 64 ms | 56 / 68 ms |
-| Page load `/location` (LCP) | 64 / 72 ms | 68 / 84 ms | 64 / 64 ms | 68 / 68 ms |
-| Page load `/results`, saved result (LCP) | 132 / 168 ms | 160 / 188 ms | 116 / 148 ms | 132 / 144 ms |
-| Page load `/store/0` (LCP) | 140 / 184 ms | 128 / 208 ms | 120 / 132 ms | 136 / 152 ms |
-| Page load `/account` (LCP) | 60 / 64 ms | 56 / 60 ms | 52 / 60 ms | 52 / 56 ms |
+| Compare again (tap "רענון" → results) | 72 / 148 ms | 106 / 210 ms | 149 ms / 1.30 s | 216 / 303 ms |
+| Switch ranking mode → re-ranked results | – | 501 / 513 ms ‡ | – | 620 / 751 ms ‡ |
+| Page load `/` (LCP) | 56 / 88 ms | 56 / 68 ms | 88 / 100 ms | 88 / 140 ms |
+| Page load `/location` (LCP) | 64 / 72 ms | 68 / 84 ms | 92 / 108 ms | 96 / 112 ms |
+| Page load `/results`, saved result (LCP) | 132 / 168 ms | 160 / 188 ms | 212 / 348 ms | 224 / 260 ms |
+| Page load `/store/0` (LCP) | 140 / 184 ms | 128 / 208 ms | 200 / 368 ms | 224 / 344 ms |
+| Page load `/account` (LCP) | 60 / 64 ms | 56 / 60 ms | 92 / 92 ms | 80 / 84 ms |
 | First-load JavaScript per route (`next build`) | 108–117 kB | 109–119 kB (`/results` +2 kB) | | |
 
 ‡ includes the 400 ms auto-refresh debounce, which replaces the user's tap on "השוואת חנויות"; the radius and club rows also include
 opening the results page. The `/results` page load is ~25 ms slower on demo data because it now also lists the partial-basket group.
+§ the second of the two runs (6 km) found a store missing from the cold cache and fetched it within the 15 s budget.
 
 **Requests per user action** (the number Phase 4 must not raise), counted by the script for every UI comparison: the comparison
 requests the page sent and the price-source requests the API made for them (`meta.sourceCalls.networkRequests`).
 
-| Action | v0.3.0 — demo | **v0.4.0 — demo** | v0.3.0 — real † | v0.4.0 — real † |
+| Action | v0.3.0 — demo | **v0.4.0 — demo** | v0.3.0 — real, cold | **v0.4.0 — real, cold** |
 |---|---|---|---|---|
-| Change radius | 1 compare, 0 source | 1 compare, 0 source | 1 compare, 0 source | 1 compare, 2.5 source (max 5) § |
+| Change radius | 1 compare, 0 source | 1 compare, 0 source | 1 compare, 0 source | 1 compare, 0.5 source (max 1) § |
 | Toggle a club | 1 compare, 0 source | 1 compare, 0 source | n/a | n/a |
 | Compare again ("רענון") | 1 compare, 0 source | 1 compare, 0 source | 1 compare, 0 source | 1 compare, 0 source |
 | Switch ranking mode | – | 1 compare, 0 source | – | 1 compare, 0 source |
 | A burst of 3 changes within 400 ms (browser test) | – | 1 compare | – | – |
 
-Demo data never calls a price source. § During the v0.3.0 run PriceIL answered 2 store breakdowns in total (failed requests are
-skipped for 60 s, so later comparisons sent none); during the v0.4.0 run it answered 52, so the radius comparison really fetched stores
-missing from the cache. The fetch code did not change in Phase 4: a test sends the same comparison in all three modes with partial
-stores on and off and checks that PriceIL receives exactly the same requests (`priceil.fullbasket.test.ts`), and the UI sends one
-comparison per action (none when the result on screen already answers it).
+Demo data never calls a price source. On real data the price-source requests of a comparison depend on what the cache already holds,
+not on the version: the fetch code did not change in Phase 4, and a test sends the same comparison in all three modes with partial
+stores on and off and checks that PriceIL receives exactly the same requests (`priceil.fullbasket.test.ts`). The UI sends one
+comparison per action, and none when the result on screen already answers it.
 
 ### Earlier versions
 
