@@ -3,8 +3,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { ApiError } from '@/lib/api-client';
+import { errorCode, errorText } from '@/lib/errors';
 import { dateTime, km, money, storeAddress, useAppState } from '@/lib/state';
+
+/** placeholder cards in the shape of the results, shown while a comparison runs */
+function ResultsSkeleton() {
+  return (
+    <div aria-hidden="true" data-testid="results-skeleton">
+      <div className="map skeleton" />
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="card skeleton-card">
+          <div className="row">
+            <div className="skeleton skeleton-circle" />
+            <div className="grow">
+              <div className="skeleton skeleton-line" style={{ width: '60%' }} />
+              <div className="skeleton skeleton-line" style={{ width: '40%' }} />
+            </div>
+            <div className="skeleton skeleton-line" style={{ width: 70, height: 22 }} />
+          </div>
+          <div className="skeleton skeleton-line" style={{ width: '90%', marginTop: 12 }} />
+          <div className="skeleton skeleton-line" style={{ width: '75%' }} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 const ResultsMap = dynamic(() => import('@/components/ResultsMap'), {
   ssr: false,
@@ -48,8 +71,8 @@ export default function ResultsPage() {
       // Best-effort persistence of preferences (do not block or fail the comparison).
       api.savePreferences({ clubs, distanceWeight, radiusKm, includeUnlocated, ...(borrowedPriceRatio !== null ? { borrowedPriceRatio } : {}) }).catch(() => undefined);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'ההשוואה נכשלה');
-      setMismatch(e instanceof ApiError && e.code === 'BAD_RESPONSE');
+      setError(errorText(e));
+      setMismatch(errorCode(e) === 'BAD_RESPONSE');
     } finally {
       setLoading(false);
     }
@@ -82,12 +105,14 @@ export default function ResultsPage() {
       </div>
 
       {loading && (
-        <div role="status">
-          <div className="spinner" />
-          <p className="muted" style={{ textAlign: 'center' }} data-testid="progress">
-            {elapsed < 6 ? 'משווים מחירים בין חנויות…' : elapsed < 20 ? 'מביאים מחירים עדכניים ממקור הנתונים…' : 'עדיין עובדים: ההשוואה הראשונה מול מקור הנתונים עלולה להימשך עד חצי דקה ויותר (השוואות חוזרות מהירות בהרבה).'}
+        <div data-testid="progress">
+          <p className="muted" role="status" style={{ textAlign: 'center' }}>
+            {elapsed < 6
+              ? 'משווים מחירים בין חנויות…'
+              : 'מביאים מחירים עדכניים ממקור הנתונים… התוצאות יוצגו תוך שניות ספורות, גם אם לא כל החנויות יספיקו לענות.'}
             {elapsed >= 3 && <span className="num"> ({elapsed} שנ׳)</span>}
           </p>
+          <ResultsSkeleton />
         </div>
       )}
 
@@ -100,7 +125,7 @@ export default function ResultsPage() {
         </div>
       )}
       {error && !mismatch && (
-        <div className="notice err">
+        <div className="notice err" role="alert" data-testid="compare-error">
           {error} <button className="small" onClick={() => void run()}>נסו שוב</button>
         </div>
       )}
@@ -115,6 +140,14 @@ export default function ResultsPage() {
       {/* never show the previous result under a running comparison: it may be for another basket, place or price source */}
       {last && meta && !loading && (
         <>
+          {last.partial && last.options.length > 0 && (
+            <div className="notice warn" role="status" data-testid="partial-banner">
+              <p>
+                חלק מהחנויות עדיין בטעינה ({last.pending.length} חנויות לא הספיקו לענות), ולכן התוצאות חלקיות. המחירים ממשיכים להיטען ברקע.
+              </p>
+              <button className="small" onClick={() => void run()}>רענון התוצאות</button>
+            </div>
+          )}
           {meta.failedChains.length > 0 && (
             <div className="notice warn">
               לא הצלחנו לקבל נתונים מ: {meta.failedChains.map((f) => f.chainId).join(', ')}. התוצאות מבוססות על שאר הרשתות.
@@ -159,6 +192,15 @@ export default function ResultsPage() {
             <div className="card" role="status">
               <div className="spinner" />
               <p className="muted" style={{ textAlign: 'center' }}>טוענים נתוני חנויות…</p>
+            </div>
+          ) : last.partial && last.options.length === 0 ? (
+            <div className="card" data-testid="partial-banner">
+              <h2>המחירים עדיין בטעינה</h2>
+              <p>
+                מקור הנתונים לא הספיק לענות בזמן{last.pending.length > 0 ? ` (${last.pending.length} חנויות עדיין בטעינה)` : ''}. הבקשות ממשיכות ברקע, ולכן
+                ניסיון נוסף בעוד כמה שניות יהיה מהיר יותר.
+              </p>
+              <button className="primary" onClick={() => void run()}>נסו שוב</button>
             </div>
           ) : last.options.length === 0 && meta.fullBasket.blockers.length > 0 ? (
             <div className="card" data-testid="no-full-basket">

@@ -8,7 +8,22 @@ export default function StoreDetailPage() {
   const { index } = useParams<{ index: string }>();
   const { hydrated, last } = useAppState();
 
-  if (!hydrated) return <div className="spinner" role="status" />;
+  if (!hydrated)
+    return (
+      <div role="status" aria-label="טוען את פרטי החנות" data-testid="store-skeleton">
+        <div className="skeleton skeleton-line" style={{ width: '55%', height: 24, margin: '8px 0 12px' }} />
+        {[0, 1].map((c) => (
+          <div key={c} className="card skeleton-card">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="row spread" style={{ marginBottom: 10 }}>
+                <div className="skeleton skeleton-line" style={{ width: '50%' }} />
+                <div className="skeleton skeleton-line" style={{ width: 60 }} />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    );
 
   // "u3" = the 4th store with no known location (unlocatedOptions); a plain number = an option of the main ranking
   const unlocated = index.startsWith('u');
