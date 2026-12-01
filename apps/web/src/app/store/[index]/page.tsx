@@ -1,6 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { ChevronLeft, Tag } from 'lucide-react';
+import { LargeTitle } from '@/components/AppBar';
+import { ChainIcon, Total } from '@/components/StoreRow';
+import { chainStyle } from '@/lib/chain-style';
 import { useParams } from 'next/navigation';
 import { dateTime, km, money, sizeText, storeAddress, useAppState } from '@/lib/state';
 
@@ -37,13 +41,20 @@ export default function StoreDetailPage() {
     );
   }
   const staleHours = last.meta.staleAfterHours;
+  const cs = chainStyle(option.store);
 
   return (
     <>
-      <Link href="/results">→ חזרה לתוצאות</Link>
-      <h1>
-        {option.store.chainName} · {option.store.name}
-      </h1>
+      <Link href="/results" className="back-link">
+        <ChevronLeft className="icon dir" aria-hidden="true" />
+        חזרה לתוצאות
+      </Link>
+      <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start', gap: 12 }}>
+        <span style={{ marginTop: 8 }}><ChainIcon logo={cs.match.logo} /></span>
+        <LargeTitle text={`${cs.name} · ${option.store.name}`}>
+          {cs.name} · {option.store.name}
+        </LargeTitle>
+      </div>
       <p className="muted">
         {storeAddress(option.store)}
         {option.distanceKm === null ? (
@@ -71,16 +82,16 @@ export default function StoreDetailPage() {
             {option.clubSavings > 0 && (
               <tr><td>מתוכו חיסכון מועדון</td><td className="num">{money(option.clubSavings)}</td></tr>
             )}
-            <tr><td><strong>{option.complete ? 'סה״כ לתשלום' : 'סכום חלקי לתשלום'}</strong></td><td className="num"><strong>{money(option.finalTotal)}</strong></td></tr>
+            <tr><td><strong>{option.complete ? 'סה״כ לתשלום' : 'סכום חלקי לתשלום'}</strong></td><td className="num"><Total value={option.finalTotal} /></td></tr>
           </tbody>
         </table>
-        <p style={{ marginBottom: 0 }}>{option.explanation}</p>
+        <p style={{ marginBottom: 0, marginTop: 8, font: 'var(--text-subheadline)' }}>{option.explanation}</p>
       </div>
 
       {option.appliedPromos.length > 0 && (
         <div className="card">
           <h2>מבצעים שהופעלו</h2>
-          <ul className="list">
+          <ul className="list inset">
             {option.appliedPromos.map((p) => (
               <li key={p.promoId} className="row spread">
                 <span>
@@ -97,7 +108,7 @@ export default function StoreDetailPage() {
       <div className="card">
         <h2>פירוט פריטים</h2>
         {last.meta.promotionsIncluded === false && <p className="muted">המחירים אינם כוללים מבצעים או הטבות מועדון.</p>}
-        <ul className="list">
+        <ul className="list inset">
           {option.items.map((it) => (
             <li key={it.productId} data-testid="item-row">
               <div className="row spread">
@@ -135,7 +146,7 @@ export default function StoreDetailPage() {
               </div>
               {it.appliedPromos.map((p) => (
                 <div key={p.promoId} className="muted">
-                  🏷 {p.label}{' '}
+                  <Tag className="icon" aria-hidden="true" style={{ width: 14, height: 14, verticalAlign: '-2px' }} /> {p.label}{' '}
                   {p.clubOnly && <span className="badge club">מועדון</span>} (−{money(p.savings)})
                 </div>
               ))}

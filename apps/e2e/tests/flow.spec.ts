@@ -115,7 +115,10 @@ test.describe('compare flow', () => {
       await expect(c).not.toContainText('פיצול');
     }
     await expect(page.getByTestId('results-map')).toBeVisible();
-    await expect(page.locator('.leaflet-marker-icon')).toHaveCount(n + 1); // user pin + one per option
+    // user pin + one filled pin per full basket + one hollow grey pin per store with missing items (never a recommendation)
+    const partialCards = await page.getByTestId('partial-card').count();
+    await expect(page.locator('.leaflet-marker-icon')).toHaveCount(n + partialCards + 1);
+    await expect(page.locator('.leaflet-marker-icon .pin.partial')).toHaveCount(partialCards);
 
     await cards.first().locator('summary', { hasText: 'פירוט הציון' }).click();
     await expect(cards.first().getByText('עלות נסיעה')).toBeVisible();
