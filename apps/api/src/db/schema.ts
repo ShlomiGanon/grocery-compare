@@ -78,7 +78,39 @@ export interface ProductAliasesTable {
   last_seen: Generated<string>;
 }
 
+export interface PriceCacheTable {
+  store_id: string;
+  product_id: string;
+  /** source units (per unit, or per 100 g for weighted products); NULL = not carried */
+  price: number | null;
+  match_kind: 'exact' | 'name' | 'borrowed' | 'missing';
+  item_code: string | null;
+  item_name: string | null;
+  fetched_at: string;
+}
+export interface FetchJobsTable {
+  store_id: string;
+  basket_hash: string;
+  product_ids: string; // JSON array of product ids
+  priority: Generated<number>;
+  status: Generated<'queued' | 'running' | 'done' | 'failed'>;
+  next_run_at: string;
+  attempts: Generated<number>;
+  last_error: string | null;
+  updated_at: Generated<string>;
+}
+export interface CompareLogTable {
+  id: Generated<number>;
+  product_ids: string; // JSON array
+  lat: number;
+  lng: number;
+  radius_km: number;
+  compared_at: string;
+}
 export interface DB {
+  price_cache: PriceCacheTable;
+  fetch_jobs: FetchJobsTable;
+  compare_log: CompareLogTable;
   chains: ChainsTable;
   stores: StoresTable;
   users: UsersTable;
