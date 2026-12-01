@@ -85,6 +85,24 @@ const EnvSchema = z.object({
    * GET /v1/settings to size their own timeout.
    */
   COMPARE_BUDGET_MS: z.coerce.number().int().min(1000).default(15000),
+
+  // price cache and background refresh (basket price sources; docs/PRICEIL_NOTES.md)
+  /** a cached (store, product) price older than this is still used, but refreshed in the background (stale-while-revalidate) */
+  PRICE_CACHE_TTL_HOURS: z.coerce.number().positive().default(6),
+  /** products per /basket/total call: larger calls take 15-30 s or never answer */
+  PRICEIL_BATCH_SIZE: z.coerce.number().int().min(1).max(50).default(10),
+  /** run the background refresh (false: only comparisons fetch prices) */
+  REFRESH_ENABLED: bool.default('true'),
+  /** how often the refresh plans which prices to fetch next (minutes) */
+  REFRESH_PLAN_MINUTES: z.coerce.number().positive().default(10),
+  /** baskets compared within this many days are kept fresh */
+  REFRESH_LOG_DAYS: z.coerce.number().positive().default(30),
+  /** stores per compared area the refresh keeps fresh (nearest and most promising first) */
+  REFRESH_STORES_PER_AREA: z.coerce.number().int().min(1).default(40),
+  /** a background fetch that keeps failing is given up after this many attempts (until a comparison asks for it again) */
+  REFRESH_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(3),
+  /** JSON list of popular baskets (barcodes + areas) kept fresh after the compared ones; relative to the API's working directory */
+  POPULAR_BASKETS_FILE: z.string().default('../../data/popular-baskets.json'),
   /** what promo minPurchase is compared to: regular (default) | after_item_promos */
   MIN_PURCHASE_BASIS: z.enum(['regular', 'after_item_promos']).default('regular'),
   PROMO_MAX_STATES: z.coerce.number().default(50000),

@@ -1,6 +1,6 @@
 import type { Club } from '@grocery/shared';
 import { cleanSearch, type SourceItem } from '../../catalog/registry';
-import type { BasketCompareRow, BasketPriceProvider, BasketRef, BasketTotal, ChainInfo, ProviderStore, SourcePromo, SourceQuote } from '../price-provider';
+import type { BasketCompareRow, BasketPriceProvider, BasketRef, BasketTotal, ChainInfo, ProviderStore, SourceCallOptions, SourcePromo, SourceQuote } from '../price-provider';
 import { CityResolver } from './cities';
 import { parseSize, type Size } from '../normalize/size';
 import { sizeFromFields } from '../normalize/size-fields';
@@ -379,10 +379,10 @@ export class PriceIlProvider implements BasketPriceProvider {
 
   /** GET /products/:barcode (cached): name and pack size from the source's own fields; null when the barcode is unknown (404) */
   private unknownBarcodes = new Set<string>();
-  async productDetails(barcode: string) {
+  async productDetails(barcode: string, opts: SourceCallOptions = {}) {
     if (this.unknownBarcodes.has(barcode)) return null;
     try {
-      const p = await this.o.client.get<WireProduct>(`/products/${encodeURIComponent(barcode)}`, { cache: { key: `priceil:product:${barcode}`, ttl: this.o.ttl.groups } });
+      const p = await this.o.client.get<WireProduct>(`/products/${encodeURIComponent(barcode)}`, { cache: { key: `priceil:product:${barcode}`, ttl: this.o.ttl.groups }, urgency: opts.urgency });
       return { name: cleanName(p.itemName ?? ''), size: sizeFromFields(p) };
     } catch (e) {
       if (e instanceof PriceIlError && e.status === 404) {
@@ -396,8 +396,8 @@ export class PriceIlProvider implements BasketPriceProvider {
   /* ---------------------------- basket ---------------------------- */
 
   /** ONE call: totals for every store nationwide that carries at least one item (no quantities, no location filter). */
-  async compareBasket(refs: BasketRef[]): Promise<BasketCompareRow[]> {
-    const rows = await this.o.client.post<WireCompareRow[]>('/basket/compare', split(refs), { cache: { key: `priceil:compare:${refKey(refs)}`, ttl: this.o.ttl.basket } });
+  async compareBasket(refs: BasketRef[], opts: SourceCallOptions = {}): Promise<BasketCompareRow[]> {
+    const rows = await this.o.client.post<WireCompareRow[]>('/basket/compare', split(refs), { cache: { key: `priceil:compare:${refKey(refs)}`, ttl: this.o.ttl.basket }, urgency: opts.urgency });
     return rows.flatMap((r) => {
       const total = toNumber(r.total);
       return total === null ? [] : [{ storeId: String(r.storeId), total, found: r.found, missing: r.missing ?? [] }];
@@ -405,9 +405,20 @@ export class PriceIlProvider implements BasketPriceProvider {
   }
 
   /** Per-item breakdown for ONE store. `fallback`: null = exact barcode, "name" = matched by name, "chain" = price borrowed from another branch of the chain. */
-  async basketTotal(storeId: string, refs: BasketRef[]): Promise<BasketTotal> {
+  async basketTotal(storeId: string, refs: BasketRef[], opts: SourceCallOptions = {}): Promise<BasketTotal> {
     const sid = Number(storeId);
-    const r = await this.o.client.post<WireTotal>('/basket/total', { storeId: sid, ...split(refs) }, { cache: { key: `priceil:total:${sid}:${refKey(refs)}`, ttl: this.o.ttl.basket }, rememberFailureMs: BREAKDOWN_FAILURE_MS, retryInBackground: true });
+    const r = await this.o.client.post<WireTotal>('/basket/total', { storeId: sid, ...split(refs) }, {
+      cache: { key: `priceil:total:${sid}:${refKey(refs)}`, ttl: this.o.ttl.basket },
+      rememberFailureMs: BREAKDOWN_FAILURE_MS,
+      retryInBackground: true,
+      urgency: opts.urgency,
+      onFinal: opts.onFinal ? (p) => opts.onFinal!((p as Promise<WireTotal>).then((w) => this.toTotal(w, storeId))) : undefined,
+    });
+    return this.toTotal(r, storeId);
+  }
+
+  private toTotal(r: WireTotal, storeId: string): BasketTotal {
+    const sid = Number(storeId);
     const items: BasketTotal['items'] = [];
     for (const it of r.items ?? []) {
       const price = toNumber(it.price);

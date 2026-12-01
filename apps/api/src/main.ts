@@ -15,6 +15,8 @@ import { isBasketProvider, type PriceProvider } from './providers/price-provider
 import { KyselyAccountRepository } from './repos/accounts';
 import { straightLineDistance } from './repos/stores';
 import { StoreSync } from './sync/store-sync';
+import { PriceFetcher } from './prices/fetcher';
+import { PriceCacheRepository } from './prices/price-cache';
 
 // optional repo-root .env (variables already set in the environment win)
 for (const p of ['.env', '../../.env']) {
@@ -75,8 +77,11 @@ async function main() {
   console.log(`provider: ${provider.name}; cache: ${env.REDIS_URL ? 'redis' : 'in-memory LRU'}; database: ${env.DATABASE_PATH}`);
   const data = new PriceDataService(provider, registry, cache, { prices: env.CACHE_TTL_PRICES, promos: env.CACHE_TTL_PROMOS, products: env.CACHE_TTL_PRODUCTS });
   const holder: { sync: StoreSync | null } = { sync: null };
+  // basket sources: prices are cached per (store, product) in SQLite and fetched in batches (docs/PRICEIL_NOTES.md)
+  const priceCache = new PriceCacheRepository(handle.db);
+  const prices = isBasketProvider(provider) ? { cache: priceCache, fetcher: new PriceFetcher({ source: provider, registry, cache: priceCache, batchSize: env.PRICEIL_BATCH_SIZE, log }) } : undefined;
   const app = await buildApp({
-    env, data, stores, distance: straightLineDistance, accounts, geocoder,
+    env, data, stores, distance: straightLineDistance, accounts, geocoder, prices,
     storeSync: basket ? { status: () => holder.sync?.status() ?? { ready: false, storeCount: 0, geocoding: null }, prioritize: (ids) => holder.sync?.prioritize(ids) } : undefined,
   });
   appLog = app.log;

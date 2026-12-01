@@ -98,18 +98,25 @@ export interface BasketTotal {
   items: BasketTotalItem[];
 }
 
+/** how urgent a source call is and (for breakdowns) where its final answer goes, see PriceIlClient CallOptions */
+export interface SourceCallOptions {
+  urgency?: { level: number };
+  /** the whole call including background retries; not called for cache hits */
+  onFinal?: (final: Promise<BasketTotal>) => void;
+}
+
 export interface BasketPriceProvider extends PriceProvider {
   readonly capabilities: { basketCompare: true; promotions: false; clubs: false };
   /** product-group search (or exact barcode) in the source; results enter the registry through `resolve` */
   searchProducts(q: string, limit: number): Promise<SourceItem[]>;
-  compareBasket(refs: BasketRef[]): Promise<BasketCompareRow[]>;
-  basketTotal(storeId: string, refs: BasketRef[]): Promise<BasketTotal>;
+  compareBasket(refs: BasketRef[], opts?: SourceCallOptions): Promise<BasketCompareRow[]>;
+  basketTotal(storeId: string, refs: BasketRef[], opts?: SourceCallOptions): Promise<BasketTotal>;
   /** background work waits here until `reserve` requests are free, leaving room for interactive compares */
   waitForCapacity?(reserve: number): Promise<void>;
   /** HTTP requests made so far (cache hits excluded), for per-compare accounting */
   requestCount?(): number;
   /** product details by barcode (name, pack size from the source's own fields); null when unknown */
-  productDetails(barcode: string): Promise<{ name: string; size: { value: number; unit: 'kg' | 'l' | 'unit' } | null } | null>;
+  productDetails(barcode: string, opts?: SourceCallOptions): Promise<{ name: string; size: { value: number; unit: 'kg' | 'l' | 'unit' } | null } | null>;
 }
 
 export const isBasketProvider = (p: PriceProvider): p is BasketPriceProvider => (p as Partial<BasketPriceProvider>).capabilities?.basketCompare === true;

@@ -13,6 +13,8 @@ import { freshDb } from '../../test/context';
 import { PriceIlClient } from './client';
 import { fakePriceIl } from './fake-priceil';
 import { PriceIlProvider } from './priceil-provider';
+import { PriceFetcher } from '../../prices/fetcher';
+import { PriceCacheRepository } from '../../prices/price-cache';
 
 export const NOW = new Date('2026-11-10T13:30:00Z');
 export const PT = { lat: 32.0889, lng: 34.8864 }; // Petah Tikva
@@ -34,7 +36,10 @@ export function setup(opts: { handlers?: Parameters<typeof fakePriceIl>[0]; env?
   const stores = new KyselyStoreRepository(h.db);
   const accounts = new KyselyAccountRepository(h.db);
   const data = new PriceDataService(provider, registry, cache, { prices: 60, promos: 60, products: 60 });
-  return { h, fake, logs, client, provider, registry, stores, accounts, data, cache, env: loadEnv({ NODE_ENV: 'test', PRICE_PROVIDER: 'priceil', ...opts.env }) };
+  const env = loadEnv({ NODE_ENV: 'test', PRICE_PROVIDER: 'priceil', ...opts.env });
+  const priceCache = new PriceCacheRepository(h.db);
+  const prices = { cache: priceCache, fetcher: new PriceFetcher({ source: provider, registry, cache: priceCache, batchSize: env.PRICEIL_BATCH_SIZE, now: () => NOW, log }) };
+  return { h, fake, logs, client, provider, registry, stores, accounts, data, cache, prices, env };
 }
 
 /** stores near Petah Tikva (ids are real PriceIL store ids that appear in the recorded basket fixtures) */
@@ -61,6 +66,6 @@ export async function searchProduct(app: Awaited<ReturnType<typeof buildApp>>, q
 }
 
 export async function appFor(s: ReturnType<typeof setup>, logStream?: import('node:stream').Writable) {
-  return buildApp({ env: s.env, data: s.data, stores: s.stores, distance: straightLineDistance, accounts: s.accounts, geocoder: new NominatimGeocoder('http://127.0.0.1:1'), now: () => NOW, logStream });
+  return buildApp({ env: s.env, data: s.data, stores: s.stores, distance: straightLineDistance, accounts: s.accounts, geocoder: new NominatimGeocoder('http://127.0.0.1:1'), now: () => NOW, logStream, prices: s.prices });
 }
 

@@ -239,6 +239,8 @@ export interface CallOptions {
   retryInBackground?: boolean;
   /** how urgent the call is (default: a user is waiting, for good); a comparison lowers its own urgency once it has answered */
   urgency?: Urgency;
+  /** receives the whole call (with every retry) when it goes to the network: used to store late answers that nobody waits for any more */
+  onFinal?: (final: Promise<unknown>) => void;
 }
 
 interface InFlight<T> {
@@ -361,6 +363,7 @@ export class PriceIlClient {
     if (running) {
       this.o.log?.info({ priceil: true, method, endpoint, cache: 'joined', ...extra }, `priceil ${method} ${endpoint} joined the request in flight`);
       running.urgencies.add(own); // a user joining a leftover makes it urgent again
+      opts.onFinal?.(running.final);
       return opts.retryInBackground ? running.first : running.final;
     }
 
@@ -374,6 +377,7 @@ export class PriceIlClient {
     const final = this.send<T>(method, path, opts, started, endpoint, extra, rank, (err) => settleFirst.reject(new PriceIlRetryingError(err)));
     final.then(settleFirst.resolve, settleFirst.reject); // no-ops when `first` already settled
     this.inflight.set(key, { first, final, urgencies });
+    opts.onFinal?.(final);
     void final
       .then(
         () => undefined,

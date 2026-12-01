@@ -46,6 +46,8 @@ import { borrowedRatioProblem, publicSettings } from './config/settings';
 import type { Geocoder } from './geocode/geocoder';
 import { EmailTakenError, type AccountRepository } from './repos/accounts';
 import type { DistanceProvider, StoreRepository } from './repos/stores';
+import type { PriceFetcher } from './prices/fetcher';
+import type { PriceCacheRepository } from './prices/price-cache';
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 async function hashPassword(pw: string) {
@@ -69,6 +71,10 @@ export interface AppDeps {
   geocoder: Geocoder;
   /** store sync state and priority hook (basket sources that locate stores in the background) */
   storeSync?: { status(): { ready: boolean; storeCount: number; geocoding: { done: number; total: number } | null }; prioritize(ids: string[]): void };
+  /** price cache + fetcher: required with a basket price source (PriceIL) */
+  prices?: { cache: PriceCacheRepository; fetcher: PriceFetcher };
+  /** background refresh state for /v1/status */
+  refresher?: { status(): Promise<Record<string, unknown>> };
   now?: () => Date;
   /** capture log output (tests) */
   logStream?: Writable;
@@ -153,6 +159,7 @@ export async function buildApp(deps: AppDeps) {
     log: app.log,
     storeStatus: deps.storeSync ? () => deps.storeSync!.status() : undefined,
     prioritizeStores: deps.storeSync ? (ids) => deps.storeSync!.prioritize(ids) : undefined,
+    prices: deps.prices,
   });
 
   /* ---------------------------------- v1 ---------------------------------- */
