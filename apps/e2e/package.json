@@ -6,7 +6,8 @@
   "scripts": {
     "install:browsers": "playwright install chromium",
     "test": "playwright test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "measure": "node scripts/measure.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.49.0",

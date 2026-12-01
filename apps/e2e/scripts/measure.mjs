@@ -1,0 +1,233 @@
+#!/usr/bin/env node
+/**
+ * Measures the latency of every main user action and prints a Markdown table (p50 / p95 / max).
+ *
+ *   node apps/e2e/scripts/measure.mjs --demo [--api http://localhost:4000] [--web http://localhost:3000] [--runs 10] [--json out.json]
+ *   node apps/e2e/scripts/measure.mjs --real [...]
+ *
+ * It does not start servers. Run an API (PRICE_PROVIDER=mock for --demo, priceil for --real) and a web build whose
+ * NEXT_PUBLIC_API_URL points at that same API. Prefer a production web build (`next build && next start`): a dev server
+ * compiles pages on first visit and inflates the page-load numbers. The script runs more comparisons per minute than the
+ * default COMPARE_RATE_LIMIT_MAX (30) allows, so start the measured API with e.g. COMPARE_RATE_LIMIT_MAX=1000 RATE_LIMIT_MAX=1000.
+ * Root shortcut: pnpm measure -- --demo
+ *
+ * --real: every uncached comparison costs about 10 of the 20 requests PriceIL allows per minute on the free plan, so uncached
+ * comparisons are limited to 3 and UI comparisons to 2 per action; with so few samples the p95 column is indicative only.
+ * Each run reports the real HTTP requests the API made (meta.sourceCalls.networkRequests), which shows whether a run was really uncached.
+ */
+import { chromium } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+
+const args = process.argv.slice(2);
+const flag = (n) => args.includes(`--${n}`);
+const opt = (n, d) => {
+  const i = args.indexOf(`--${n}`);
+  return i >= 0 && args[i + 1] ? args[i + 1] : d;
+};
+const MODE = flag('real') ? 'real' : flag('demo') ? 'demo' : null;
+if (!MODE) {
+  console.error('usage: measure.mjs --demo|--real [--api URL] [--web URL] [--runs N] [--json FILE]');
+  process.exit(2);
+}
+const API = opt('api', 'http://localhost:4000').replace(/\/$/, '');
+const WEB = opt('web', 'http://localhost:3000').replace(/\/$/, '');
+const RUNS = Number(opt('runs', MODE === 'real' ? 5 : 10));
+const UNCACHED_RUNS = MODE === 'real' ? 3 : Math.min(RUNS, 8);
+const UI_COMPARE_RUNS = MODE === 'real' ? 2 : RUNS;
+const JSON_OUT = opt('json', null);
+
+// demo data covers these cities only (see apps/api/src/providers/mock/mock-provider.ts); the real data covers the whole country
+const DEMO_PLACES = [
+  [32.0809, 34.7806], [32.0684, 34.8248], [32.0714, 34.8127], [32.0158, 34.7874],
+  [32.0841, 34.8878], [31.7683, 35.2137], [32.794, 34.9896], [31.253, 34.7915],
+];
+const REAL_PLACES = [
+  [32.0809, 34.7806], [31.7683, 35.2137], [32.794, 34.9896], [31.253, 34.7915], [31.9642, 34.8044],
+  [32.0841, 34.8878], [32.3215, 34.8532], [31.8014, 34.6435], [32.0158, 34.7874], [31.8928, 34.8113],
+];
+const QUERIES = MODE === 'real' ? ['חלב תנובה', 'לחם', 'ביצים'] : ['חלב', 'לחם', 'ביצים'];
+
+const rows = [];
+const stat = (xs) => {
+  const s = [...xs].sort((a, b) => a - b);
+  const at = (q) => s[Math.min(s.length - 1, Math.max(0, Math.ceil(q * s.length) - 1))];
+  return { n: s.length, p50: at(0.5), p95: at(0.95), max: s[s.length - 1] };
+};
+const fmt = (ms) => (ms === undefined ? '–' : ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`);
+function record(action, samples, note = '') {
+  if (!samples.length) return rows.push({ action, n: 0, note: note || 'not measured' });
+  rows.push({ action, ...stat(samples), note });
+}
+
+async function api(method, path, body, token) {
+  const res = await fetch(API + '/v1' + path, {
+    method,
+    headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  if (res.status === 429) throw new Error(`the API rate-limited the measurement (${method} ${path}); start it with COMPARE_RATE_LIMIT_MAX=1000 RATE_LIMIT_MAX=1000`);
+  return { status: res.status, json: text ? JSON.parse(text) : null };
+}
+async function timed(fn) {
+  const t = performance.now();
+  const r = await fn();
+  return [performance.now() - t, r];
+}
+
+async function measureApi() {
+  const health = await api('GET', '/health');
+  const expected = MODE === 'real' ? 'priceil' : 'mock';
+  if (health.json?.provider !== expected) {
+    console.error(`the API at ${API} runs provider "${health.json?.provider}", but --${MODE} needs "${expected}"`);
+    process.exit(2);
+  }
+  const { json: auth } = await api('POST', '/auth/anonymous', {});
+  const token = auth.token;
+
+  const search = [];
+  const productIds = [];
+  for (const q of QUERIES) {
+    const [ms, r] = await timed(() => api('GET', `/products/search?q=${encodeURIComponent(q)}&limit=10`, undefined, token));
+    search.push(ms);
+    const first = r.json?.items?.[0];
+    if (first) productIds.push(first.id);
+  }
+  record('API: product search (first query, may hit the source)', search, MODE === 'real' ? 'one sample per query; a cache miss calls PriceIL' : '');
+  if (!productIds.length) throw new Error('product search returned nothing; is the database set up?');
+
+  const places = (MODE === 'real' ? [...REAL_PLACES].sort(() => Math.random() - 0.5) : DEMO_PLACES).slice(0, UNCACHED_RUNS);
+  const body = ([lat, lng]) => ({ items: productIds.map((productId) => ({ productId, qty: 1 })), location: { lat, lng }, radiusKm: 3, preferences: { clubs: [], distanceWeight: 0.5 }, topN: 5 });
+
+  const uncached = [];
+  let requests = 0;
+  for (const p of places) {
+    const [ms, r] = await timed(() => api('POST', '/baskets/compare', body(p), token));
+    if (r.status !== 200) throw new Error(`compare failed: HTTP ${r.status} ${JSON.stringify(r.json?.error ?? {})}`);
+    uncached.push(ms);
+    requests += r.json.meta?.sourceCalls?.networkRequests ?? 0;
+  }
+  record(`API: compare, ${productIds.length} items, uncached (new area each run)`, uncached, MODE === 'real' ? `limited to ${UNCACHED_RUNS} runs; ${requests} PriceIL requests in total` : 'demo data: first compare per city');
+
+  const cached = [];
+  for (let i = 0; i < RUNS; i++) cached.push((await timed(() => api('POST', '/baskets/compare', body(places[0]), token)))[0]);
+  record(`API: compare, ${productIds.length} items, cached (same area again)`, cached);
+  return { productQuery: QUERIES[0], place: places[0] };
+}
+
+const lcpInit = () => {
+  window.__lcp = 0;
+  new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lcp = e.startTime; }).observe({ type: 'largest-contentful-paint', buffered: true });
+};
+
+/** waits until a comparison started by `trigger` has finished and its outcome is on screen */
+async function compareFromLocation(page, trigger) {
+  const t = performance.now();
+  const response = page.waitForResponse((r) => r.url().includes('/v1/baskets/compare'), { timeout: 180_000 });
+  await trigger();
+  await response;
+  await page.waitForSelector('[data-testid=progress]', { state: 'detached', timeout: 180_000 });
+  await page.waitForSelector('[data-testid=option-card], [data-testid=partial-banner], [data-testid=no-full-basket], [data-testid=nothing-found], [data-testid=no-stores-real], [data-testid=no-stores-demo], .notice.err', { timeout: 180_000 });
+  return performance.now() - t;
+}
+
+async function measureUi({ productQuery, place }) {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'he-IL', geolocation: { latitude: place[0], longitude: place[1] }, permissions: ['geolocation'] });
+  await ctx.addInitScript(lcpInit);
+  await ctx.route('**/tile.openstreetmap.org/**', (r) => r.fulfill({ status: 204, body: '' })); // map tiles are third-party and not ours to time
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(60_000);
+
+  // basket: add / remove (local actions)
+  const add = [];
+  const remove = [];
+  await page.goto(WEB + '/');
+  await page.fill('input[type=search]', productQuery);
+  await page.waitForSelector('ul.list li button:has-text("הוספה")');
+  for (let i = 0; i < RUNS; i++) {
+    let t = performance.now();
+    await page.click('ul.list li button:has-text("הוספה") >> nth=0');
+    await page.waitForSelector('button[aria-label^="הסר"]');
+    add.push(performance.now() - t);
+    t = performance.now();
+    await page.click('button[aria-label^="הסר"] >> nth=0');
+    await page.waitForSelector('button[aria-label^="הסר"]', { state: 'detached' });
+    remove.push(performance.now() - t);
+  }
+  record('UI: add product to basket (tap → line shown)', add);
+  record('UI: remove product (tap → line gone)', remove);
+
+  // build the measuring basket
+  for (const q of QUERIES) {
+    await page.fill('input[type=search]', q);
+    await page.waitForSelector('ul.list li button:has-text("הוספה"), ul.list li button:has-text("בסל")');
+    const btn = page.locator('ul.list li button:has-text("הוספה")').first();
+    if (await btn.count()) await btn.click();
+  }
+
+  // location: tap "use my location" → selected
+  const loc = [];
+  await page.goto(WEB + '/location');
+  for (let i = 0; i < RUNS; i++) {
+    const t = performance.now();
+    await page.click('button:has-text("השתמשו במיקום שלי")');
+    await page.waitForSelector('text=מיקום נבחר');
+    loc.push(performance.now() - t);
+  }
+  record('UI: set location with GPS (tap → selected)', loc, 'browser geolocation is emulated');
+
+  // radius change + compare → results on screen
+  const radius = [];
+  for (let i = 0; i < UI_COMPARE_RUNS; i++) {
+    await page.goto(WEB + '/location');
+    await page.waitForSelector('text=מיקום נבחר');
+    await page.locator('input[type=range]').first().fill(String(4 + (i % 2) * 2));
+    radius.push(await compareFromLocation(page, () => page.click('button:has-text("השוואת חנויות")')));
+  }
+  record('UI: change radius + compare (tap → results shown)', radius, MODE === 'real' ? `limited to ${UI_COMPARE_RUNS} runs` : '');
+
+  // club toggle + compare (clubs exist only in demo data)
+  const club = [];
+  if (MODE === 'demo') {
+    for (let i = 0; i < UI_COMPARE_RUNS; i++) {
+      await page.goto(WEB + '/location');
+      const box = page.locator('label:has(input[type=checkbox])').filter({ hasText: 'מועדון' }).first().locator('input');
+      await box.waitFor();
+      await box.setChecked(i % 2 === 0);
+      club.push(await compareFromLocation(page, () => page.click('button:has-text("השוואת חנויות")')));
+    }
+  }
+  record('UI: toggle a loyalty club + compare (tap → results shown)', club, MODE === 'real' ? 'n/a: the real data source has no clubs' : '');
+
+  // compare again from the results page ("רענון"): same area, so the source answers from cache
+  const refresh = [];
+  await page.goto(WEB + '/results');
+  for (let i = 0; i < RUNS; i++) refresh.push(await compareFromLocation(page, () => page.click('button:has-text("רענון")')));
+  record('UI: compare again, cached (tap "רענון" → results shown)', refresh);
+
+  // page loads (largest contentful paint), with the state built above in localStorage
+  for (const [route, label] of [['/', 'basket'], ['/location', 'location'], ['/results', 'results (saved result)'], ['/store/0', 'store detail'], ['/account', 'account']]) {
+    const lcp = [];
+    for (let i = 0; i < RUNS; i++) {
+      await page.goto(WEB + route, { waitUntil: 'load' });
+      await page.waitForTimeout(300);
+      lcp.push(await page.evaluate(() => window.__lcp || performance.getEntriesByType('navigation')[0].loadEventEnd));
+    }
+    record(`Page load ${route} — ${label} (LCP)`, lcp);
+  }
+  await browser.close();
+}
+
+const started = new Date();
+const ctx = await measureApi();
+await measureUi(ctx);
+
+const header = `Measured ${started.toISOString().slice(0, 16).replace('T', ' ')} UTC, mode --${MODE}, API ${API}, web ${WEB}, ${RUNS} runs per action unless noted.`;
+const table = [
+  '| Action | n | p50 | p95 | max | Notes |',
+  '|---|---|---|---|---|---|',
+  ...rows.map((r) => `| ${r.action} | ${r.n} | ${fmt(r.p50)} | ${fmt(r.p95)} | ${fmt(r.max)} | ${r.note} |`),
+].join('\n');
+console.log(header + '\n\n' + table);
+if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ mode: MODE, started, api: API, web: WEB, rows }, null, 2));
