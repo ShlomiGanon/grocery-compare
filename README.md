@@ -193,20 +193,33 @@ The most important ones:
 
 ## Performance (measured)
 
-Baseline from [docs/SYSTEM_DISCOVERY_REPORT.md](docs/SYSTEM_DISCOVERY_REPORT.md) (2026-12-01, local Windows machine). From Phase 1 on,
-numbers come from `apps/e2e/scripts/measure.mjs`.
+Measured with `apps/e2e/scripts/measure.mjs` (see the header of that file for how to run it) on a local Windows machine, against a
+production web build and an API started with `COMPARE_RATE_LIMIT_MAX=1000 RATE_LIMIT_MAX=1000`. Times are p50 / p95 (n in brackets).
+Real-data uncached comparisons are limited to 3 runs and UI comparisons to 2 (free PriceIL plan, 20 requests/minute), so their p95 is
+indicative only. Map tiles are not timed.
 
-| Action | Baseline v0.0.0 | Current | How measured |
-|---|---|---|---|
-| Compare, real data (PriceIL), cold | median 11.7 s; 25.0 s / 27.4 s for a 3-item basket; max 59.7 s | same | server log, 9 requests |
-| Compare, real data, cached | 17 ms | same | server log |
-| Compare, demo data, 3 / 10 / 24 items | p50 9.3 / 13.5 / 21.0 ms | same | API benchmark, n = 15 each |
-| Product search, real data | cache hit 17–46 ms; miss 2.1–4.4 s | same | server log |
-| Product search, demo data | p50 ≈ 2 ms | same | API benchmark |
-| Address search (Nominatim) | 68 ms – 2.9 s | same | server log |
-| Tap "compare" → result cards, demo, mobile | 138 ms (960 ms throttled: 4× CPU, 1.6 Mbps) | same | Playwright, production build |
-| Cold home page load, mobile (FCP / LCP) | 464 / 464 ms (864 ms throttled); 20 requests, 150 KB | same | Playwright, production build |
-| First-load JavaScript per route | 122–129 kB (+149 kB Leaflet on Results) | same | `next build` |
+Command: `pnpm measure -- --demo --api <api url> --web <web url>` (or `--real`).
+
+| Action | Baseline v0.0.0 — demo data | Baseline v0.0.0 — real data | Current | How measured |
+|---|---|---|---|---|
+| Product search (API) | 6 / 13 ms (3) | 2.24 / 2.34 s (3, cache miss) | same | measure.mjs |
+| Compare 3 items, uncached (API) | 30 / 56 ms (8) | **39.3 / 49.1 s** (3; 31 PriceIL requests) | same | measure.mjs |
+| Compare 3 items, cached (API) | 13 / 17 ms (10) | 14 / 16 ms (5) | same | measure.mjs |
+| Add product to basket (tap → line shown) | 59 / 157 ms (10) | 54 / 98 ms (5) | same | measure.mjs |
+| Remove product (tap → line gone) | 54 / 69 ms (10) | 58 / 61 ms (5) | same | measure.mjs |
+| Set location with GPS (tap → selected) | 67 / 151 ms (10) | 65 / 160 ms (5) | same | measure.mjs |
+| Change radius + compare (tap → results shown) | 157 / 269 ms (10) | 134 ms / **25.6 s** (2) | same | measure.mjs |
+| Toggle a loyalty club + compare | 144 / 186 ms (10) | n/a (no clubs in real data) | same | measure.mjs |
+| Compare again, cached (tap "רענון" → results) | 117 / 165 ms (10) | 144 / 213 ms (5) | same | measure.mjs |
+| Page load `/` (LCP) | 92 / 100 ms | 76 / 108 ms | same | measure.mjs |
+| Page load `/location` (LCP) | 100 / 120 ms | 88 / 108 ms | same | measure.mjs |
+| Page load `/results`, saved result (LCP) | 208 / 232 ms | 160 / 168 ms | same | measure.mjs |
+| Page load `/store/0` (LCP) | 184 / 288 ms | 136 / 160 ms | same | measure.mjs |
+| Page load `/account` (LCP) | 92 / 104 ms | 64 / 76 ms | same | measure.mjs |
+
+Earlier numbers from the system audit ([docs/SYSTEM_DISCOVERY_REPORT.md](docs/SYSTEM_DISCOVERY_REPORT.md)): real-data compare median 11.7 s,
+max 59.7 s (server log, 9 requests); cold home page on a throttled phone (4× CPU, 1.6 Mbps): LCP 864 ms; first-load JavaScript per
+route 122–129 kB (+149 kB Leaflet on Results).
 
 ## Feature status
 
