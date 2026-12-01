@@ -8,7 +8,7 @@ the preferences, and shows the result.
 Detailed technical reference (comparison rules, store placement, data-quality notes, every setting): [docs/TECHNICAL.md](docs/TECHNICAL.md).
 System audit this improvement plan is based on: [docs/SYSTEM_DISCOVERY_REPORT.md](docs/SYSTEM_DISCOVERY_REPORT.md).
 Out-of-scope items: [docs/BACKLOG.md](docs/BACKLOG.md). API error codes: [docs/ERROR_CODES.md](docs/ERROR_CODES.md).
-Screenshots of every page before the improvements: [screen shots/first version](<screen shots/first version/README.md>).
+Screenshots of every page before the improvements: [docs/screenshots/v0](docs/screenshots/v0/README.md).
 
 ## Status
 
@@ -156,7 +156,7 @@ apps/e2e        Playwright end-to-end tests
 apps/mobile     Plan for a future mobile app
 packages/shared Request/response schemas shared by the API and the website
 docs            TECHNICAL.md, SYSTEM_DISCOVERY_REPORT.md, ERROR_CODES.md, BACKLOG.md, openapi.json
-screen shots    screenshots of every page, one folder per version (first version = v0.0.0)
+docs/screenshots  screenshots of every page, one folder per version (v0 = the first version, v0.0.0)
 ```
 
 ## Environment variables
