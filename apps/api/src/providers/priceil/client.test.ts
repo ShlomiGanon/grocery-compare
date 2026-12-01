@@ -175,6 +175,32 @@ describe('PriceIlClient: caching and logging', () => {
     await expect(client.get('/x', opts)).rejects.toBeTruthy();
     expect(await client.get('/x', opts)).toBe(2);
   });
+  it('identical cacheable calls in flight share one request (a repeat comparison joins the pending breakdowns)', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let n = 0;
+    const c = clock();
+    const fake = fakePriceIl([() => ({ json: envelope(++n) })]);
+    const slowFetch = (async (...a: Parameters<typeof fetch>) => { await gate; return fake.fetchImpl(...a); }) as typeof fetch;
+    const client = new PriceIlClient({ baseUrl: 'https://api.priceil.dev', timeoutMs: 1000, maxRetries: 0, fetchImpl: slowFetch, sleep: c.sleep, now: c.now, cache: new LruCache() });
+    const opts = { cache: { key: 'total:704', ttl: 60 } };
+    const a = client.post('/basket/total', { storeId: 704 }, opts);
+    const b = client.post('/basket/total', { storeId: 704 }, opts);
+    release();
+    expect(await Promise.all([a, b])).toEqual([1, 1]);
+    expect(fake.calls).toHaveLength(1);
+  });
+  it('with rememberFailureMs a failed call fails at once until that time has passed, then is tried again', async () => {
+    let n = 0;
+    const { client, fake, c } = make({ cache: new LruCache(), maxRetries: 0 }, [() => (++n === 1 ? { status: 503, json: errorEnvelope(503, 'x') } : { json: envelope('ok') })]);
+    const opts = { cache: { key: 'total:9', ttl: 60 }, rememberFailureMs: 60_000 };
+    await expect(client.post('/basket/total', {}, opts)).rejects.toMatchObject({ status: 503 });
+    await expect(client.post('/basket/total', {}, opts)).rejects.toMatchObject({ status: 503 });
+    expect(fake.calls).toHaveLength(1); // the second call did not reach the network
+    c.advance(60_001);
+    expect(await client.post('/basket/total', {}, opts)).toBe('ok');
+    expect(fake.calls).toHaveLength(2);
+  });
   it('logs every call in English: endpoint, status, duration, cache; free text only as length + hash', async () => {
     const { client, sink } = make({ cache: new LruCache() }, [() => ({ json: envelope([]) })]);
     await client.get('/products/groups', { query: { q: 'חלב תנובה', limit: 40 }, cache: { key: 'a', ttl: 5 } });
