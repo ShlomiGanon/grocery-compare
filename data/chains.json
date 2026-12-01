@@ -1,6 +1,6 @@
 {
-  "description": "Chain registry keyed by the chain id in grocery.db (chains.id). name_he/name_en: display names; aliases: names matchChain() falls back to when the chain id is unknown (whole-word match on the store or chain name); major: large chain (named by the owner, or 30+ stores in grocery.db); color/color_on: brand colour and the text/icon colour on it (contrast >= 4.5:1), from docs/BRAND_ASSETS.md; logo: path under apps/web/public/logos/ once approved, else null (generic icon). demo: chain of the demo data source; same_as: the real chain whose brand fields it mirrors.",
-  "updated": "2026-12-01",
+  "description": "Chain registry keyed by the chain id in grocery.db (chains.id). name_he/name_en: display names; aliases: names matchChain() falls back to when the chain id is unknown (whole-word match on the store or chain name); major: large chain (named by the owner, or 30+ stores in grocery.db); color/color_on: primary brand colour and the text/icon colour on it; color2/color2_on: the second official colour (= color for a single-colour chain); every pair >= 4.5:1, sources in docs/BRAND_ASSETS.md; a value starting with -- is a design token (neutral chain); logo: path under apps/web/public/logos/ once approved, else null (generic icon). demo: chain of the demo data source; same_as: the real chain whose brand fields it mirrors.",
+  "updated": "2026-12-02",
   "chains": {
     "2222222": {
       "name_he": "קיטי מרקט",
@@ -9,6 +9,8 @@
       "major": false,
       "color": null,
       "color_on": null,
+      "color2": null,
+      "color2_on": null,
       "logo": null
     },
     "7290027600007": {
@@ -21,6 +23,8 @@
       "major": true,
       "color": "#D31242",
       "color_on": "#FFFFFF",
+      "color2": "#307AFF",
+      "color2_on": "#000000",
       "logo": null
     },
     "7290172900007": {
@@ -34,6 +38,8 @@
       "major": true,
       "color": "#DB0712",
       "color_on": "#FFFFFF",
+      "color2": "#16469D",
+      "color2_on": "#FFFFFF",
       "logo": null
     },
     "7290055700007": {
@@ -48,6 +54,8 @@
       "major": true,
       "color": "#005BAA",
       "color_on": "#FFFFFF",
+      "color2": "#CF1C40",
+      "color2_on": "#FFFFFF",
       "logo": null
     },
     "7290058140886": {
@@ -60,6 +68,8 @@
       "major": true,
       "color": "#1579F2",
       "color_on": "#000000",
+      "color2": "#E61E25",
+      "color2_on": "#FFFFFF",
       "logo": null
     },
     "7290058160839": {
@@ -73,6 +83,8 @@
       "major": true,
       "color": "#D31F26",
       "color_on": "#FFFFFF",
+      "color2": "#12151C",
+      "color2_on": "#FFFFFF",
       "logo": null
     },
     "7290058197699": {
@@ -85,6 +97,8 @@
       "major": true,
       "color": "#FFC92B",
       "color_on": "#000000",
+      "color2": "#000000",
+      "color2_on": "#FFFFFF",
       "logo": null
     },
     "7290058156016": {
@@ -97,6 +111,8 @@
       "major": true,
       "color": "#AF2535",
       "color_on": "#FFFFFF",
+      "color2": "#8ABD5B",
+      "color2_on": "#000000",
       "logo": null
     },
     "7290661400001": {
@@ -109,6 +125,8 @@
       "major": true,
       "color": "#0F9650",
       "color_on": "#000000",
+      "color2": "#FECF0A",
+      "color2_on": "#000000",
       "logo": null
     },
     "7290000000003": {
@@ -121,6 +139,8 @@
       "major": true,
       "color": "#B51F27",
       "color_on": "#FFFFFF",
+      "color2": "#B51F27",
+      "color2_on": "#FFFFFF",
       "logo": null
     },
     "7290696200003": {
@@ -133,6 +153,8 @@
       "major": true,
       "color": "#273B92",
       "color_on": "#FFFFFF",
+      "color2": "#F47D30",
+      "color2_on": "#000000",
       "logo": null
     },
     "7290873255550": {
@@ -145,6 +167,8 @@
       "major": true,
       "color": "#2F6637",
       "color_on": "#FFFFFF",
+      "color2": "#FAC002",
+      "color2_on": "#000000",
       "logo": null
     },
     "7290803800003": {
@@ -157,6 +181,8 @@
       "major": true,
       "color": "#E30613",
       "color_on": "#FFFFFF",
+      "color2": "#FFDD00",
+      "color2_on": "#000000",
       "logo": null
     },
     "7290058159628": {
@@ -170,6 +196,8 @@
       "major": true,
       "color": "#FFC20D",
       "color_on": "#000000",
+      "color2": "#3FAE49",
+      "color2_on": "#000000",
       "logo": null
     },
     "7290058173198": {
@@ -180,8 +208,10 @@
         "Zol uBegadol"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "--secondary-label",
+      "color_on": "--secondary-background",
+      "color2": "--secondary-label",
+      "color2_on": "--secondary-background",
       "logo": null
     },
     "7290058249350": {
@@ -194,6 +224,8 @@
       "major": true,
       "color": "#00C2E8",
       "color_on": "#000000",
+      "color2": "#00C2E8",
+      "color2_on": "#000000",
       "logo": null
     },
     "7290058108879": {
@@ -206,6 +238,8 @@
       "major": false,
       "color": null,
       "color_on": null,
+      "color2": null,
+      "color2_on": null,
       "logo": null
     },
     "7290785400000": {
@@ -218,6 +252,8 @@
       "major": true,
       "color": "#264298",
       "color_on": "#FFFFFF",
+      "color2": "#D2232A",
+      "color2_on": "#FFFFFF",
       "logo": null
     },
     "7290058177776": {
@@ -229,6 +265,8 @@
       "major": false,
       "color": null,
       "color_on": null,
+      "color2": null,
+      "color2_on": null,
       "logo": null
     },
     "7290103152017": {
@@ -241,6 +279,8 @@
       "major": true,
       "color": "#159DD7",
       "color_on": "#000000",
+      "color2": "#D3242B",
+      "color2_on": "#FFFFFF",
       "logo": null
     },
     "7290058134977": {
@@ -252,6 +292,8 @@
       "major": false,
       "color": null,
       "color_on": null,
+      "color2": null,
+      "color2_on": null,
       "logo": null
     },
     "7290058148776": {
@@ -263,6 +305,8 @@
       "major": false,
       "color": null,
       "color_on": null,
+      "color2": null,
+      "color2_on": null,
       "logo": null
     },
     "7290875100001": {
@@ -274,6 +318,8 @@
       "major": false,
       "color": null,
       "color_on": null,
+      "color2": null,
+      "color2_on": null,
       "logo": null
     },
     "7290639000004": {
@@ -287,6 +333,8 @@
       "major": false,
       "color": null,
       "color_on": null,
+      "color2": null,
+      "color2_on": null,
       "logo": null
     },
     "7290700100008": {
@@ -299,6 +347,8 @@
       "major": true,
       "color": "#EB2025",
       "color_on": "#000000",
+      "color2": "#004FA1",
+      "color2_on": "#FFFFFF",
       "logo": null
     },
     "7290526500006": {
@@ -310,6 +360,8 @@
       "major": false,
       "color": null,
       "color_on": null,
+      "color2": null,
+      "color2_on": null,
       "logo": null
     },
     "7291059100008": {
@@ -321,6 +373,8 @@
       "major": false,
       "color": null,
       "color_on": null,
+      "color2": null,
+      "color2_on": null,
       "logo": null
     },
     "7290058289400": {
@@ -333,6 +387,8 @@
       "major": false,
       "color": null,
       "color_on": null,
+      "color2": null,
+      "color2_on": null,
       "logo": null
     },
     "5144744100001": {
@@ -342,6 +398,8 @@
       "major": false,
       "color": null,
       "color_on": null,
+      "color2": null,
+      "color2_on": null,
       "logo": null
     },
     "5144744100002": {
@@ -351,6 +409,8 @@
       "major": false,
       "color": null,
       "color_on": null,
+      "color2": null,
+      "color2_on": null,
       "logo": null
     },
     "7290455000004": {
@@ -362,6 +422,8 @@
       "major": false,
       "color": null,
       "color_on": null,
+      "color2": null,
+      "color2_on": null,
       "logo": null
     },
     "mega": {
@@ -374,6 +436,8 @@
       "major": false,
       "color": null,
       "color_on": null,
+      "color2": null,
+      "color2_on": null,
       "logo": null,
       "demo": true
     },
@@ -384,6 +448,8 @@
       "major": true,
       "color": "#159DD7",
       "color_on": "#000000",
+      "color2": "#D3242B",
+      "color2_on": "#FFFFFF",
       "logo": null,
       "demo": true,
       "same_as": "7290103152017"
@@ -395,6 +461,8 @@
       "major": true,
       "color": "#1579F2",
       "color_on": "#000000",
+      "color2": "#E61E25",
+      "color2_on": "#FFFFFF",
       "logo": null,
       "demo": true,
       "same_as": "7290058140886"
@@ -406,6 +474,8 @@
       "major": true,
       "color": "#D31242",
       "color_on": "#FFFFFF",
+      "color2": "#307AFF",
+      "color2_on": "#000000",
       "logo": null,
       "demo": true,
       "same_as": "7290027600007"
@@ -417,6 +487,8 @@
       "major": true,
       "color": "#273B92",
       "color_on": "#FFFFFF",
+      "color2": "#F47D30",
+      "color2_on": "#000000",
       "logo": null,
       "demo": true,
       "same_as": "7290696200003"
@@ -428,6 +500,8 @@
       "major": true,
       "color": "#E30613",
       "color_on": "#FFFFFF",
+      "color2": "#FFDD00",
+      "color2_on": "#000000",
       "logo": null,
       "demo": true,
       "same_as": "7290803800003"

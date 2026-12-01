@@ -1,9 +1,14 @@
 # Brand assets
 
-Where each major chain's logo and brand colour come from, and what the chain's published terms say about using them. **No logo
+Where each major chain's logo and brand colours come from, and what the chain's published terms say about using them. **No logo
 has been downloaded.** A logo enters `apps/web/public/logos/` only after the owner approves that chain in this file; every other
 chain shows the generic shopping-cart icon (Lucide `shopping-cart`). Brand colours are stored in `data/chains.json`
-(`color`, `color_on`).
+(`color`, `color_on`, `color2`, `color2_on`).
+
+**Owner decision, 2026-12-02: no logos for now, for every chain.** No chain's terms grant permission, so nothing is downloaded until
+written consent or legal advice exists. Every chain shows the generic cart icon; the brand colours are kept. The logo pipeline stays
+in place (`logo: null` in `data/chains.json`, `matchChain()`, the 36 px icon container in the store row), so a logo can be added
+later by setting its path in `data/chains.json`. Backlog: "Chain logos: revisit with written permission or legal advice".
 
 Checked 2026-12-01 on each chain's own website. Logo files and SVG fills were inspected in memory only to read their colours.
 
@@ -26,6 +31,14 @@ Checked 2026-12-01 on each chain's own website. Logo files and SVG fills were in
   price-transparency files that chains must publish by law (via PriceIL), not their websites. Recorded so the owner is aware.
 
 ## Colours
+
+Each chain has two colours (owner decision, 2026-12-02): `color`, its primary brand colour, and `color2`, its second official
+colour, or `color` again for a single-colour chain. The store row's leading stripe shows both (two bands, one band when they are
+equal); the row tint and the chain name use `color` only. Zol uBegadol has no verified colour and is neutral: `color` = `color2` =
+the `--secondary-label` token (on `--secondary-background`). The owner accepted the primaries chosen below, including the three
+judgement calls (Mayan 2000 yellow, Good Pharm yellow, Rami Levy blue).
+
+### Primary colour
 
 `color_on` is white or black, whichever contrasts more with `color`; every pair is ≥ 4.5:1 (tested in
 `apps/api/src/test/chains.test.ts`). The last two columns are the contrast of the chain name drawn in `color` on the row
@@ -51,7 +64,30 @@ is drawn in `--label` instead (step 4).
 | Keshet Teamim | 7290785400000 | `#264298` | 68.5 % of logo pixels | `#FFFFFF` | 9.07 | 7.97 yes / 1.77 no |
 | Osher Ad | 7290103152017 | `#159DD7` | site CSS global colour; main logo colour | `#000000` | 6.84 | 2.82 no / 4.57 yes |
 | Hazi Hinam | 7290700100008 | `#EB2025` | red fill of the official logo SVG (9 paths; blue `#004FA1` on 4) | `#000000` | 4.77 | 3.89 no / 3.48 no |
-| Zol uBegadol | 7290058173198 | none | no official source (no website) | none | n/a | generic styling |
+| Zol uBegadol | 7290058173198 | `--secondary-label` | neutral: no official source (no website) | `--secondary-background` | 6.45 light / 7.69 dark | name in `--label` |
+
+### Second colour
+
+| Chain | `color2` | Source of the value | `color2_on` | Ratio |
+|---|---|---|---|---|
+| Shufersal | `#307AFF` | blue of the "שופרסל אונליין" shop logo (the corporate logo is red only) | `#000000` | 5.35 |
+| Super-Pharm | `#16469D` | 24 % of logo pixels (blue) | `#FFFFFF` | 8.76 |
+| Carrefour | `#CF1C40` | red, 7 uses in the site's override CSS | `#FFFFFF` | 5.39 |
+| Rami Levy | `#E61E25` | red of the header logo | `#FFFFFF` | 4.59 |
+| Netiv HaHesed | `#12151C` | site CSS `--ink` (the logo is red and black) | `#FFFFFF` | 18.26 |
+| Good Pharm | `#000000` | the logo (black) | `#FFFFFF` | 21.00 |
+| Super Sapir | `#8ABD5B` | logo green (pixel estimate; no CSS value) | `#000000` | 9.51 |
+| Machsanei HaShuk | `#FECF0A` | 28 % of logo pixels (yellow) | `#000000` | 14.14 |
+| City Market | `#B51F27` | single colour (= `color`) | `#FFFFFF` | 6.58 |
+| Victory | `#F47D30` | orange fill of the official logo SVG | `#000000` | 7.82 |
+| Tiv Taam | `#FAC002` | logo accent (yellow) | `#000000` | 12.61 |
+| Yochananof | `#FFDD00` | yellow fill of the inline logo SVG | `#000000` | 15.59 |
+| Mayan 2000 | `#3FAE49` | site CSS green (the logo green is ≈ `#40AE49`) | `#000000` | 7.36 |
+| Wolt Market | `#00C2E8` | single colour (= `color`) | `#000000` | 9.88 |
+| Keshet Teamim | `#D2232A` | logo accent (red) | `#FFFFFF` | 5.23 |
+| Osher Ad | `#D3242B` | site CSS global colour (red) | `#FFFFFF` | 5.18 |
+| Hazi Hinam | `#004FA1` | blue fill of the official logo SVG | `#FFFFFF` | 7.98 |
+| Zol uBegadol | `--secondary-label` | neutral (= `color`) | `--secondary-background` | 6.45 / 7.69 |
 
 The demo chains (`shufersal`, `rami_levy`, `victory`, `yochananof`, `osher_ad`) mirror their real chain; `mega` (demo only, no
 stores) has no colour.
@@ -232,7 +268,8 @@ terms.
 
 ## Approval
 
-For each chain the owner marks one of:
+Decided by the owner on 2026-12-02: **not approved for every chain** (no logos; generic icon; brand colours kept). For a later
+review, each chain can be marked one of:
 
 - **approved**: save the listed official file unaltered, as SVG where the chain serves one (Victory, Hazi Hinam, Yochananof's
   inline SVG), otherwise the served PNG with @2x/@3x variants only where the chain itself serves them;
@@ -241,21 +278,21 @@ For each chain the owner marks one of:
 
 | Chain | Decision |
 |---|---|
-| Shufersal | pending |
-| Super-Pharm | pending |
-| Carrefour | pending |
-| Rami Levy | pending |
-| Netiv HaHesed | pending |
-| Good Pharm | pending |
-| Super Sapir | pending |
-| Machsanei HaShuk | pending |
-| City Market | pending |
-| Victory | pending |
-| Tiv Taam | pending |
-| Yochananof | pending |
-| Mayan 2000 | pending |
-| Zol uBegadol | pending (proposed: no colour) |
-| Wolt Market | pending |
-| Keshet Teamim | pending |
-| Osher Ad | pending |
-| Hazi Hinam | pending |
+| Shufersal | not approved — generic icon, brand colours kept |
+| Super-Pharm | not approved — generic icon, brand colours kept |
+| Carrefour | not approved — generic icon, brand colours kept |
+| Rami Levy | not approved — generic icon, brand colours kept |
+| Netiv HaHesed | not approved — generic icon, brand colours kept |
+| Good Pharm | not approved — generic icon, brand colours kept |
+| Super Sapir | not approved — generic icon, brand colours kept |
+| Machsanei HaShuk | not approved — generic icon, brand colours kept |
+| City Market | not approved — generic icon, brand colours kept |
+| Victory | not approved — generic icon, brand colours kept |
+| Tiv Taam | not approved — generic icon, brand colours kept |
+| Yochananof | not approved — generic icon, brand colours kept |
+| Mayan 2000 | not approved — generic icon, brand colours kept |
+| Zol uBegadol | not approved — generic icon, brand colours kept (neutral) |
+| Wolt Market | not approved — generic icon, brand colours kept |
+| Keshet Teamim | not approved — generic icon, brand colours kept |
+| Osher Ad | not approved — generic icon, brand colours kept |
+| Hazi Hinam | not approved — generic icon, brand colours kept |

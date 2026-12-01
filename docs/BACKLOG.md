@@ -18,3 +18,4 @@ Out-of-scope items noted during the improvement phases. Each entry: date, origin
 | 2026-12-01 | Plan rev. 3 | Phase 10: club/promotion prices from the chains’ published price-transparency files (PromoFull, ClubId); Phase 11: evaluate the files as the regular-price source. |
 | 2026-12-01 | Phase 4 | ~~Re-run measure.mjs --real for v0.4.0 when PriceIL is healthy and replace the outage-time numbers (to be folded into Phase 5).~~ **Done in Phase 5:** re-measured with PriceIL healthy (v0.3.0 and v0.4.0, cold). |
 | 2026-12-01 | Phase 4 | **For Phase 6:** stores with missing items (the partial group) get a grey / hollow map pin, so they can be shown on the map without looking like a recommendation (today the map shows full-basket stores only). |
+| 2026-12-02 | Phase 6 | Chain logos: revisit with written permission or legal advice; sources and terms in docs/BRAND_ASSETS.md. |

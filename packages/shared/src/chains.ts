@@ -1,5 +1,23 @@
 import { z } from 'zod';
 
+/** #RRGGBB, or the name of a design token from docs/DESIGN_BRIEF.md (e.g. --secondary-label) */
+export const ChainColorSchema = z.string().regex(/^(#[0-9A-F]{6}|--[a-z][a-z0-9-]*)$/);
+
+/** light / dark values of the design tokens a chain colour may name (docs/DESIGN_BRIEF.md, Colour) */
+export const CHAIN_COLOR_TOKENS: Record<string, { light: string; dark: string }> = {
+  '--secondary-label': { light: '#5E5E63', dark: '#AEAEB2' },
+  '--secondary-background': { light: '#FFFFFF', dark: '#1C1C1E' },
+  '--label': { light: '#000000', dark: '#FFFFFF' },
+};
+
+/** a chain colour as #RRGGBB in the given appearance (tokens resolved; hex values are the same in both) */
+export function resolveChainColor(c: string, mode: 'light' | 'dark'): string {
+  if (!c.startsWith('--')) return c;
+  const t = CHAIN_COLOR_TOKENS[c];
+  if (!t) throw new Error(`unknown colour token ${c}`);
+  return t[mode];
+}
+
 /** One chain of data/chains.json (keyed by the chain id in grocery.db) */
 export const ChainEntrySchema = z.object({
   name_he: z.string().min(1),
@@ -7,9 +25,12 @@ export const ChainEntrySchema = z.object({
   /** names matchChain() falls back to when the chain id is unknown; whole-word match */
   aliases: z.array(z.string().min(1)),
   major: z.boolean(),
-  /** brand colour (#RRGGBB) and the text/icon colour on it; null = generic styling */
-  color: z.string().regex(/^#[0-9A-F]{6}$/).nullable(),
-  color_on: z.string().regex(/^#[0-9A-F]{6}$/).nullable(),
+  /** primary brand colour and the text/icon colour on it; null = generic styling; "--token" = a design token (neutral chain) */
+  color: ChainColorSchema.nullable(),
+  color_on: ChainColorSchema.nullable(),
+  /** the chain's second official colour and the colour on it; equal to color for a single-colour chain */
+  color2: ChainColorSchema.nullable(),
+  color2_on: ChainColorSchema.nullable(),
   /** path under apps/web/public/logos/ once the logo is approved; null = generic icon */
   logo: z.string().nullable(),
   /** a chain of the demo data source */
@@ -35,6 +56,8 @@ export interface ChainMatch {
   major: boolean;
   color: string | null;
   color_on: string | null;
+  color2: string | null;
+  color2_on: string | null;
   logo: string | null;
 }
 
@@ -63,7 +86,7 @@ function aliasIndex(registry: ChainRegistry) {
 }
 
 function fromEntry(id: string, c: ChainEntry, via: 'id' | 'alias'): ChainMatch {
-  return { id, via, name_he: c.name_he, name_en: c.name_en, major: c.major, color: c.color, color_on: c.color_on, logo: c.logo };
+  return { id, via, name_he: c.name_he, name_en: c.name_en, major: c.major, color: c.color, color_on: c.color_on, color2: c.color2, color2_on: c.color2_on, logo: c.logo };
 }
 
 /**
@@ -92,6 +115,8 @@ export function matchChain(
     major: false,
     color: null,
     color_on: null,
+    color2: null,
+    color2_on: null,
     logo: null,
   };
 }

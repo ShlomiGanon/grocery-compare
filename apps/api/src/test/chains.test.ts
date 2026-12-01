@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import { ChainRegistrySchema, contrastRatio, matchChain, normalizeChainText } from '@grocery/shared';
+import { CHAIN_REGISTRY, ChainRegistrySchema, contrastRatio, matchChain, normalizeChainText, resolveChainColor } from '@grocery/shared';
 
 const registry = ChainRegistrySchema.parse(JSON.parse(readFileSync(resolve(__dirname, '../../../../data/chains.json'), 'utf8')));
 const ids = Object.keys(registry.chains);
@@ -22,11 +22,30 @@ describe('chain registry (data/chains.json)', () => {
       }
   });
 
-  it('colours come in pairs with contrast >= 4.5:1', () => {
+  it('both colours come in pairs with contrast >= 4.5:1, in light and dark (tokens resolved)', () => {
     for (const [id, c] of Object.entries(registry.chains)) {
-      expect(c.color === null, `${id}: color and color_on are set together`).toBe(c.color_on === null);
-      if (c.color && c.color_on) expect(contrastRatio(c.color, c.color_on), id).toBeGreaterThanOrEqual(4.5);
+      for (const [col, on] of [['color', 'color_on'], ['color2', 'color2_on']] as const) {
+        expect(c[col] === null, `${id}: ${col} and ${on} are set together`).toBe(c[on] === null);
+        if (c[col] && c[on])
+          for (const mode of ['light', 'dark'] as const)
+            expect(contrastRatio(resolveChainColor(c[col]!, mode), resolveChainColor(c[on]!, mode)), `${id} ${col} ${mode}`).toBeGreaterThanOrEqual(4.5);
+      }
+      // a chain has both colours or neither
+      expect(c.color === null, `${id}: color and color2 are set together`).toBe(c.color2 === null);
     }
+  });
+
+  it('every major chain has both colours (Zol uBegadol: neutral tokens), and no logo is approved yet', () => {
+    for (const [id, c] of Object.entries(registry.chains)) {
+      if (c.major) expect(c.color, id).not.toBeNull();
+      expect(c.logo, id).toBeNull();
+    }
+    expect(registry.chains['7290058173198']).toMatchObject({ color: '--secondary-label', color2: '--secondary-label' });
+    expect(registry.chains['7290058140886']).toMatchObject({ color: '#1579F2', color2: '#E61E25' });
+  });
+
+  it('the web app reads the same registry (CHAIN_REGISTRY from @grocery/shared)', () => {
+    expect(CHAIN_REGISTRY).toEqual(registry);
   });
 
   it('a demo chain mirrors the brand fields of its real chain', () => {
@@ -34,7 +53,7 @@ describe('chain registry (data/chains.json)', () => {
       if (!c.same_as) continue;
       const real = registry.chains[c.same_as];
       expect(real, id).toBeDefined();
-      for (const k of ['name_he', 'name_en', 'major', 'color', 'color_on', 'logo'] as const) expect(c[k], `${id}.${k}`).toEqual(real![k]);
+      for (const k of ['name_he', 'name_en', 'major', 'color', 'color_on', 'color2', 'color2_on', 'logo'] as const) expect(c[k], `${id}.${k}`).toEqual(real![k]);
     }
   });
 
@@ -63,7 +82,7 @@ describe('matchChain', () => {
 
   it('returns generic (no colour, no logo) with the given name as the label', () => {
     expect(matchChain(registry, { chainId: 'x', chainName: 'מכולת השכונה' })).toEqual({
-      id: null, via: 'generic', name_he: 'מכולת השכונה', name_en: null, major: false, color: null, color_on: null, logo: null,
+      id: null, via: 'generic', name_he: 'מכולת השכונה', name_en: null, major: false, color: null, color_on: null, color2: null, color2_on: null, logo: null,
     });
     expect(matchChain(registry, {}).via).toBe('generic');
   });
