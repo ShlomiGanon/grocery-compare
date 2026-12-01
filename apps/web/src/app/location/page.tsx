@@ -7,7 +7,7 @@ import { errorText } from '@/lib/errors';
 import type { ClubsResponse, GeocodeResult, SettingsResponse } from '@/lib/types';
 
 export default function LocationPage() {
-  const { api, basket, location, radiusKm, clubs, distanceWeight, includeUnlocated, borrowedPriceRatio, update } = useAppState();
+  const { api, basket, location, radiusKm, clubs, distanceWeight, includeUnlocated, borrowedPriceRatio, rankingMode, last, update } = useAppState();
   const router = useRouter();
 
   const [address, setAddress] = useState('');
@@ -83,8 +83,9 @@ export default function LocationPage() {
     update({ clubs: clubs.includes(id) ? clubs.filter((c) => c !== id) : [...clubs, id] });
   }
 
+  // the first comparison is started here; after that the results follow every change by themselves (auto-refresh)
   function compare() {
-    router.push('/results?run=1');
+    router.push(last ? '/results' : '/results?run=1');
   }
 
   return (
@@ -180,6 +181,9 @@ export default function LocationPage() {
 
       <div className="card">
         <h2>מחיר מול מרחק</h2>
+        <p className="muted" style={{ marginTop: 0 }} data-testid="weight-mode-note">
+          {rankingMode === 'balanced' ? 'קובע את סדר התוצאות במצב "משוקלל".' : 'משפיע רק כשבוחרים בתוצאות את הסדר "משוקלל".'}
+        </p>
         <input
           type="range"
           min={0}
@@ -247,8 +251,9 @@ export default function LocationPage() {
       </div>
 
       {basket.length === 0 && <div className="notice warn">הסל ריק — חזרו למסך הראשי והוסיפו מוצרים.</div>}
+      {last && <p className="muted" data-testid="auto-refresh-note">התוצאות מתעדכנות אוטומטית לפי השינויים כאן.</p>}
       <button className="primary" disabled={!location || basket.length === 0} onClick={compare}>
-        השוואת חנויות
+        {last ? 'לתוצאות' : 'השוואת חנויות'}
       </button>
     </>
   );
