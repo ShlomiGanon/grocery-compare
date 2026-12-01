@@ -195,7 +195,8 @@ async function warm(page, radii) {
 /** waits until a comparison started by `trigger` has finished and its outcome is on screen */
 async function compareFromLocation(page, trigger) {
   const t = performance.now();
-  const response = page.waitForResponse((r) => r.url().includes('/v1/baskets/compare'), { timeout: 180_000 });
+  // the results page posts to /v1/baskets/compare, or streams from /v1/compare/stream when the server fetches prices live
+  const response = page.waitForResponse((r) => r.url().includes('/v1/baskets/compare') || r.url().includes('/v1/compare/stream'), { timeout: 180_000 });
   await trigger();
   await response;
   await page.waitForSelector('[data-testid=progress]', { state: 'detached', timeout: 180_000 });
