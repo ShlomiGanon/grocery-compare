@@ -71,6 +71,11 @@ Every value below is marked with where it comes from:
 - Body text is never smaller than Caption 2, 11 px (HIG Accessibility: minimum text size 11 pt on iOS); the default reading
   size is Body, 17 px (HIG Accessibility: default text size 17 pt).
 - Form fields use at least 16 px text so iOS Safari does not zoom on focus (Project; current inputs already do).
+- Weights: Regular (400) to Bold (700) only; no Ultralight, Thin or Light, which are hard to read at small sizes (HIG
+  Typography).
+- Every screen must still work with text enlarged to **200 %**: side-by-side items stack, single-line rows grow to several
+  lines instead of clipping, and text in scrolling areas is not truncated (HIG Accessibility: support text enlarged by at
+  least 200 %; HIG Typography, "Designing for Dynamic Type").
 
 ## Colour
 
@@ -115,11 +120,11 @@ both light and dark appearances; HIG Accessibility, Color):
 
 | HIG component | Web implementation | Rules |
 |---|---|---|
-| Navigation bar with large title | sticky `<header>` with the page title as an `<h1>` in `--text-large-title` under the bar; when the title scrolls away (IntersectionObserver), the bar shows it inline in `--text-headline` | Back control at the start edge (right in RTL) with a chevron pointing that way; bar background `--secondary-background` with a `--separator` hairline once content scrolls under it |
+| Navigation bar with large title | sticky `<header>` with the page title as an `<h1>` in `--text-large-title` under the bar; when the title scrolls away (IntersectionObserver), the bar shows it inline in `--text-headline` | Back control at the start edge (right in RTL) as a chevron symbol, not a text label; at most one primary bar action, at the end edge (left in RTL) (HIG Toolbars). Bar background `--secondary-background` with a `--separator` hairline once content scrolls under it: the web stand-in for the scroll edge effect. Liquid Glass (HIG Materials, iOS 26) is not imitated: a translucent blurred bar costs contrast and `backdrop-filter` performance on low-end Android (Project) |
 | Segmented control | `role="radiogroup"` of `role="radio"` buttons (the existing ranking-mode control) | 2–5 segments, equal widths, short labels; selected segment `--secondary-background` on a `--tertiary-fill` track; each segment ≥ 44 px high; arrow keys move the selection |
-| Grouped inset list | `<ul>` of rows in a `--secondary-background` block, 16 px from the screen edges, corner radius 12 px (Project); section header above in `--text-footnote`, `--secondary-label` | Rows ≥ 44 px; `--separator` hairlines inset to the text start; the whole row is the tap target |
+| Grouped inset list | `<ul>` of rows in a `--secondary-background` block, 16 px from the screen edges, corner radius 12 px (Project); section header above in `--text-footnote`, `--secondary-label` | Rows ≥ 44 px (`min-height`, growing with the text); `--separator` hairlines inset to the text start; the whole row is the tap target. A row that opens another view ends with a disclosure chevron at the end edge; in a list of options the chosen row shows a checkmark, other rows only flash `--tertiary-fill` when pressed (HIG Lists and tables) |
 | Sheet (bottom sheet) | `<dialog>` opened with `showModal()`, anchored to the bottom, top corners rounded, grabber bar at the top | For location and club settings. Closes with Escape, the backdrop, a close button and a downward drag; focus moves into the sheet and returns to the opener; content scrolls inside the sheet |
-| Buttons | pill buttons (`border-radius: 999px`); primary = `--tint` fill with `--on-tint` text; secondary = `--tertiary-fill` with `--tint` text | ≥ 44 px high; one primary action per screen |
+| Buttons | pill buttons (`border-radius: 999px`); primary = `--tint` fill with `--on-tint` text; secondary = `--tertiary-fill` with `--tint` text | ≥ 44 px high (HIG Buttons); every button has a pressed state (HIG Buttons); one primary (filled) button per screen (Project; the HIG allows one or two prominent buttons per view); a destructive action is never the primary button (HIG Buttons); labels start with a verb ("הוסף לסל") (HIG Buttons) |
 | Icons | **Lucide** (ISC licence) or **Phosphor** (MIT); one set across the app, chosen in Phase 6 | **No SF Symbols**: Apple's SF Symbols terms (linked from the HIG SF Symbols page) license them for interfaces of apps on Apple platforms, not the web. 20 px in rows, 24 px in bars; directional icons (chevrons, arrows) mirror in RTL; an icon-only button has an `aria-label` and a 44 px target |
 
 ## Motion
