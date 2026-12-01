@@ -51,12 +51,16 @@ describe('POST /v1/baskets/compare (MockPriceProvider)', () => {
   });
 
   it('returns ranked single-store options with full breakdown', async () => {
-    const res = await post(app, { items: basket(), location: TLV, radiusKm: 5, topN: 4 });
+    const res = await post(app, { items: basket(), location: TLV, radiusKm: 5, topN: 4, preferences: { rankingMode: 'balanced' } });
     expect(res.statusCode).toBe(200);
     const body: CompareResponse = res.json();
     expect(CompareResponseSchema.safeParse(body).success).toBe(true);
-    expect(body.options.length).toBeGreaterThan(1);
-    expect(body.options.length).toBeLessThanOrEqual(4);
+    const fullOpts = body.options.filter((o) => o.complete);
+    expect(fullOpts.length).toBeGreaterThan(1);
+    // topN applies to each group: at most 4 full-basket stores, then at most 4 with missing items
+    expect(fullOpts.length).toBeLessThanOrEqual(4);
+    expect(body.options.length - fullOpts.length).toBeLessThanOrEqual(4);
+    expect(body.meta.rankingMode).toBe('balanced');
     body.options.forEach((o, i) => {
       expect(o.rank).toBe(i + 1);
       expect(o).not.toHaveProperty('type');
@@ -67,7 +71,9 @@ describe('POST /v1/baskets/compare (MockPriceProvider)', () => {
       expect(o.finalTotal).toBeCloseTo(o.subtotal - o.savings, 2);
       expect(o.explanation.length).toBeGreaterThan(0);
       o.items.forEach((it) => expect(new Date(it.priceUpdatedAt).toString()).not.toBe('Invalid Date'));
-      if (i > 0) expect(o.score).toBeGreaterThanOrEqual(body.options[i - 1].score);
+      // balanced: score order within each group, and the full-basket group first
+      if (i > 0 && body.options[i - 1].complete === o.complete) expect(o.score).toBeGreaterThanOrEqual(body.options[i - 1].score);
+      if (i > 0) expect(body.options[i - 1].complete || !o.complete).toBe(true);
     });
     expect(body.meta.currency).toBe('ILS');
     expect(body.meta.vatIncluded).toBe(true);
@@ -88,11 +94,34 @@ describe('POST /v1/baskets/compare (MockPriceProvider)', () => {
 
   it('distance weight changes the ranking trade-off', async () => {
     const base = { items: basket(), location: TLV, radiusKm: 20, topN: 20 };
-    const price: CompareResponse = (await post(app, { ...base, preferences: { distanceWeight: 0 } })).json();
-    const dist: CompareResponse = (await post(app, { ...base, preferences: { distanceWeight: 1 } })).json();
-    const cheapest = [...price.options].sort((a, b) => a.finalTotal - b.finalTotal)[0];
+    const price: CompareResponse = (await post(app, { ...base, preferences: { rankingMode: 'balanced', distanceWeight: 0 } })).json();
+    const dist: CompareResponse = (await post(app, { ...base, preferences: { rankingMode: 'balanced', distanceWeight: 1 } })).json();
+    const cheapest = price.options.filter((o) => o.complete).sort((a, b) => a.finalTotal - b.finalTotal)[0];
     expect(price.options[0].finalTotal).toBeCloseTo(cheapest.finalTotal, 2);
     expect(dist.options[0].distanceKm).toBeLessThanOrEqual(price.options[0].distanceKm + 1e-9);
+  });
+
+  it('ranking modes: the request picks the order, the response echoes it; full baskets always first; cheapest is the default', async () => {
+    const base = { items: basket(), location: TLV, radiusKm: 20, topN: 20 };
+    const ask = async (rankingMode?: string): Promise<CompareResponse> => (await post(app, { ...base, ...(rankingMode ? { preferences: { rankingMode } } : {}) })).json();
+    const def = await ask();
+    expect(def.meta.rankingMode).toBe('cheapest');
+    const key = { cheapest: (o: any) => [o.finalTotal, o.distanceKm], nearest: (o: any) => [o.distanceKm, o.finalTotal], balanced: (o: any) => [o.score, o.finalTotal] } as const;
+    for (const mode of ['cheapest', 'nearest', 'balanced'] as const) {
+      const r = mode === 'cheapest' ? def : await ask(mode);
+      expect(r.meta.rankingMode).toBe(mode);
+      const full = r.options.filter((o) => o.complete);
+      expect(r.options.slice(0, full.length)).toEqual(full); // the full-basket group comes first
+      for (let i = 1; i < full.length; i++) {
+        const [a1, a2] = key[mode](full[i - 1]);
+        const [b1, b2] = key[mode](full[i]);
+        expect(a1 < b1 || (a1 === b1 && a2 <= b2)).toBe(true);
+      }
+      for (const o of r.options) expect(o.comparisonLine).toMatch(/מהזול ביותר|הזול ביותר|הסכום החלקי הנמוך ביותר/);
+    }
+    // the same request twice gives the same order (deterministic)
+    expect((await ask('nearest')).options.map((o) => o.store.id)).toEqual((await ask('nearest')).options.map((o) => o.store.id));
+    expect((await post(app, { ...base, preferences: { rankingMode: 'fastest' } })).statusCode).toBe(400);
   });
 
   it('round-trip distance is used in the distance cost', async () => {
@@ -146,18 +175,29 @@ describe('partial failures', () => {
 });
 
 describe('full basket only', () => {
-  it('every option carries every basket item; stores lacking an item are excluded and counted', async () => {
+  it('every full-basket option carries every basket item; stores lacking an item come after them, marked, and are counted', async () => {
     const { app, close } = await setup();
     // a basket of many staples: the mock drops ~6% of items per store, so some stores lack at least one
     const names = ['חלב 3%', 'חלב 1%', 'יוגורט', "קוטג'", 'שמנת', 'אורז', 'פסטה', 'קמח', 'סוכר', 'קולה', 'מיץ', 'חמאה'];
     const items = await Promise.all(names.map(async (n) => ({ productId: await pid(app, n), qty: 1 })));
     const body: CompareResponse = (await post(app, { items, location: TLV, radiusKm: 30, topN: 20 })).json();
-    expect(body.options.length).toBeGreaterThan(0);
-    for (const o of body.options) {
+    const fullOpts = body.options.filter((o) => o.complete);
+    const partial = body.options.filter((o) => !o.complete);
+    expect(fullOpts.length).toBeGreaterThan(0);
+    for (const o of fullOpts) {
       expect(o).not.toHaveProperty('missing');
+      expect(o.missingItems).toEqual([]);
       expect(new Set(o.items.map((i) => i.productId))).toEqual(new Set(items.map((i) => i.productId))); // the whole basket, nothing substituted
     }
-    expect(body.meta.fullBasket.completeStores).toBe(body.options.length);
+    // stores with missing items: after every full-basket store, priced on what they carry, nothing substituted
+    expect(partial.length).toBeGreaterThan(0);
+    expect(body.options.slice(0, fullOpts.length).every((o) => o.complete)).toBe(true);
+    for (const o of partial) {
+      expect(o.basketItemCount).toBe(items.length);
+      expect(o.items.length + o.missingItems.length).toBe(items.length);
+      expect(o.items.some((i) => o.missingItems.some((m) => m.productId === i.productId))).toBe(false);
+    }
+    expect(body.meta.fullBasket.completeStores).toBe(fullOpts.length);
     expect(body.meta.fullBasket.excludedIncomplete).toBeGreaterThan(0);
     expect(body.meta.fullBasket.checkedStores).toBe(body.meta.fullBasket.completeStores + body.meta.fullBasket.excludedIncomplete);
     expect(body.meta.fullBasket.blockers.length).toBeGreaterThan(0);

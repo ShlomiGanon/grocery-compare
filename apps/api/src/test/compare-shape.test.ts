@@ -121,13 +121,24 @@ describe('compare response shape: PriceIL provider', () => {
     await app.close();
   });
 
-  it('no store carries the whole basket (no options)', async () => {
+  it('no store carries the whole basket: no full-basket option, the partial stores are listed and marked', async () => {
     const { app, req } = await priceilCompare({ 1: [101], 2: [102] });
     const body = expectFull(await req());
-    expect(body.options).toEqual([]);
+    expect(body.options.filter((o: any) => o.complete)).toEqual([]);
+    expect(body.options.map((o: any) => [o.complete, o.missingItems.length, o.basketItemCount])).toEqual([[false, 1, 2], [false, 1, 2]]);
     expect(body.meta.fullBasket).toMatchObject({ completeStores: 0, checkedStores: 2 });
     expect(body.meta.fullBasket.blockers).toHaveLength(2);
     expect(body.meta.notFoundNearby).toEqual([]);
+    await app.close();
+  });
+
+  it('SHOW_PARTIAL_STORES=false: only full-basket stores are listed (no options when none has the whole basket)', async () => {
+    const { app, req } = await priceilCompare({ 1: [101], 2: [102] }, { env: { SHOW_PARTIAL_STORES: 'false' } });
+    const body = expectFull(await req());
+    expect(body.options).toEqual([]);
+    expect(body.meta.partialStoresShown).toBe(false);
+    expect(body.meta.fullBasket).toMatchObject({ completeStores: 0, checkedStores: 2, excludedIncomplete: 2 });
+    expect((await app.inject({ url: '/v1/settings' })).json().compare.showPartialStores).toBe(false);
     await app.close();
   });
 
@@ -264,7 +275,7 @@ describe('compare time budget: partial results instead of an endless wait', () =
 
   it('the budget is published in GET /v1/settings for clients to size their timeout', async () => {
     const { app } = await priceilCompare({ 1: [101, 102] }, { env: BUDGET });
-    expect((await app.inject({ url: '/v1/settings' })).json().compare).toEqual({ budgetMs: 1000, streaming: true }); // PriceIL: prices are fetched live
+    expect((await app.inject({ url: '/v1/settings' })).json().compare).toMatchObject({ budgetMs: 1000, streaming: true }); // PriceIL: prices are fetched live
     await app.close();
   });
 });

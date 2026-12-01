@@ -96,6 +96,11 @@ export const SettingsResponseSchema = z.object({
     budgetMs: z.number().int(),
     /** true when prices are fetched live (real data): GET /v1/compare/stream then shows stores as they arrive */
     streaming: z.boolean().default(false),
+    /** stores with missing items are listed after every full-basket store (SHOW_PARTIAL_STORES) */
+    showPartialStores: z.boolean().default(true),
+    /** the ranking modes a comparison accepts (preferences.rankingMode) and the default one */
+    rankingModes: z.array(z.enum(['cheapest', 'nearest', 'balanced'])).default(['cheapest', 'nearest', 'balanced']),
+    defaultRankingMode: z.enum(['cheapest', 'nearest', 'balanced']).default('cheapest'),
   }),
 });
 export type SettingsResponse = z.infer<typeof SettingsResponseSchema>;

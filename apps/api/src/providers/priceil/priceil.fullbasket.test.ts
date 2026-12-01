@@ -4,6 +4,11 @@ import { envelope } from './fake-priceil';
 import { appFor, PT, searchProduct, setup } from './priceil-test-helpers';
 import { dropImplausibleBorrowed } from '../../compare/service';
 
+/** the full-basket group of a compare response (stores with missing items are listed after it, complete: false) */
+const full = (body: any): any[] => body.options.filter((o: any) => o.complete);
+/** the partial group, in order */
+const partialOf = (body: any): any[] => body.options.filter((o: any) => !o.complete);
+
 /** two products, a few stores: each store has some of them (exact barcode, by name, or borrowed from the chain) */
 const GROUPS: Record<number, string> = { 101: 'שמן קנולה', 102: 'סוכר לבן' };
 const barcode = (g: number) => `729000${g}001`;
@@ -79,27 +84,34 @@ async function run(w: ReturnType<typeof world>, cfg: Record<number, StoreCfg>, o
   return { body, ids: { oil: oil.id, sugar: sugar.id } };
 }
 
-describe('only stores that carry the WHOLE basket are recommended', () => {
-  it('a cheaper store with one missing item never appears', async () => {
+describe('stores that carry the WHOLE basket come first; stores with missing items only after them', () => {
+  it('a cheaper store with one missing item is never recommended above a full basket: it is listed after it, marked partial', async () => {
     const cfg: Record<number, StoreCfg> = {
       1: { km: 1, items: { 101: { price: 3 } } }, // super cheap, but no sugar
       2: { km: 2, items: { 101: { price: 12 }, 102: { price: 8 } } }, // dearer, has everything
     };
     const { body } = await run(world(cfg), cfg);
-    expect(body.options.map((o: any) => o.store.id)).toEqual(['2']);
-    expect(body.options[0]).not.toHaveProperty('missing');
+    expect(full(body).map((o: any) => o.store.id)).toEqual(['2']);
+    expect(full(body)[0]).not.toHaveProperty('missing');
+    // the cheaper store is listed after every full-basket store, with what it lacks and a partial total
+    expect(body.options.map((o: any) => [o.store.id, o.complete])).toEqual([['2', true], ['1', false]]);
+    expect(partialOf(body)[0]).toMatchObject({ rank: 2, basketItemCount: 2, missingItems: [{ nameHe: GROUPS[102] }], finalTotal: 3 });
+    expect(partialOf(body)[0].relative).toMatchObject({ sameItemsOnly: true, totalDiff: -9 }); // 3 vs 12 for the oil both carry
+    expect(body.meta.partialStoresShown).toBe(true);
     expect(body.meta.fullBasket).toMatchObject({ candidateStores: 2, checkedStores: 2, completeStores: 1, excludedIncomplete: 1 });
     expect(body.meta.fullBasket.blockers).toMatchObject([{ nameHe: GROUPS[102], missingInStores: 1, checkedStores: 2 }]);
   });
 
-  it('no store has the full basket: no options, and the blockers name each item with in how many checked stores it is missing', async () => {
+  it('no store has the full basket: no full-basket option, the blockers name each item, the partial stores are listed', async () => {
     const cfg: Record<number, StoreCfg> = {
       1: { km: 1, items: { 102: { price: 8 } } }, // no oil
       2: { km: 2, items: { 102: { price: 9 } } }, // no oil
       3: { km: 3, items: { 101: { price: 12 } } }, // no sugar
     };
     const { body } = await run(world(cfg), cfg);
-    expect(body.options).toEqual([]);
+    expect(full(body)).toEqual([]);
+    // fewest missing items first: each lacks one item here, so the cheapest-mode order (total, then distance) decides
+    expect(partialOf(body).map((o: any) => o.store.id)).toEqual(['1', '2', '3']);
     expect(body.meta.noStoresInRange).toBe(false);
     expect(body.meta.notFoundNearby).toEqual([]); // each item exists somewhere nearby: the problem is the combination
     expect(body.meta.fullBasket).toMatchObject({ candidateStores: 3, checkedStores: 3, completeStores: 0, excludedIncomplete: 3 });
@@ -116,15 +128,15 @@ describe('only stores that carry the WHOLE basket are recommended', () => {
     };
     const { body, ids } = await run(world(cfg), cfg);
     expect(body.meta.notFoundNearby).toEqual([{ productId: ids.sugar, nameHe: GROUPS[102] }]);
-    expect(body.options.map((o: any) => o.store.id)).toEqual(['2', '1']);
-    for (const o of body.options) expect(o.items.map((i: any) => i.productId)).toEqual([ids.oil]);
+    expect(full(body).map((o: any) => o.store.id)).toEqual(['2', '1']);
+    for (const o of full(body)) expect(o.items.map((i: any) => i.productId)).toEqual([ids.oil]);
     expect(body.meta.fullBasket.blockers).toEqual([]);
   });
 
   it('nothing in range sells any of it: everything is "not found nearby" and there are no options', async () => {
     const cfg: Record<number, StoreCfg> = { 1: { km: 50, items: { 101: { price: 12 }, 102: { price: 8 } } } }; // far outside the radius
     const { body } = await run(world(cfg), cfg, { radiusKm: 5 });
-    expect(body.options).toEqual([]);
+    expect(full(body)).toEqual([]);
     expect(body.meta.candidateStores).toBe(0);
   });
 });
@@ -136,14 +148,14 @@ describe('CHAIN_FALLBACK_COUNTS_AS_FOUND', () => {
   };
   it('true (default): a borrowed price counts as found and is marked as such', async () => {
     const { body, ids } = await run(world(cfg), cfg);
-    expect(body.options.map((o: any) => o.store.id)).toEqual(['1', '2']);
-    const first = body.options[0].items.find((i: any) => i.productId === ids.sugar);
+    expect(full(body).map((o: any) => o.store.id)).toEqual(['1', '2']);
+    const first = full(body)[0].items.find((i: any) => i.productId === ids.sugar);
     expect(first).toMatchObject({ priceSource: 'chain', unitPrice: 7, match: null });
-    expect(body.options[0].unreliableItemCount).toBe(1);
+    expect(full(body)[0].unreliableItemCount).toBe(1);
   });
   it('false: it counts as missing, so that store is excluded', async () => {
     const { body } = await run(world(cfg, { CHAIN_FALLBACK_COUNTS_AS_FOUND: 'false' }), cfg);
-    expect(body.options.map((o: any) => o.store.id)).toEqual(['2']);
+    expect(full(body).map((o: any) => o.store.id)).toEqual(['2']);
     expect(body.meta.fullBasket).toMatchObject({ checkedStores: 2, completeStores: 1, excludedIncomplete: 1 });
     expect(body.meta.fullBasket.blockers).toMatchObject([{ nameHe: GROUPS[102], missingInStores: 1 }]);
   });
@@ -151,8 +163,8 @@ describe('CHAIN_FALLBACK_COUNTS_AS_FOUND', () => {
     const only: Record<number, StoreCfg> = { 1: { km: 1, items: { 101: { price: 10 }, 102: { price: 7, fallback: 'chain' } } }, 2: { km: 2, items: { 101: { price: 11 }, 102: { price: 9, fallback: 'chain' } } } };
     const { body, ids } = await run(world(only, { CHAIN_FALLBACK_COUNTS_AS_FOUND: 'false' }), only);
     expect(body.meta.notFoundNearby.map((n: any) => n.nameHe)).toEqual([GROUPS[102]]);
-    expect(body.options.map((o: any) => o.store.id)).toEqual(['1', '2']);
-    for (const o of body.options) expect(o.items.map((i: any) => i.productId)).toEqual([ids.oil]);
+    expect(full(body).map((o: any) => o.store.id)).toEqual(['1', '2']);
+    for (const o of full(body)) expect(o.items.map((i: any) => i.productId)).toEqual([ids.oil]);
   });
 });
 
@@ -164,17 +176,17 @@ describe('PRICEIL_MAX_BORROWED_SHARE: a store whose basket is mostly borrowed fr
   };
   it('default 0.5: an all-borrowed basket is excluded, a half-borrowed one still counts', async () => {
     const { body } = await run(world(cfg), cfg);
-    expect(body.options.map((o: any) => o.store.id)).toEqual(['2', '3']);
+    expect(full(body).map((o: any) => o.store.id)).toEqual(['2', '3']);
     expect(body.meta.fullBasket).toMatchObject({ checkedStores: 3, completeStores: 2, excludedIncomplete: 1 });
   });
   it('0: any borrowed line counts as missing', async () => {
     const { body } = await run(world(cfg, { PRICEIL_MAX_BORROWED_SHARE: '0' }), cfg);
-    expect(body.options.map((o: any) => o.store.id)).toEqual(['3']);
+    expect(full(body).map((o: any) => o.store.id)).toEqual(['3']);
   });
   it('1: no cap, the all-borrowed store ranks first on price', async () => {
     const { body } = await run(world(cfg, { PRICEIL_MAX_BORROWED_SHARE: '1' }), cfg);
-    expect(body.options.map((o: any) => o.store.id)).toEqual(['1', '2', '3']);
-    expect(body.options[0].unreliableItemCount).toBe(2);
+    expect(full(body).map((o: any) => o.store.id)).toEqual(['1', '2', '3']);
+    expect(full(body)[0].unreliableItemCount).toBe(2);
   });
 });
 
@@ -188,11 +200,11 @@ describe('PRICEIL_MAX_BORROWED_PRICE_RATIO: a borrowed price far above what the 
   };
   it('default 3x the median of the own prices: store 1 is excluded, the plausible borrowed price of store 4 stays', async () => {
     const { body } = await run(world(cfg), cfg);
-    expect(body.options.map((o: any) => o.store.id).sort()).toEqual(['2', '3', '4']);
+    expect(full(body).map((o: any) => o.store.id).sort()).toEqual(['2', '3', '4']);
   });
   it('0 turns the check off', async () => {
     const { body } = await run(world(cfg, { PRICEIL_MAX_BORROWED_PRICE_RATIO: '0' }), cfg);
-    expect(body.options.map((o: any) => o.store.id).sort()).toEqual(['1', '2', '3', '4']);
+    expect(full(body).map((o: any) => o.store.id).sort()).toEqual(['1', '2', '3', '4']);
   });
   it('needs at least 2 own prices to compare with; name-matched prices count as own prices', () => {
     const m = (price: number, fallback: string | null) => new Map([['p', { price, fallback }]]);
@@ -215,7 +227,7 @@ describe('stores with no known location (preferences.includeUnlocated)', () => {
   it('off (default): never priced, never shown', async () => {
     const w = world(cfg);
     const { body } = await run(w, cfg);
-    expect(body.options.map((o: any) => o.store.id)).toEqual(['1', '2']);
+    expect(full(body).map((o: any) => o.store.id)).toEqual(['1', '2']);
     expect(body.unlocatedOptions).toEqual([]);
     expect(w.calls.totals.filter((id) => id >= 7)).toEqual([]);
     expect(body.meta.unlocatedStores).toEqual({ requested: false, candidates: 0, checked: 0, complete: 0 });
@@ -224,7 +236,7 @@ describe('stores with no known location (preferences.includeUnlocated)', () => {
   it('on: only chains with a branch in range, in a separate list ranked by price, never the main recommendation', async () => {
     const w = world(cfg);
     const { body } = await run(w, cfg, { preferences: { includeUnlocated: true } });
-    expect(body.options.map((o: any) => o.store.id)).toEqual(['1', '2']); // the main ranking is unchanged
+    expect(full(body).map((o: any) => o.store.id)).toEqual(['1', '2']); // the main ranking is unchanged
     expect(body.unlocatedOptions.map((o: any) => [o.rank, o.store.id, o.finalTotal])).toEqual([[1, '7', 11], [2, '8', 16]]);
     for (const o of body.unlocatedOptions) {
       expect(o).toMatchObject({ distanceKm: null, store: { location: null, locationPrecision: 'unknown' }, scoreBreakdown: { distanceCost: 0, roundTripKm: 0 } });
@@ -271,12 +283,12 @@ describe('borrowed-price ratio chosen by the user (preferences.borrowedPriceRati
   };
   it('omitted: the configured default (3) is used and reported', async () => {
     const { body } = await run(world(cfg), cfg);
-    expect(body.options.map((o: any) => o.store.id).sort()).toEqual(['2', '3']);
+    expect(full(body).map((o: any) => o.store.id).sort()).toEqual(['2', '3']);
     expect(body.meta.borrowedPriceRatio).toBe(3);
   });
   it('a looser ratio the user chose keeps the borrowed price', async () => {
     const { body } = await run(world(cfg), cfg, { preferences: { borrowedPriceRatio: 6 } });
-    expect(body.options.map((o: any) => o.store.id).sort()).toEqual(['1', '2', '3']);
+    expect(full(body).map((o: any) => o.store.id).sort()).toEqual(['1', '2', '3']);
     expect(body.meta.borrowedPriceRatio).toBe(6);
   });
   it('outside the range configured in the environment: 400, nothing is compared', async () => {
@@ -301,7 +313,7 @@ describe('candidate search within a call budget', () => {
     const w = world(cfg, { PRICEIL_TOP_CANDIDATES: '3' });
     const { body } = await run(w, cfg);
     expect(w.calls.totals.sort()).toEqual([2, 4, 5]); // 1 and 3 (compare lists sugar as missing) were not requested
-    expect(body.options.map((o: any) => o.store.id).sort()).toEqual(['2', '4', '5']);
+    expect(full(body).map((o: any) => o.store.id).sort()).toEqual(['2', '4', '5']);
     expect(body.meta.sourceCalls).toMatchObject({ compare: 1, totals: 3 });
   });
 
@@ -309,7 +321,7 @@ describe('candidate search within a call budget', () => {
     const w = world(cfg, { PRICEIL_TOP_CANDIDATES: '5', PRICEIL_MAX_TOTAL_CALLS: '4' });
     const { body } = await run(w, cfg);
     expect(w.calls.totals).toHaveLength(4); // budget hit before 5 full-basket stores were found
-    expect(body.options).toHaveLength(4);
+    expect(full(body)).toHaveLength(4);
     expect(body.meta.sourceCalls.totals).toBe(4);
   });
 
@@ -317,7 +329,7 @@ describe('candidate search within a call budget', () => {
     const w = world(cfg, { PRICEIL_TOP_CANDIDATES: '10', PRICEIL_MAX_TOTAL_CALLS: '10' });
     const { body } = await run(w, cfg);
     expect(w.calls.totals.sort()).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(body.options).toHaveLength(4);
+    expect(full(body)).toHaveLength(4);
     expect(body.meta.fullBasket).toMatchObject({ checkedStores: 6, completeStores: 4, excludedIncomplete: 2 });
   });
 
@@ -329,13 +341,13 @@ describe('candidate search within a call budget', () => {
     const w = world(byName, { PRICEIL_TOP_CANDIDATES: '5' });
     const { body } = await run(w, byName);
     expect(w.calls.totals).toEqual(expect.arrayContaining([1, 2]));
-    expect(body.options.map((o: any) => o.store.id).sort()).toEqual(['1', '2']);
-    expect(body.options.find((o: any) => o.store.id === '1').items.find((i: any) => i.priceSource === 'name')).toBeTruthy();
+    expect(full(body).map((o: any) => o.store.id).sort()).toEqual(['1', '2']);
+    expect(full(body).find((o: any) => o.store.id === '1').items.find((i: any) => i.priceSource === 'name')).toBeTruthy();
 
     const trust = world(byName, { PRICEIL_TOP_CANDIDATES: '5', PRICEIL_TRUST_COMPARE_MISSING: 'true' });
     const r2 = await run(trust, byName);
     expect(trust.calls.totals).toEqual([2]); // store 1 is known incomplete: skipped without a call
-    expect(r2.body.options.map((o: any) => o.store.id)).toEqual(['2']);
+    expect(full(r2.body).map((o: any) => o.store.id)).toEqual(['2']);
   });
 });
 
@@ -377,8 +389,8 @@ describe('city-level locations get no distance advantage', () => {
     const sugar = await searchProduct(app, 'סוכר', GROUPS[102]);
     const res = await app.inject({ method: 'POST', url: '/v1/baskets/compare', payload: { items: [{ productId: oil.id, qty: 1 }, { productId: sugar.id, qty: 1 }], location: PT, radiusKm: 10, preferences: { distanceWeight: 1 } } });
     const body = res.json();
-    expect(body.options.map((o: any) => o.store.id)).toEqual(['2', '1']);
-    const city = body.options.find((o: any) => o.store.id === '1');
+    expect(full(body).map((o: any) => o.store.id)).toEqual(['2', '1']);
+    const city = full(body).find((o: any) => o.store.id === '1');
     expect(city.distanceKm).toBe(2); // CITY_LEVEL_MIN_DISTANCE_KM default
     expect(city.store.locationPrecision).toBe('city');
     expect(body.meta.approximateLocations).toBe(true);
@@ -410,8 +422,8 @@ describe('stores that /basket/compare does not list are still asked (compare onl
     const { app, res } = await milk(s);
     const body = res.json();
     expect(body.meta.notFoundNearby).toEqual([]);
-    expect(body.options.map((o: any) => o.store.id)).toEqual(['1', '2', '3']); // cheapest first
-    expect(body.options[0].items[0]).toMatchObject({ priceSource: 'name', unitPrice: 6.9 });
+    expect(full(body).map((o: any) => o.store.id)).toEqual(['1', '2', '3']); // cheapest first
+    expect(full(body)[0].items[0]).toMatchObject({ priceSource: 'name', unitPrice: 6.9 });
     expect(body.meta.sourceCalls.totals).toBe(3);
     await app.close();
   });
@@ -420,7 +432,7 @@ describe('stores that /basket/compare does not list are still asked (compare onl
     const s = setup({ handlers: base((id) => ({ json: envelope({ storeId: id, storeName: 'x', chain: '', city: 'אשקלון', address: 'x', total: 0, found: 0, missing: ['group:14892'], items: [{ name: 'תנובה חלב 3%', itemCode: '', price: null, fallback: null }] }) })) });
     const { app, res } = await milk(s);
     const body = res.json();
-    expect(body.options).toEqual([]);
+    expect(full(body)).toEqual([]);
     expect(body.meta.notFoundNearby.map((n: any) => n.nameHe)).toEqual(['תנובה חלב 3%']);
     expect(body.meta.sourceCalls.totals).toBe(3);
     await app.close();

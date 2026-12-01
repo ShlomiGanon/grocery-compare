@@ -182,7 +182,7 @@ describe('compare flow (recorded responses, fake PriceIL)', () => {
     return { res, body: res.json(), ids: { eggs: eggs.id, bread: bread.id, milk: milk.id } };
   }
 
-  it('one nationwide compare + per-item totals only for in-range candidates; ONLY the full-basket store is an option; quantities, reliability and meta are applied; the response is schema-valid', async () => {
+  it('one nationwide compare + per-item totals only for in-range candidates; the full-basket store first, the partial one after it; quantities, reliability and meta are applied; the response is schema-valid', async () => {
     const s = setup();
     await seedStores(s);
     const app = await appFor(s);
@@ -193,9 +193,10 @@ describe('compare flow (recorded responses, fake PriceIL)', () => {
     const totals = s.fake.calls.filter((c) => c.path === '/basket/total').map((c) => c.body.storeId).sort((a: number, b: number) => a - b);
     expect(totals).toEqual([704, 808, 1844]); // 1807 (25 km away) is outside the radius: no call
     expect(body.meta).toMatchObject({ provider: 'priceil', promotionsIncluded: false, approximateLocations: true, candidateStores: 3 });
-    // 704 lacks the milk (never an option, even though it is the nearest); 808 has no breakdown (404); 1844 carries all three
-    expect(body.options.map((o: any) => o.store.id)).toEqual(['1844']);
-    expect(body.meta.evaluatedStores).toBe(1);
+    // 704 lacks the milk (listed only after the full basket, even though it is the nearest); 808 has no breakdown (404); 1844 carries all three
+    expect(body.options.map((o: any) => [o.store.id, o.complete])).toEqual([['1844', true], ['704', false]]);
+    expect(body.options[1].missingItems).toEqual([{ productId: ids.milk, nameHe: 'חלב תנובה 3% שומן 1' }]);
+    expect(body.meta.evaluatedStores).toBe(2);
     expect(body.meta.fullBasket).toMatchObject({ candidateStores: 3, checkedStores: 2, completeStores: 1, excludedIncomplete: 1 });
     expect(body.meta.fullBasket.blockers).toEqual([{ productId: ids.milk, nameHe: 'חלב תנובה 3% שומן 1', missingInStores: 1, checkedStores: 2 }]);
     expect(body.meta.notFoundNearby).toEqual([]);

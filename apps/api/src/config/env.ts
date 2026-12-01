@@ -139,6 +139,11 @@ const EnvSchema = z.object({
    * those of a chain that has a branch inside the radius. At most this many of them are priced per comparison (one breakdown call each).
    */
   MAX_UNLOCATED_STORES: z.coerce.number().int().min(0).default(3),
+  /**
+   * List stores that lack some basket items too: after every full-basket store, marked with how many items they lack and with a
+   * partial total that is never compared as a full one. false = only full-basket stores are listed. Exposed in GET /v1/settings.
+   */
+  SHOW_PARTIAL_STORES: bool.default('true'),
   /** a city-level store is placed at its city centre: its distance is never below this typical in-city distance (km) */
   CITY_LEVEL_MIN_DISTANCE_KM: z.coerce.number().min(0).default(2),
 });

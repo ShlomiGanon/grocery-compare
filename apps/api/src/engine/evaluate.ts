@@ -137,5 +137,12 @@ export function evaluateStore(input: EvaluateInput): EvaluatedOption {
     unreliableItemCount: unreliable.length,
     optimal: pricing.optimal,
     explanation: '',
+    // a store with missing items is priced on the items it carries; the caller marks it (complete, missingItems, basketItemCount)
+    complete: true,
+    missingItems: [],
+    basketItemCount: basket.length,
+    // filled by the ranker
+    relative: { totalDiff: 0, sameItemsOnly: false, distanceDiffKm: null },
+    comparisonLine: '',
   };
 }

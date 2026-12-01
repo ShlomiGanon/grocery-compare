@@ -39,7 +39,7 @@ export type CompareConfig = Pick<
   | 'MIN_PURCHASE_BASIS' | 'PROMO_MAX_STATES' | 'PROMO_MAX_MILLIS' | 'PROMO_TOTAL_MILLIS' | 'STALE_AFTER_HOURS' | 'MAX_CANDIDATE_STORES'
   | 'PRICEIL_TOP_CANDIDATES' | 'PRICEIL_MAX_TOTAL_CALLS' | 'PRICEIL_MAX_DETAIL_CALLS' | 'PRICEIL_TRUST_COMPARE_MISSING' | 'PRICEIL_FALLBACK_PENALTY'
   | 'CHAIN_FALLBACK_COUNTS_AS_FOUND' | 'PRICEIL_MAX_BORROWED_SHARE' | 'PRICEIL_MAX_BORROWED_PRICE_RATIO' | 'CITY_LEVEL_MIN_DISTANCE_KM'
-  | 'MAX_UNLOCATED_STORES' | 'COMPARE_BUDGET_MS' | 'PRICE_CACHE_TTL_HOURS' | 'PRICEIL_BATCH_SIZE' | 'REFRESH_STORES_PER_AREA'
+  | 'MAX_UNLOCATED_STORES' | 'COMPARE_BUDGET_MS' | 'PRICE_CACHE_TTL_HOURS' | 'PRICEIL_BATCH_SIZE' | 'REFRESH_STORES_PER_AREA' | 'SHOW_PARTIAL_STORES'
 >;
 
 type CompareMetaDraft = CompareResponse['meta'];
@@ -101,9 +101,10 @@ interface Collected {
 }
 
 /**
- * Orchestrates one comparison: geo candidates → prices → keep ONLY stores that carry the whole basket → pure engine per store → rank.
- * The user buys at ONE store, so a store missing any item is never recommended. ALL business logic lives here / in ../engine;
- * clients only display.
+ * Orchestrates one comparison: geo candidates → prices → pure engine per store → rank in the requested mode. The user buys at ONE
+ * store, so stores that carry the whole basket always come first; stores with missing items follow as a separate group
+ * (SHOW_PARTIAL_STORES), priced on the items they carry and never compared as full baskets. ALL business logic lives here / in
+ * ../engine; clients only display.
  */
 export class CompareService {
   constructor(
@@ -155,6 +156,8 @@ export class CompareService {
       borrowedPriceRatio: req.preferences.borrowedPriceRatio ?? config.PRICEIL_MAX_BORROWED_PRICE_RATIO,
       sourceCalls: { compare: 0, totals: 0, productDetails: 0, networkRequests: 0 },
       clubs: { demo: this.deps.clubs?.demo ?? false, chains: [] as ChainClub[] },
+      rankingMode: req.preferences.rankingMode,
+      partialStoresShown: config.SHOW_PARTIAL_STORES,
     };
 
     // 1. candidate stores (SQLite) + optional routed distance. City-level stores get no distance advantage from their placeholder position.
@@ -219,7 +222,7 @@ export class CompareService {
     }
   }
 
-  /** steps 4-5: drop items no store nearby carries, keep the full-basket stores, evaluate and rank (pure, no I/O) */
+  /** steps 4-5: drop items no store nearby carries, evaluate the full-basket stores (and the partial ones when shown), rank (pure, no I/O) */
   private respond(req: CompareRequest, meta: CompareMetaDraft, basket: BasketLine[], candidateCount: number, collected: Collected, now: Date, final: boolean, budget: Budget): CompareResponse {
     const { config } = this.deps;
     const basketSource = isBasketProvider(this.deps.data.provider);
@@ -258,20 +261,26 @@ export class CompareService {
     }
     meta.fullBasket.blockers.sort((a, b) => b.missingInStores - a.missingInStores);
 
-    // 5. evaluate every full-basket store (pure engine) and rank
+    // stores with missing items (located only): listed after every full-basket store, priced on the items they carry
+    const partial = config.SHOW_PARTIAL_STORES ? checkedLocated.filter((c) => !isFull(c) && effective.some((b) => c.quotes.has(b.product.id))) : [];
+    const partialIds = new Set(partial.map((c) => c.store.id));
+
+    // 5. evaluate every full-basket store (and the partial ones) with the pure engine, then rank
     const scoring = scoringFromConfig(config);
     const userClubs = new Set(req.preferences.clubs);
     const clubChains = new Set(meta.clubs.chains.filter((c) => c.clubData).map((c) => c.chainId));
     const options = [];
     const evalStart = performance.now();
-    let remaining = complete.length + completeUnlocated.length;
-    for (const c of [...complete, ...completeUnlocated]) {
+    let remaining = complete.length + completeUnlocated.length + partial.length;
+    for (const c of [...complete, ...completeUnlocated, ...partial]) {
+      const isPartial = partialIds.has(c.store.id);
+      const lines = isPartial ? effective.filter((b) => c.quotes.has(b.product.id)) : effective;
       // per-store promo time = fair share of what is left of the whole-request budget (capped)
       const left = config.PROMO_TOTAL_MILLIS - (performance.now() - evalStart);
       const maxMillis = Math.max(25, Math.min(config.PROMO_MAX_MILLIS, left / Math.max(1, remaining--)));
       const opt = evaluateStore({
         store: c.store,
-        basket: effective,
+        basket: lines,
         quotes: c.quotes,
         // the one club rule (applyClubPricing): club-only promotions count only at chains with club data, and only for members
         promos: applyClubPricing(collected.promos.get(c.store.id) ?? [], { chainHasClubData: clubChains.has(c.store.chainId), userClubs }).promos,
@@ -286,12 +295,17 @@ export class CompareService {
         // search bound hit: totals are valid, but the promo assignment may be sub-optimal
         this.deps.log?.warn({ storeId: c.store.id, chainId: c.store.chainId, basketLines: effective.length, promos: (collected.promos.get(c.store.id) ?? []).length }, 'promo optimiser bound hit; option marked optimal=false');
       }
+      if (isPartial) {
+        opt.complete = false;
+        opt.missingItems = effective.filter((b) => !c.quotes.has(b.product.id)).map((b) => ({ productId: b.product.id, nameHe: b.product.nameHe }));
+        opt.basketItemCount = effective.length;
+      }
       options.push(opt);
     }
     const located = options.filter((o) => !isUnlocated(o)) as CompareOption[];
     const unlocatedOpts = options.filter(isUnlocated);
     meta.evaluatedStores = located.length;
-    meta.approximateLocations = complete.some((c) => c.store.locationPrecision === 'city');
+    meta.approximateLocations = [...complete, ...partial].some((c) => c.store.locationPrecision === 'city');
     if (final)
       this.deps.log?.info?.(
         {
@@ -306,8 +320,8 @@ export class CompareService {
         },
         `compare: ${basket.length} products, ${complete.length} of ${collected.checked.length} checked stores carry the whole basket`,
       );
-    const ranked = rankOptions(located, req.topN);
-    return { options: ranked, unlocatedOptions: rankUnlocated(unlocatedOpts, ranked[0]), meta, ...progress };
+    const ranked = rankOptions(located, req.topN, req.preferences.rankingMode);
+    return { options: ranked, unlocatedOptions: rankUnlocated(unlocatedOpts, ranked.find((o) => o.complete)), meta, ...progress };
   }
 
   /** per-chain feeds (mock): one fetch per chain, a failing chain is dropped, not fatal */
