@@ -186,6 +186,8 @@ type Envelope<T> = { success: true; data: T; timestamp: string } | { success: fa
  */
 export class PriceIlClient {
   readonly bucket: TokenBucket;
+  /** requests a background retry leaves free in the window for interactive calls (a quarter of the limit) */
+  private readonly backgroundReserve: number;
   private readonly slots: Semaphore;
   /** network requests issued (each retry counts) and logical calls served from cache, since construction */
   readonly stats = { network: 0, cacheHits: 0, calls: 0 };
@@ -208,6 +210,7 @@ export class PriceIlClient {
     const limit = opts.rateLimit ?? (opts.apiKey ? 500 : 20);
     this.slots = new Semaphore(opts.maxConcurrent ?? 2);
     this.bucket = new TokenBucket(limit, this.o.rateWindowMs, opts.now ?? Date.now, this.sleep);
+    this.backgroundReserve = Math.max(1, Math.ceil(limit / 4));
   }
 
   /** background callers: wait until `reserve` requests are free in the window (and the server has not blocked us) */
@@ -312,6 +315,8 @@ export class PriceIlClient {
     let status = 0;
     let reason = '';
     for (let attempt = 0; attempt <= this.o.maxRetries; attempt++) {
+      // background retries (nobody waits for them) yield to users' requests: they go only while a quarter of the window is free
+      if (attempt > 0 && opts.retryInBackground) await this.bucket.waitForCapacity(this.backgroundReserve);
       await this.bucket.acquire();
       const release = await this.slots.acquire();
       this.stats.network++;

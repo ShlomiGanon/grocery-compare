@@ -195,7 +195,12 @@ export class CompareService {
     meta.sourceCalls = collected.calls;
     const progress = { partial: collected.partial, pending: collected.pending };
     if (collected.partial)
-      this.deps.log?.warn({ budgetMs: config.COMPARE_BUDGET_MS, pricedStores: collected.checked.length, pendingStores: collected.pending.length }, 'compare time budget ran out; answering with the stores priced so far');
+      this.deps.log?.warn(
+        { budgetMs: config.COMPARE_BUDGET_MS, budgetRanOut: budget.expired(), pricedStores: collected.checked.length, pendingStores: collected.pending.length },
+        budget.expired()
+          ? 'compare time budget ran out; answering with the stores priced so far'
+          : 'compare answered early with partial results; pending stores are retried in the background',
+      );
     // everything below about "the stores around you" (not found nearby, full-basket counts, blockers) is about LOCATED stores only
     const checkedUnlocated = collected.checked.filter((c) => c.store.locationPrecision === 'unknown');
     const checkedLocated = collected.checked.filter((c) => c.store.locationPrecision !== 'unknown');

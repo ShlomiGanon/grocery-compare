@@ -212,6 +212,24 @@ describe('PriceIlClient: caching and logging', () => {
     expect(await client.post('/basket/total', {}, opts)).toBe('late'); // from the cache
     expect(fake.calls).toHaveLength(2);
   });
+  it('retryInBackground: when the window is used up, an interactive call goes before the background retry', async () => {
+    let n = 0;
+    // real clock and sleep, a 300 ms window of 4 requests (background retries keep 1 free)
+    const { client, fake } = make(
+      { cache: new LruCache(), maxRetries: 1, rateLimit: 4, rateWindowMs: 300, baseDelayMs: 1, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), now: Date.now },
+      [(call) => (call.path === '/basket/total' && ++n === 1 ? { status: 503, json: errorEnvelope(503, 'x') } : { json: envelope('ok') })],
+    );
+    await client.get('/a');
+    await client.get('/b');
+    await client.get('/c');
+    // the 4th token: the breakdown's first attempt fails; its retry would need a 5th token in this window
+    await expect(client.post('/basket/total', {}, { cache: { key: 'total:1', ttl: 60 }, retryInBackground: true })).rejects.toMatchObject({ retrying: true });
+    await new Promise((r) => setTimeout(r, 50)); // the background retry is already waiting for a token when the user's call arrives
+    await client.get('/user'); // waits for the window too, but must not queue behind the background retry
+    await new Promise((r) => setTimeout(r, 1500));
+    const order = fake.calls.map((x) => x.path);
+    expect(order).toEqual(['/a', '/b', '/c', '/basket/total', '/user', '/basket/total']);
+  });
   it('retryInBackground: a non-retryable failure (4xx) is a plain error, not "retrying"', async () => {
     const { client } = make({ cache: new LruCache() }, [() => ({ status: 404, json: errorEnvelope(404, 'no store') })]);
     const err: any = await client.post('/basket/total', {}, { cache: { key: 'total:404', ttl: 60 }, retryInBackground: true }).catch((e) => e);
