@@ -5,7 +5,7 @@ import type { Env } from './env';
  * (config/env.ts holds the defaults), so changing a default or an allowed range means editing .env only: the server validation and
  * the web UI's controls both read these.
  */
-export function publicSettings(env: Pick<Env, 'PRICEIL_MAX_BORROWED_PRICE_RATIO' | 'PRICEIL_MIN_BORROWED_PRICE_RATIO' | 'PRICEIL_MAX_BORROWED_PRICE_RATIO_LIMIT' | 'MAX_UNLOCATED_STORES'>) {
+export function publicSettings(env: Pick<Env, 'PRICEIL_MAX_BORROWED_PRICE_RATIO' | 'PRICEIL_MIN_BORROWED_PRICE_RATIO' | 'PRICEIL_MAX_BORROWED_PRICE_RATIO_LIMIT' | 'MAX_UNLOCATED_STORES' | 'COMPARE_BUDGET_MS'>) {
   return {
     borrowedPriceRatio: {
       /** used when the user has not chosen one; 0 = the check is off */
@@ -14,6 +14,7 @@ export function publicSettings(env: Pick<Env, 'PRICEIL_MAX_BORROWED_PRICE_RATIO'
       max: env.PRICEIL_MAX_BORROWED_PRICE_RATIO_LIMIT,
     },
     unlocatedStores: { maxPerComparison: env.MAX_UNLOCATED_STORES },
+    compare: { budgetMs: env.COMPARE_BUDGET_MS },
   };
 }
 export type PublicSettings = ReturnType<typeof publicSettings>;

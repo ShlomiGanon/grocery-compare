@@ -18,7 +18,7 @@ export interface RecordedCall {
  * A fake PriceIL server for tests: serves the recorded fixtures (or custom handlers) and records every request.
  * Nothing here touches the network.
  */
-export function fakePriceIl(handlers: Array<(c: RecordedCall) => { status?: number; json: unknown; headers?: Record<string, string> } | undefined> = []) {
+export function fakePriceIl(handlers: Array<(c: RecordedCall) => { status?: number; json: unknown; headers?: Record<string, string>; /** answer this late (time-budget tests) */ delayMs?: number } | undefined> = []) {
   const calls: RecordedCall[] = [];
   const fetchImpl = (async (input: URL | string, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -32,6 +32,7 @@ export function fakePriceIl(handlers: Array<(c: RecordedCall) => { status?: numb
     calls.push(call);
     for (const h of handlers) {
       const r = h(call);
+      if (r?.delayMs) await new Promise((done) => setTimeout(done, r.delayMs));
       if (r) return new Response(JSON.stringify(r.json), { status: r.status ?? 200, headers: { 'content-type': 'application/json', ...r.headers } });
     }
     const r = defaultRoutes(call);

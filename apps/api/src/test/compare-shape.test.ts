@@ -91,10 +91,18 @@ const cfgHandlers = (stores: Record<number, number[]>) => [
   },
 ];
 
-async function priceilCompare(stores: Record<number, number[]>, opts: { fail?: boolean; env?: Record<string, string> } = {}) {
+async function priceilCompare(stores: Record<number, number[]>, opts: { fail?: boolean; env?: Record<string, string>; delayTotal?: Record<number, number>; delayCompare?: number } = {}) {
+  // optional late answers: per-store /basket/total delays and a /basket/compare delay (ms)
+  const delayed = cfgHandlers(stores).map((h) => (c: any) => {
+    const r = h(c);
+    if (!r) return r;
+    if (c.path === '/basket/total' && opts.delayTotal?.[c.body.storeId]) return { ...r, delayMs: opts.delayTotal[c.body.storeId] };
+    if (c.path === '/basket/compare' && opts.delayCompare) return { ...r, delayMs: opts.delayCompare };
+    return r;
+  });
   const s = setup({
     env: opts.env,
-    handlers: opts.fail ? [(c) => (c.path === '/basket/compare' ? { status: 503, json: { success: false, statusCode: 503, message: 'down', timestamp: 'x' } } : undefined), ...cfgHandlers(stores)] : cfgHandlers(stores),
+    handlers: opts.fail ? [(c) => (c.path === '/basket/compare' ? { status: 503, json: { success: false, statusCode: 503, message: 'down', timestamp: 'x' } } : undefined), ...delayed] : delayed,
   });
   await s.stores.upsertStores([{ id: 'c', nameHe: 'רשת' }], Object.keys(stores).map((id, i) => ({ id, chainId: 'c', name: `s${id}`, address: 'x', city: 'פתח תקוה', lat: PT.lat + (i + 1) / 111.2, lng: PT.lng, precision: 'address' as const })));
   const app = await appFor(s);
@@ -161,6 +169,48 @@ describe('compare response shape: PriceIL provider', () => {
   });
 });
 
+describe('compare time budget: partial results instead of an endless wait', () => {
+  const BUDGET = { COMPARE_BUDGET_MS: '1000' };
+
+  it('a complete answer says partial: false with no pending stores', async () => {
+    const { app, req } = await priceilCompare({ 1: [101, 102], 2: [101, 102] }, { env: BUDGET });
+    const body = expectFull(await req());
+    expect(body).toMatchObject({ partial: false, pending: [] });
+    await app.close();
+  });
+
+  it('a store that answers after the budget is pending; the stores that answered are ranked; the late answer fills the cache', async () => {
+    const { app, req } = await priceilCompare({ 1: [101, 102], 2: [101, 102] }, { env: BUDGET, delayTotal: { 2: 1500 } });
+    const t = performance.now();
+    const body = expectFull(await req());
+    expect(performance.now() - t).toBeLessThan(1400);
+    expect(body.partial).toBe(true);
+    expect(body.pending).toEqual(['2']);
+    expect(body.options.map((o: any) => o.store.id)).toEqual(['1']);
+    expect(body.meta.notFoundNearby).toEqual([]);
+    await new Promise((r) => setTimeout(r, 700)); // the late breakdown arrives and is cached
+    const again = expectFull(await req());
+    expect(again).toMatchObject({ partial: false, pending: [] });
+    expect(again.options.map((o: any) => o.store.id).sort()).toEqual(['1', '2']);
+    await app.close();
+  });
+
+  it('when even the nationwide comparison is late: no options, partial, and nothing is called "not found"', async () => {
+    const { app, req } = await priceilCompare({ 1: [101, 102] }, { env: BUDGET, delayCompare: 1500 });
+    const body = expectFull(await req());
+    expect(body).toMatchObject({ partial: true, options: [] });
+    expect(body.meta.notFoundNearby).toEqual([]);
+    expect(body.meta.fullBasket.blockers).toEqual([]);
+    await app.close();
+  });
+
+  it('the budget is published in GET /v1/settings for clients to size their timeout', async () => {
+    const { app } = await priceilCompare({ 1: [101, 102] }, { env: BUDGET });
+    expect((await app.inject({ url: '/v1/settings' })).json().compare).toEqual({ budgetMs: 1000 });
+    await app.close();
+  });
+});
+
 describe('validateCompareResponse is strict', () => {
   const base = async () => {
     const ctx = await createTestContext();
@@ -182,6 +232,12 @@ describe('validateCompareResponse is strict', () => {
     expect((validateCompareResponse(body) as any).problems).toContain('options.0.items.0.priceSource: missing');
     expect(validateCompareResponse({ options: 'x', meta: {} })).toMatchObject({ ok: false });
     for (const bad of [null, undefined, 5, 'x', [], {}]) expect(validateCompareResponse(bad)).toMatchObject({ ok: false });
+  });
+  it('rejects a response without the partial / pending fields (produced before the time budget existed)', async () => {
+    const body = await base();
+    delete body.partial;
+    delete body.pending;
+    expect((validateCompareResponse(body) as any).problems).toEqual(expect.arrayContaining(['partial: missing', 'pending: missing']));
   });
   it('accepts the output of the real service', async () => {
     expect(validateCompareResponse(await base())).toMatchObject({ ok: true });

@@ -80,5 +80,7 @@ export const SettingsResponseSchema = z.object({
     max: z.number(),
   }),
   unlocatedStores: z.object({ maxPerComparison: z.number().int() }),
+  /** the server answers a comparison within about budgetMs (partial results when it runs out); clients size their timeout from it */
+  compare: z.object({ budgetMs: z.number().int() }),
 });
 export type SettingsResponse = z.infer<typeof SettingsResponseSchema>;

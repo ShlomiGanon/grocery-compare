@@ -9,6 +9,19 @@ import { compareSizes, parseSize, type Size } from '../providers/normalize/size'
 import { isBasketProvider, type BasketPriceProvider, type BasketRef, type BasketTotalItem } from '../providers/price-provider';
 import { barcodeCode, cleanName } from '../providers/priceil/priceil-provider';
 import type { DistanceProvider, StoreRepository } from '../repos/stores';
+import { Budget } from './budget';
+
+/** The price source failed (or answered nothing usable): the route turns it into PROVIDER_UNAVAILABLE / PROVIDER_RATE_LIMIT. */
+export class ProviderUnavailableError extends Error {
+  constructor(
+    message: string,
+    /** true when the source refused because its request quota is used up (HTTP 429) */
+    readonly rateLimited = false,
+  ) {
+    super(message);
+    this.name = 'ProviderUnavailableError';
+  }
+}
 
 export interface Logger {
   warn(obj: unknown, msg?: string): void;
@@ -21,7 +34,7 @@ export type CompareConfig = Pick<
   | 'MIN_PURCHASE_BASIS' | 'PROMO_MAX_STATES' | 'PROMO_MAX_MILLIS' | 'PROMO_TOTAL_MILLIS' | 'STALE_AFTER_HOURS' | 'MAX_CANDIDATE_STORES'
   | 'PRICEIL_TOP_CANDIDATES' | 'PRICEIL_MAX_TOTAL_CALLS' | 'PRICEIL_MAX_DETAIL_CALLS' | 'PRICEIL_TRUST_COMPARE_MISSING' | 'PRICEIL_FALLBACK_PENALTY'
   | 'CHAIN_FALLBACK_COUNTS_AS_FOUND' | 'PRICEIL_MAX_BORROWED_SHARE' | 'PRICEIL_MAX_BORROWED_PRICE_RATIO' | 'CITY_LEVEL_MIN_DISTANCE_KM'
-  | 'MAX_UNLOCATED_STORES'
+  | 'MAX_UNLOCATED_STORES' | 'COMPARE_BUDGET_MS'
 >;
 
 /**
@@ -72,6 +85,10 @@ interface Collected {
   notFound: Set<string>;
   promos: Map<string, Promo[]>;
   calls: { compare: number; totals: number; productDetails: number; networkRequests: number };
+  /** the time budget ran out before every wanted store answered */
+  partial: boolean;
+  /** stores whose prices were still being fetched when the budget ran out */
+  pending: string[];
 }
 
 /**
@@ -98,6 +115,9 @@ export class CompareService {
   async compare(req: CompareRequest): Promise<CompareResponse> {
     const { data, config } = this.deps;
     const now = (this.deps.now ?? (() => new Date()))();
+    // bounds the time spent waiting for the price source; what is not priced by then is reported as pending
+    const budget = new Budget(config.COMPARE_BUDGET_MS);
+    const complete0 = { partial: false, pending: [] as string[] };
     const meta = {
       generatedAt: now.toISOString(),
       currency: 'ILS' as const,
@@ -139,7 +159,7 @@ export class CompareService {
         { radiusKm: req.radiusKm, provider: data.provider.name, storesLoading: meta.storesLoading, totalStores: coverage.totalStores, nearestStoreKm: coverage.nearestStoreKm, nearestStoreCity: coverage.nearestStoreCity },
         `compare: no stores within ${req.radiusKm} km (provider ${data.provider.name}, ${coverage.totalStores} stores known, nearest ${coverage.nearestStoreKm ?? 'none'} km)`,
       );
-      return { options: [], unlocatedOptions: [], meta: { ...meta, noStoresInRange: !meta.storesLoading, coverage } };
+      return { options: [], unlocatedOptions: [], meta: { ...meta, noStoresInRange: !meta.storesLoading, coverage }, ...complete0 };
     }
 
     // 2. basket (merge duplicate lines) + canonical products; saved baskets reference stable ids, merged ids are redirected here
@@ -156,7 +176,7 @@ export class CompareService {
     const products = await data.registry.getProducts([...qtyById.keys()]);
     const known = new Map(products.map((p) => [p.id, p]));
     const basket: BasketLine[] = [...qtyById].filter(([id]) => known.has(id)).map(([id, qty]) => ({ product: toEngine(known.get(id)!), qty }));
-    if (!basket.length) return { options: [], unlocatedOptions: [], meta };
+    if (!basket.length) return { options: [], unlocatedOptions: [], meta, ...complete0 };
 
     // stores with no known location: only on request, only of chains that have a branch in range, at most MAX_UNLOCATED_STORES priced
     let unlocated: StoreInfo[] = [];
@@ -170,9 +190,12 @@ export class CompareService {
     // 3. prices
     const basketSource = isBasketProvider(data.provider) ? data.provider : null;
     const collected = basketSource
-      ? await this.collectViaBasketApi(basketSource, basket, candidates, now, meta.borrowedPriceRatio, unlocated)
-      : await this.collectPerChain(basket, [...candidates, ...unlocated.slice(0, config.MAX_UNLOCATED_STORES)], meta.failedChains);
+      ? await this.collectViaBasketApi(basketSource, basket, candidates, now, meta.borrowedPriceRatio, budget, unlocated)
+      : await this.collectPerChain(basket, [...candidates, ...unlocated.slice(0, config.MAX_UNLOCATED_STORES)], meta.failedChains, budget);
     meta.sourceCalls = collected.calls;
+    const progress = { partial: collected.partial, pending: collected.pending };
+    if (collected.partial)
+      this.deps.log?.warn({ budgetMs: config.COMPARE_BUDGET_MS, pricedStores: collected.checked.length, pendingStores: collected.pending.length }, 'compare time budget ran out; answering with the stores priced so far');
     // everything below about "the stores around you" (not found nearby, full-basket counts, blockers) is about LOCATED stores only
     const checkedUnlocated = collected.checked.filter((c) => c.store.locationPrecision === 'unknown');
     const checkedLocated = collected.checked.filter((c) => c.store.locationPrecision !== 'unknown');
@@ -180,11 +203,12 @@ export class CompareService {
 
     // 4. items no candidate store carries are left out of the comparison (and reported); the rest must ALL be present
     const notFound = new Set(collected.notFound);
-    if (!basketSource && checkedLocated.length)
+    // with partial results an item may still turn up at a store that has not answered: never call it "not found nearby" then
+    if (!basketSource && checkedLocated.length && !collected.partial)
       for (const b of basket) if (!checkedLocated.some((c) => c.quotes.has(b.product.id))) notFound.add(b.product.id);
     for (const b of basket) if (notFound.has(b.product.id)) meta.notFoundNearby.push({ productId: b.product.id, nameHe: b.product.nameHe });
     const effective = basket.filter((b) => !notFound.has(b.product.id));
-    if (!effective.length) return { options: [], unlocatedOptions: [], meta };
+    if (!effective.length) return { options: [], unlocatedOptions: [], meta, ...progress };
 
     const isFull = (c: CheckedStore) => missingProducts(effective, c.quotes).length === 0;
     const complete = checkedLocated.filter(isFull);
@@ -244,23 +268,29 @@ export class CompareService {
       `compare: ${basketIds.length} products, ${complete.length} of ${collected.checked.length} checked stores carry the whole basket`,
     );
     const ranked = rankOptions(located, req.topN);
-    return { options: ranked, unlocatedOptions: rankUnlocated(unlocatedOpts, ranked[0]), meta };
+    return { options: ranked, unlocatedOptions: rankUnlocated(unlocatedOpts, ranked[0]), meta, ...progress };
   }
 
   /** per-chain feeds (mock): one fetch per chain, a failing chain is dropped, not fatal */
-  private async collectPerChain(basket: BasketLine[], candidates: StoreInfo[], failed: Array<{ chainId: string; reason: string }>): Promise<Collected> {
+  private async collectPerChain(basket: BasketLine[], candidates: StoreInfo[], failed: Array<{ chainId: string; reason: string }>, budget: Budget): Promise<Collected> {
     const { data } = this.deps;
     const ids = basket.map((b) => b.product.id);
     const quotesByStore = new Map<string, Map<string, PriceQuote>>();
     const promos = new Map<string, Promo[]>();
     const ok: StoreInfo[] = [];
+    const pending: string[] = [];
     const byChain = new Map<string, StoreInfo[]>();
     for (const s of candidates) (byChain.get(s.chainId) ?? byChain.set(s.chainId, []).get(s.chainId)!).push(s);
     await Promise.all(
       [...byChain].map(async ([chainId, stores]) => {
         const storeIds = stores.map((s) => s.id);
         try {
-          const [quotes, chainPromos] = await Promise.all([data.getPrices(chainId, storeIds, ids), data.getPromotions(chainId, storeIds, ids)]);
+          const r = await budget.race(Promise.all([data.getPrices(chainId, storeIds, ids), data.getPromotions(chainId, storeIds, ids)]));
+          if (!r.done) {
+            pending.push(...storeIds);
+            return;
+          }
+          const [quotes, chainPromos] = r.value;
           for (const q of quotes) (quotesByStore.get(q.storeId) ?? quotesByStore.set(q.storeId, new Map()).get(q.storeId)!).set(q.productId, q);
           for (const { storeId, promo } of chainPromos) (promos.get(storeId) ?? promos.set(storeId, []).get(storeId)!).push(promo);
           ok.push(...stores);
@@ -271,7 +301,14 @@ export class CompareService {
         }
       }),
     );
-    return { checked: ok.map((store) => ({ store, quotes: quotesByStore.get(store.id) ?? new Map() })), notFound: new Set(), promos, calls: { compare: 0, totals: 0, productDetails: 0, networkRequests: 0 } };
+    return {
+      checked: ok.map((store) => ({ store, quotes: quotesByStore.get(store.id) ?? new Map() })),
+      notFound: new Set(),
+      promos,
+      calls: { compare: 0, totals: 0, productDetails: 0, networkRequests: 0 },
+      partial: pending.length > 0,
+      pending,
+    };
   }
 
   /**
@@ -286,12 +323,27 @@ export class CompareService {
    *  5. for the full-basket stores, name-matched items' pack sizes are looked up (GET /products/:barcode) to compare by unit price
    * Weighted items: PriceIL prices them per 100 g, the engine works per kg, so the price is multiplied by 10.
    */
-  private async collectViaBasketApi(source: BasketPriceProvider, basket: BasketLine[], candidates: LocatedStoreInfo[], now: Date, borrowedRatio: number, unlocated: StoreInfo[] = []): Promise<Collected> {
+  private async collectViaBasketApi(source: BasketPriceProvider, basket: BasketLine[], candidates: LocatedStoreInfo[], now: Date, borrowedRatio: number, budget: Budget, unlocated: StoreInfo[] = []): Promise<Collected> {
     const { data, config } = this.deps;
     const log = this.deps.log;
     const requestsBefore = source.requestCount?.() ?? 0;
     const calls = { compare: 0, totals: 0, productDetails: 0, networkRequests: 0 };
-    const finish = (c: Omit<Collected, 'calls'>): Collected => ({ ...c, calls: { ...calls, networkRequests: (source.requestCount?.() ?? 0) - requestsBefore } });
+    const pending: string[] = [];
+    let timedOut = false;
+    const finish = (c: Omit<Collected, 'calls' | 'partial' | 'pending'>): Collected => ({
+      ...c,
+      calls: { ...calls, networkRequests: (source.requestCount?.() ?? 0) - requestsBefore },
+      partial: timedOut,
+      pending,
+    });
+    /** a store breakdown within the budget: undefined when the budget ran out first (the store is then pending) */
+    const breakdown = async (s: StoreInfo, refsToPrice: BasketRef[]) => {
+      const r = await budget.race(source.basketTotal(s.id, refsToPrice));
+      if (r.done) return r.value;
+      timedOut = true;
+      pending.push(s.id);
+      return undefined;
+    };
 
     const ids = basket.map((b) => b.product.id);
     const codes = await data.registry.codesFor(source.name, ids);
@@ -316,8 +368,14 @@ export class CompareService {
     const unreferenced = ids.filter((id) => !refIds.has(id));
     if (!refs.length) return finish({ checked: [], notFound: new Set(ids), promos: new Map() });
 
-    const rows = await source.compareBasket(refs);
     calls.compare = 1;
+    const compared = await budget.race(source.compareBasket(refs));
+    if (!compared.done) {
+      // not even the nationwide comparison arrived in time: nothing is known yet (and nothing may be called "not found")
+      timedOut = true;
+      return finish({ checked: [], notFound: new Set(unreferenced), promos: new Map() });
+    }
+    const rows = compared.value;
     const byId = new Map(candidates.map((s) => [s.id, s]));
     const inRange = rows.filter((r) => byId.has(r.storeId));
     const compareMissing = (r: { missing: string[] }) => new Set(r.missing.map((m) => productByRef.get(m)).filter((x): x is string => !!x));
@@ -352,7 +410,7 @@ export class CompareService {
     const isComplete = (f: Map<string, BasketTotalItem>) => ids.every((id) => notFound.has(id) || f.has(id));
     const completeCount = () => [...fetched.values()].filter((f) => isComplete(f.found)).length;
     const untriedChains = () => [...chainsInRange].filter((c) => !triedChains.has(c)).length;
-    while (queue.length && calls.totals < config.PRICEIL_MAX_TOTAL_CALLS && (completeCount() < config.PRICEIL_TOP_CANDIDATES || untriedChains() > 0)) {
+    while (!timedOut && !budget.expired() && queue.length && calls.totals < config.PRICEIL_MAX_TOTAL_CALLS && (completeCount() < config.PRICEIL_TOP_CANDIDATES || untriedChains() > 0)) {
       const take = Math.min(Math.max(1, config.PRICEIL_TOP_CANDIDATES - completeCount(), untriedChains()), config.PRICEIL_MAX_TOTAL_CALLS - calls.totals, queue.length);
       const batch = queue.splice(0, take);
       for (const b of batch) triedChains.add(b.s.chainId);
@@ -360,7 +418,8 @@ export class CompareService {
       await Promise.all(
         batch.map(async ({ s }) => {
           try {
-            const t = await source.basketTotal(s.id, refs);
+            const t = await breakdown(s, refs);
+            if (!t) return;
             fetched.set(s.id, { store: s, found: await this.foundItems(source, t.items, t.missing, productByRef, basket) });
           } catch (e) {
             log?.warn({ storeId: s.id, err: e instanceof Error ? e.message : String(e) }, 'basket total failed for store; store skipped');
@@ -374,7 +433,10 @@ export class CompareService {
           else notFound.delete(id);
         }
     }
-    if (!fetched.size && calls.totals > 0) throw new Error('the price source did not answer any basket breakdown'); // do not claim "not found" when nothing could be checked
+    // do not claim "not found" when nothing could be checked; running out of time is not a failure (the answer is partial)
+    if (!fetched.size && calls.totals > 0 && !timedOut) throw new ProviderUnavailableError('the price source did not answer any basket breakdown');
+    // an item missing at every store that answered may still be at a store that has not: keep it in the comparison
+    if (timedOut) for (const id of maybeNotFound) if (refIds.has(id)) notFound.delete(id);
     const locatedFetched = [...fetched.values()];
     // stores with no known location (asked for by the user): priced AFTER the search above, with their own small call budget, so they
     // never take a breakdown slot from a store whose distance is known; they do not decide "not found nearby"
@@ -389,12 +451,13 @@ export class CompareService {
         return a.id.localeCompare(b.id);
       })
       .slice(0, config.MAX_UNLOCATED_STORES);
-    if (toPrice.length) {
+    if (toPrice.length && !budget.expired()) {
       calls.totals += toPrice.length;
       await Promise.all(
         toPrice.map(async (s) => {
           try {
-            const t = await source.basketTotal(s.id, refs);
+            const t = await breakdown(s, refs);
+            if (!t) return;
             fetched.set(s.id, { store: s, found: await this.foundItems(source, t.items, t.missing, productByRef, basket) });
           } catch (e) {
             log?.warn({ storeId: s.id, err: e instanceof Error ? e.message : String(e) }, 'basket total failed for a store with unknown location; store skipped');
@@ -405,7 +468,7 @@ export class CompareService {
     const implausible = dropImplausibleBorrowed([...fetched.values()].map((f) => f.found), borrowedRatio);
     if (implausible) {
       log?.info?.({ implausibleBorrowed: implausible }, `${implausible} borrowed prices far above what the stores charge were treated as missing`);
-      for (const id of maybeNotFound) if (locatedFetched.every((f) => !f.found.has(id))) notFound.add(id);
+      if (!timedOut) for (const id of maybeNotFound) if (locatedFetched.every((f) => !f.found.has(id))) notFound.add(id);
     }
     log?.info?.(
       { nationwideStores: rows.length, inRange: inRange.length, unlistedCandidates: unlisted.length, skippedKnownIncomplete, chainsInRange: chainsInRange.size, chainsPriced: triedChains.size, breakdownsRequested: calls.totals, fullBasket: completeCount() },
@@ -423,11 +486,13 @@ export class CompareService {
     // only lookups that can change a price: when the requested product has no known size nothing is normalized, and the matched item's
     // size shown to the user falls back to its name. On the free tier (20 requests/min) display-only lookups doubled a cold compare.
     const wanted = new Set(wantedList.filter((w) => w.priceRelevant).map((w) => w.code));
+    // within the budget only: without a lookup the matched item's size is read from its name
     await Promise.all(
-      [...wanted].slice(0, config.PRICEIL_MAX_DETAIL_CALLS).map(async (code) => {
+      [...wanted].slice(0, budget.expired() ? 0 : config.PRICEIL_MAX_DETAIL_CALLS).map(async (code) => {
         calls.productDetails++;
         try {
-          sizeByBarcode.set(code, (await source.productDetails(code))?.size ?? null);
+          const r = await budget.race(source.productDetails(code));
+          if (r.done) sizeByBarcode.set(code, r.value?.size ?? null);
         } catch (e) {
           log?.warn({ err: e instanceof Error ? e.message : String(e) }, 'product details lookup failed; the pack size is taken from the name');
         }
