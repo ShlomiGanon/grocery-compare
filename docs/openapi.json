@@ -295,6 +295,35 @@
                         "streaming": {
                           "type": "boolean",
                           "default": false
+                        },
+                        "showPartialStores": {
+                          "type": "boolean",
+                          "default": true
+                        },
+                        "rankingModes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "cheapest",
+                              "nearest",
+                              "balanced"
+                            ]
+                          },
+                          "default": [
+                            "cheapest",
+                            "nearest",
+                            "balanced"
+                          ]
+                        },
+                        "defaultRankingMode": {
+                          "type": "string",
+                          "enum": [
+                            "cheapest",
+                            "nearest",
+                            "balanced"
+                          ],
+                          "default": "cheapest"
                         }
                       },
                       "required": [
@@ -693,6 +722,15 @@
                         "maxItems": 50,
                         "default": []
                       },
+                      "rankingMode": {
+                        "type": "string",
+                        "enum": [
+                          "cheapest",
+                          "nearest",
+                          "balanced"
+                        ],
+                        "default": "cheapest"
+                      },
                       "distanceWeight": {
                         "type": "number",
                         "minimum": 0,
@@ -1077,6 +1115,55 @@
                           },
                           "explanation": {
                             "type": "string"
+                          },
+                          "complete": {
+                            "type": "boolean"
+                          },
+                          "missingItems": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "productId": {
+                                  "type": "string"
+                                },
+                                "nameHe": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "productId",
+                                "nameHe"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "basketItemCount": {
+                            "type": "integer"
+                          },
+                          "relative": {
+                            "type": "object",
+                            "properties": {
+                              "totalDiff": {
+                                "type": "number"
+                              },
+                              "sameItemsOnly": {
+                                "type": "boolean"
+                              },
+                              "distanceDiffKm": {
+                                "type": "number",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "totalDiff",
+                              "sameItemsOnly",
+                              "distanceDiffKm"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "comparisonLine": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -1093,7 +1180,12 @@
                           "scoreBreakdown",
                           "staleItemCount",
                           "optimal",
-                          "explanation"
+                          "explanation",
+                          "complete",
+                          "missingItems",
+                          "basketItemCount",
+                          "relative",
+                          "comparisonLine"
                         ],
                         "additionalProperties": false
                       }
@@ -1424,6 +1516,55 @@
                           },
                           "explanation": {
                             "type": "string"
+                          },
+                          "complete": {
+                            "type": "boolean"
+                          },
+                          "missingItems": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "productId": {
+                                  "type": "string"
+                                },
+                                "nameHe": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "productId",
+                                "nameHe"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "basketItemCount": {
+                            "type": "integer"
+                          },
+                          "relative": {
+                            "type": "object",
+                            "properties": {
+                              "totalDiff": {
+                                "type": "number"
+                              },
+                              "sameItemsOnly": {
+                                "type": "boolean"
+                              },
+                              "distanceDiffKm": {
+                                "type": "number",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "totalDiff",
+                              "sameItemsOnly",
+                              "distanceDiffKm"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "comparisonLine": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -1440,7 +1581,12 @@
                           "scoreBreakdown",
                           "staleItemCount",
                           "optimal",
-                          "explanation"
+                          "explanation",
+                          "complete",
+                          "missingItems",
+                          "basketItemCount",
+                          "relative",
+                          "comparisonLine"
                         ],
                         "additionalProperties": false
                       },
@@ -1708,6 +1854,19 @@
                             "demo": false,
                             "chains": []
                           }
+                        },
+                        "rankingMode": {
+                          "type": "string",
+                          "enum": [
+                            "cheapest",
+                            "nearest",
+                            "balanced"
+                          ],
+                          "default": "cheapest"
+                        },
+                        "partialStoresShown": {
+                          "type": "boolean",
+                          "default": false
                         },
                         "sourceCalls": {
                           "type": "object",
@@ -3139,6 +3298,15 @@
                       "maxItems": 50,
                       "default": []
                     },
+                    "rankingMode": {
+                      "type": "string",
+                      "enum": [
+                        "cheapest",
+                        "nearest",
+                        "balanced"
+                      ],
+                      "default": "cheapest"
+                    },
                     "distanceWeight": {
                       "type": "number",
                       "minimum": 0,
@@ -3254,6 +3422,15 @@
                     "maxItems": 50,
                     "default": []
                   },
+                  "rankingMode": {
+                    "type": "string",
+                    "enum": [
+                      "cheapest",
+                      "nearest",
+                      "balanced"
+                    ],
+                    "default": "cheapest"
+                  },
                   "distanceWeight": {
                     "type": "number",
                     "minimum": 0,
@@ -3302,6 +3479,15 @@
                       },
                       "maxItems": 50,
                       "default": []
+                    },
+                    "rankingMode": {
+                      "type": "string",
+                      "enum": [
+                        "cheapest",
+                        "nearest",
+                        "balanced"
+                      ],
+                      "default": "cheapest"
                     },
                     "distanceWeight": {
                       "type": "number",
