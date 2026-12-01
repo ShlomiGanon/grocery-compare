@@ -19,8 +19,8 @@
         "Shufersal"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#D31242",
+      "color_on": "#FFFFFF",
       "logo": null
     },
     "7290172900007": {
@@ -32,8 +32,8 @@
         "Super-Pharm"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#DB0712",
+      "color_on": "#FFFFFF",
       "logo": null
     },
     "7290055700007": {
@@ -46,8 +46,8 @@
         "Yeinot Bitan"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#005BAA",
+      "color_on": "#FFFFFF",
       "logo": null
     },
     "7290058140886": {
@@ -58,8 +58,8 @@
         "Rami Levy"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#1579F2",
+      "color_on": "#000000",
       "logo": null
     },
     "7290058160839": {
@@ -71,8 +71,8 @@
         "Netiv HaHesed"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#D31F26",
+      "color_on": "#FFFFFF",
       "logo": null
     },
     "7290058197699": {
@@ -83,8 +83,8 @@
         "Good Pharm"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#FFC92B",
+      "color_on": "#000000",
       "logo": null
     },
     "7290058156016": {
@@ -95,8 +95,8 @@
         "Super Sapir"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#AF2535",
+      "color_on": "#FFFFFF",
       "logo": null
     },
     "7290661400001": {
@@ -107,8 +107,8 @@
         "Machsanei HaShuk"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#0F9650",
+      "color_on": "#000000",
       "logo": null
     },
     "7290000000003": {
@@ -119,8 +119,8 @@
         "City Market"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#B51F27",
+      "color_on": "#FFFFFF",
       "logo": null
     },
     "7290696200003": {
@@ -131,8 +131,8 @@
         "Victory"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#273B92",
+      "color_on": "#FFFFFF",
       "logo": null
     },
     "7290873255550": {
@@ -143,8 +143,8 @@
         "Tiv Taam"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#2F6637",
+      "color_on": "#FFFFFF",
       "logo": null
     },
     "7290803800003": {
@@ -155,8 +155,8 @@
         "Yochananof"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#E30613",
+      "color_on": "#FFFFFF",
       "logo": null
     },
     "7290058159628": {
@@ -168,8 +168,8 @@
         "Mayan 2000"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#FFC20D",
+      "color_on": "#000000",
       "logo": null
     },
     "7290058173198": {
@@ -192,8 +192,8 @@
         "Wolt Market"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#00C2E8",
+      "color_on": "#000000",
       "logo": null
     },
     "7290058108879": {
@@ -216,8 +216,8 @@
         "Keshet Teamim"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#264298",
+      "color_on": "#FFFFFF",
       "logo": null
     },
     "7290058177776": {
@@ -239,8 +239,8 @@
         "Osher Ad"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#159DD7",
+      "color_on": "#000000",
       "logo": null
     },
     "7290058134977": {
@@ -297,8 +297,8 @@
         "Hazi Hinam"
       ],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#EB2025",
+      "color_on": "#000000",
       "logo": null
     },
     "7290526500006": {
@@ -382,8 +382,8 @@
       "name_en": "Osher Ad",
       "aliases": [],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#159DD7",
+      "color_on": "#000000",
       "logo": null,
       "demo": true,
       "same_as": "7290103152017"
@@ -393,8 +393,8 @@
       "name_en": "Rami Levy",
       "aliases": [],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#1579F2",
+      "color_on": "#000000",
       "logo": null,
       "demo": true,
       "same_as": "7290058140886"
@@ -404,8 +404,8 @@
       "name_en": "Shufersal",
       "aliases": [],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#D31242",
+      "color_on": "#FFFFFF",
       "logo": null,
       "demo": true,
       "same_as": "7290027600007"
@@ -415,8 +415,8 @@
       "name_en": "Victory",
       "aliases": [],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#273B92",
+      "color_on": "#FFFFFF",
       "logo": null,
       "demo": true,
       "same_as": "7290696200003"
@@ -426,8 +426,8 @@
       "name_en": "Yochananof",
       "aliases": [],
       "major": true,
-      "color": null,
-      "color_on": null,
+      "color": "#E30613",
+      "color_on": "#FFFFFF",
       "logo": null,
       "demo": true,
       "same_as": "7290803800003"
