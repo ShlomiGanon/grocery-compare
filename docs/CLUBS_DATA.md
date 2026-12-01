@@ -76,7 +76,7 @@ Made-up data for development and tests, labelled as demo data in the UI ("מצב
 - **Which chains have club data:** demo mode → the chains of the demo clubs. Real mode → the chains `data/clubs.json` marks
   `has_club_data: true` *and* the source can supply club prices (`capabilities.clubs`); today none.
 - **If a source starts supplying club prices:** a member price for an item fits the existing engine as a club-only promotion on that
-  item ("1 for ₪X", the bundle rule with quantity 1), so it goes through the same `applyClubPricing()`. It would be cached with the
+  item (the `unit_price` rule: a fixed price per unit for members), so it goes through the same `applyClubPricing()`. It would be cached with the
   other prices (a `club_price` column in `price_cache`, not created until a source supplies it).
 - **API:** `GET /v1/clubs` lists the clubs plus every chain with `clubData: true/false` and `demo`; every compare response carries
   `meta.clubs` (the same per chain, for the stores compared).

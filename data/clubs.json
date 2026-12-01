@@ -1,0 +1,162 @@
+{
+  "description": "Loyalty-club data per chain of the real price source (PriceIL). has_club_data: true only when a source supplies that chain's club prices; there are NO estimated discount rules. Research: docs/CLUBS_DATA.md.",
+  "source": "priceil",
+  "researched": "2026-12-01",
+  "chains": [
+    {
+      "chainId": "7290027600007",
+      "nameHe": "שופרסל",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290172900007",
+      "nameHe": "סופר פארם ישראל",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290055700007",
+      "nameHe": "קרפור",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290058140886",
+      "nameHe": "רמי לוי שיווק השקמה",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290058160839",
+      "nameHe": "נתיב החסד- סופר חסד בע\"מ",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290058197699",
+      "nameHe": "גוד פארם בע\"מ",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290058156016",
+      "nameHe": "סופר ספיר בע\"מ",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290661400001",
+      "nameHe": "מחסני השוק",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290000000003",
+      "nameHe": "סיטי מרקט",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290696200003",
+      "nameHe": "ויקטורי",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290873255550",
+      "nameHe": "טיב טעם",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290803800003",
+      "nameHe": "מ. יוחננוף ובניו",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290058159628",
+      "nameHe": "ג.מ. מעיין אלפיים (07) בע\"מ",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290058173198",
+      "nameHe": "זול ובגדול בע\"מ",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290058249350",
+      "nameHe": "וולט מרקט",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290058108879",
+      "nameHe": "אלמשהדאוי קינג סטור בע\"מ",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290785400000",
+      "nameHe": "קשת טעמים",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290058177776",
+      "nameHe": "סופר יודה",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290103152017",
+      "nameHe": "אושר עד",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290058134977",
+      "nameHe": "שפע ברכת השם בע\"מ",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290058148776",
+      "nameHe": "שוק העיר (ט.ע.מ.ס.) בע\"מ",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290875100001",
+      "nameHe": "סופר ברקת קמעונאות בע\"מ",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290639000004",
+      "nameHe": "סטופמרקט",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290700100008",
+      "nameHe": "חצי חינם",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290526500006",
+      "nameHe": "Dabach",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7291059100008",
+      "nameHe": "פוליצר",
+      "has_club_data": false
+    },
+    {
+      "chainId": "2222222",
+      "nameHe": "קי טי יבוא ושווק בע\"מ",
+      "has_club_data": false
+    },
+    {
+      "chainId": "5144744100001",
+      "nameHe": "קי טי יבוא ושווק בע\"מ",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290058289400",
+      "nameHe": "קי טי יבוא ושווק בע\"מ",
+      "has_club_data": false
+    },
+    {
+      "chainId": "7290455000004",
+      "nameHe": "ח. כהן",
+      "has_club_data": false
+    },
+    {
+      "chainId": "5144744100002",
+      "nameHe": "משנת יוסף - קיי טי יבוא ושיווק בע\"מ",
+      "has_club_data": false
+    }
+  ]
+}

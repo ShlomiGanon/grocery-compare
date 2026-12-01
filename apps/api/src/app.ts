@@ -49,6 +49,7 @@ import { EmailTakenError, type AccountRepository } from './repos/accounts';
 import type { DistanceProvider, StoreRepository } from './repos/stores';
 import type { PriceFetcher } from './prices/fetcher';
 import type { PriceCacheRepository } from './prices/price-cache';
+import { ClubCatalog, type ClubRegistryFile } from './clubs/catalog';
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 async function hashPassword(pw: string) {
@@ -74,6 +75,8 @@ export interface AppDeps {
   storeSync?: { status(): { ready: boolean; storeCount: number; geocoding: { done: number; total: number } | null }; prioritize(ids: string[]): void };
   /** price cache + fetcher: required with a basket price source (PriceIL) */
   prices?: { cache: PriceCacheRepository; fetcher: PriceFetcher };
+  /** data/clubs.json (real source): which chains the source supplies club prices for */
+  clubRegistry?: ClubRegistryFile;
   /** background refresh state for /v1/status */
   refresher?: { status(): Promise<Record<string, unknown>> };
   now?: () => Date;
@@ -152,6 +155,7 @@ export async function buildApp(deps: AppDeps) {
 
   // streaming pays off only when prices are fetched live (basket sources); demo data answers at once
   const settings = publicSettings(env, { streaming: isBasketProvider(deps.data.provider) });
+  const clubs = new ClubCatalog({ provider: deps.data.provider, stores: deps.stores, registry: deps.clubRegistry, log: app.log });
   const compare = new CompareService({
     data: deps.data,
     stores: deps.stores,
@@ -162,6 +166,7 @@ export async function buildApp(deps: AppDeps) {
     storeStatus: deps.storeSync ? () => deps.storeSync!.status() : undefined,
     prioritizeStores: deps.storeSync ? (ids) => deps.storeSync!.prioritize(ids) : undefined,
     prices: deps.prices,
+    clubs,
   });
 
   /* ---------------------------------- v1 ---------------------------------- */
@@ -197,7 +202,7 @@ export async function buildApp(deps: AppDeps) {
       // client-visible settings and allowed ranges (all from the environment): the web UI builds its controls from these
       r.get('/settings', { schema: { tags: ['meta'], summary: 'Defaults and allowed ranges of user-adjustable settings', response: { 200: SettingsResponseSchema } } }, async () => settings);
 
-      r.get('/clubs', { schema: { tags: ['catalog'], response: { 200: ClubsResponseSchema } } }, async () => ({ items: await deps.data.provider.listClubs() }));
+      r.get('/clubs', { schema: { tags: ['catalog'], summary: 'Loyalty clubs a user can choose (only of chains with club data), every chain with its club-data flag, and whether this is demo data', response: { 200: ClubsResponseSchema } } }, async () => ({ items: await clubs.clubs(), chains: await clubs.chains(), demo: clubs.demo }));
 
       r.get('/stores/near', { schema: { tags: ['catalog'], querystring: StoresNearQuerySchema, response: { 200: StoresNearResponseSchema } } }, async (req) => {
         const list = await deps.stores.near(req.query.lat, req.query.lng, req.query.radiusKm, 100);

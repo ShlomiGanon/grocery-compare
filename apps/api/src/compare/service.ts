@@ -1,4 +1,4 @@
-import type { CompareOption, CompareRequest, CompareResponse, Product } from '@grocery/shared';
+import type { ChainClub, CompareOption, CompareRequest, CompareResponse, Product } from '@grocery/shared';
 import type { PriceDataService } from '../cache/price-data';
 import { cleanSearch } from '../catalog/registry';
 import type { Env } from '../config/env';
@@ -13,6 +13,8 @@ import type { PriceFetcher, SourceProduct } from '../prices/fetcher';
 import type { CachedPrice, FetchJob, PriceCacheRepository } from '../prices/price-cache';
 import type { DistanceProvider, StoreRepository } from '../repos/stores';
 import { Budget } from './budget';
+import { applyClubPricing } from '../engine/clubs';
+import type { ClubCatalog } from '../clubs/catalog';
 
 /** The price source failed (or answered nothing usable): the route turns it into PROVIDER_UNAVAILABLE / PROVIDER_RATE_LIMIT. */
 export class ProviderUnavailableError extends Error {
@@ -118,6 +120,8 @@ export class CompareService {
       prioritizeStores?: (storeIds: string[]) => void;
       /** price cache + fetcher (basket price sources) */
       prices?: { cache: PriceCacheRepository; fetcher: PriceFetcher };
+      /** which chains have loyalty-club data */
+      clubs?: ClubCatalog;
     },
   ) {}
 
@@ -150,6 +154,7 @@ export class CompareService {
       // the user's choice (range-checked by the route) or the configured default; 0 = off
       borrowedPriceRatio: req.preferences.borrowedPriceRatio ?? config.PRICEIL_MAX_BORROWED_PRICE_RATIO,
       sourceCalls: { compare: 0, totals: 0, productDetails: 0, networkRequests: 0 },
+      clubs: { demo: this.deps.clubs?.demo ?? false, chains: [] as ChainClub[] },
     };
 
     // 1. candidate stores (SQLite) + optional routed distance. City-level stores get no distance advantage from their placeholder position.
@@ -158,6 +163,8 @@ export class CompareService {
     const near = await this.deps.stores.near(req.location.lat, req.location.lng, req.radiusKm, candidateCap, { cityLevelMinKm: config.CITY_LEVEL_MIN_DISTANCE_KM });
     const candidates = await this.deps.distance.refine(req.location, near);
     meta.candidateStores = meta.fullBasket.candidateStores = candidates.length;
+    // which chains in range have loyalty-club data (a club never changes a price at the others)
+    if (this.deps.clubs) meta.clubs.chains = await this.deps.clubs.forChains(candidates.map((c) => ({ chainId: c.chainId, chainName: c.chainName })));
     const st = this.deps.storeStatus?.();
     meta.storesLoading = !!st && !st.ready;
     meta.locationsRefining = !!st?.geocoding;
@@ -253,6 +260,8 @@ export class CompareService {
 
     // 5. evaluate every full-basket store (pure engine) and rank
     const scoring = scoringFromConfig(config);
+    const userClubs = new Set(req.preferences.clubs);
+    const clubChains = new Set(meta.clubs.chains.filter((c) => c.clubData).map((c) => c.chainId));
     const options = [];
     const evalStart = performance.now();
     let remaining = complete.length + completeUnlocated.length;
@@ -264,8 +273,9 @@ export class CompareService {
         store: c.store,
         basket: effective,
         quotes: c.quotes,
-        promos: collected.promos.get(c.store.id) ?? [],
-        userClubs: new Set(req.preferences.clubs),
+        // the one club rule (applyClubPricing): club-only promotions count only at chains with club data, and only for members
+        promos: applyClubPricing(collected.promos.get(c.store.id) ?? [], { chainHasClubData: clubChains.has(c.store.chainId), userClubs }).promos,
+        userClubs,
         userDistanceWeight: req.preferences.distanceWeight,
         now,
         scoring,

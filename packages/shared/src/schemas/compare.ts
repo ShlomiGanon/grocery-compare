@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LatLngSchema } from './catalog';
+import { ChainClubSchema, LatLngSchema } from './catalog';
 
 /* ------------------------------ request ------------------------------ */
 
@@ -203,6 +203,11 @@ export const CompareMetaSchema = z.object({
     .default({ requested: false, candidates: 0, checked: 0, complete: 0 }),
   /** The borrowed-price ratio this comparison used (the user's choice or the server default; 0 = off). */
   borrowedPriceRatio: z.number().default(0),
+  /**
+   * Loyalty-club data of the chains in range: a club changes prices only at chains with clubData (and only for members). demo: the
+   * clubs and promotions are demo data.
+   */
+  clubs: z.object({ demo: z.boolean(), chains: z.array(ChainClubSchema) }).default({ demo: false, chains: [] }),
   /** Calls made to the price source for this comparison: the nationwide compare, per-store breakdowns, product lookups (cache hits count as calls); networkRequests = real HTTP requests incl. retries. */
   sourceCalls: z.object({ compare: z.number().int(), totals: z.number().int(), productDetails: z.number().int(), networkRequests: z.number().int() }).default({ compare: 0, totals: 0, productDetails: 0, networkRequests: 0 }),
 });

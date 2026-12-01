@@ -103,6 +103,8 @@ const EnvSchema = z.object({
   REFRESH_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(3),
   /** JSON list of popular baskets (barcodes + areas) kept fresh after the compared ones; relative to the API's working directory */
   POPULAR_BASKETS_FILE: z.string().default('../../data/popular-baskets.json'),
+  /** per chain of the real source: does it supply club prices (docs/CLUBS_DATA.md); relative to the API's working directory */
+  CLUBS_FILE: z.string().default('../../data/clubs.json'),
   /** what promo minPurchase is compared to: regular (default) | after_item_promos */
   MIN_PURCHASE_BASIS: z.enum(['regular', 'after_item_promos']).default('regular'),
   PROMO_MAX_STATES: z.coerce.number().default(50000),
