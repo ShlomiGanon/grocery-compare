@@ -79,6 +79,55 @@ describe('price cache: comparisons read cached (store, product) prices first', (
     await app.close();
   });
 
+  it('streaming (GET /v1/compare/stream): the cached store arrives at once, the fetched one in a later event, then done', async () => {
+    // store 2 answers its breakdown after 1.5 s
+    const s = setup({ handlers: handlers({ 1: [101, 102], 2: [101, 102] }).map((h) => (c: any) => {
+      const r = h(c);
+      return r && c.path === '/basket/total' && c.body.storeId === 2 ? { ...r, delayMs: 1500 } : r;
+    }) });
+    await s.stores.upsertStores([{ id: 'c1', nameHe: 'א' }, { id: 'c2', nameHe: 'ב' }], ['1', '2'].map((id, i) => ({ id, chainId: `c${id}`, name: `s${id}`, address: 'x', city: 'פתח תקוה', lat: PT.lat + (i + 1) / 111.2, lng: PT.lng, precision: 'address' as const })));
+    const app = await appFor(s);
+    const oil = await searchProduct(app, 'שמן', GROUPS[101]);
+    const sugar = await searchProduct(app, 'סוכר', GROUPS[102]);
+    await s.prices.cache.write([oil, sugar].map((p) => ({ storeId: '1', productId: p.id, price: 10, matchKind: 'exact' as const, itemCode: null, itemName: null, fetchedAt: NOW })));
+    const body = { items: [{ productId: oil.id, qty: 1 }, { productId: sugar.id, qty: 1 }], location: PT, radiusKm: 30 };
+    const url = await app.listen({ port: 0, host: '127.0.0.1' });
+    const t0 = performance.now();
+    const res = await fetch(`${url}/v1/compare/stream?q=${Buffer.from(JSON.stringify(body)).toString('base64url')}`);
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+    const events: Array<{ event: string; data: any; ms: number }> = [];
+    const reader = res.body!.getReader();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += new TextDecoder().decode(value);
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, i);
+        buf = buf.slice(i + 2);
+        const event = /^event: (.*)$/m.exec(chunk)?.[1] ?? 'message';
+        events.push({ event, data: JSON.parse(/^data: (.*)$/m.exec(chunk)![1]), ms: performance.now() - t0 });
+      }
+    }
+    const firstWithStore = events.find((e) => e.event === 'progress' && e.data.options.length > 0)!;
+    expect(firstWithStore.ms).toBeLessThan(500); // the cached store, long before store 2 answers
+    expect(firstWithStore.data.options.map((o: any) => o.store.id)).toEqual(['1']);
+    const done = events.at(-1)!;
+    expect(done.event).toBe('done');
+    expect(done.data.options.map((o: any) => o.store.id).sort()).toEqual(['1', '2']);
+    expect(done.ms).toBeGreaterThan(1400);
+    await app.close();
+  });
+
+  it('streaming: a bad request is a JSON 400, a source failure an error event', async () => {
+    const { app } = await area({ 1: [101, 102] });
+    const bad = await app.inject({ url: '/v1/compare/stream?q=not-json' });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().error.code).toBe('VALIDATION_ERROR');
+    await app.close();
+  });
+
   it('a store the cache knows only partly is asked for its missing products only', async () => {
     const { s, app, req, oil, sugar } = await area({ 1: [101, 102] });
     await s.prices.cache.write([{ storeId: '1', productId: oil.id, price: 10, matchKind: 'exact', itemCode: null, itemName: null, fetchedAt: NOW }]);

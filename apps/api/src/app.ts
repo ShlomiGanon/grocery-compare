@@ -231,6 +231,62 @@ export async function buildApp(deps: AppDeps) {
         return res;
       });
 
+      /*
+       * Streaming comparison (Server-Sent Events). The request is the POST /baskets/compare body, as base64url JSON in `q`
+       * (EventSource can only GET). Events: `progress` (a full compare response: the cached stores at once, then after every batch of
+       * fetches), then `done` (the final response, validated like POST /baskets/compare) or `error` ({ error: { code, message } }).
+       */
+      r.get('/compare/stream', {
+        schema: { tags: ['compare'], summary: 'Streaming comparison (text/event-stream): progress events, then done or error', querystring: z.object({ q: z.string().min(2).max(20_000) }) },
+        config: { rateLimit: { max: env.COMPARE_RATE_LIMIT_MAX, timeWindow: env.RATE_LIMIT_WINDOW } },
+      }, async (req, reply) => {
+        let body: unknown;
+        try {
+          body = JSON.parse(Buffer.from(req.query.q, 'base64url').toString('utf8'));
+        } catch {
+          return send(reply, 'VALIDATION_ERROR', 'q must be base64url-encoded JSON');
+        }
+        const parsed = CompareRequestSchema.safeParse(body);
+        if (!parsed.success) return send(reply, 'VALIDATION_ERROR', 'Invalid request', parsed.error.issues);
+        const problem = borrowedRatioProblem(parsed.data.preferences.borrowedPriceRatio, settings);
+        if (problem) return send(reply, 'VALIDATION_ERROR', problem);
+
+        const started = performance.now();
+        reply.hijack();
+        const res = reply.raw;
+        res.writeHead(200, {
+          ...(reply.getHeaders() as Record<string, string>), // CORS headers set by the plugin
+          'content-type': 'text/event-stream; charset=utf-8',
+          'cache-control': 'no-cache, no-transform',
+          connection: 'keep-alive',
+          'x-accel-buffering': 'no',
+        });
+        let open = true;
+        req.raw.on('close', () => (open = false));
+        const emit = (event: string, data: unknown) => {
+          if (open) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        };
+        let status = 'done';
+        try {
+          const final = await compare.compare(parsed.data, { onProgress: (p) => emit('progress', p) });
+          const check = validateCompareResponse(final);
+          if (!check.ok) {
+            req.log.error({ problems: check.problems }, 'compare response is incomplete; this is a server bug');
+            throw new Error('incomplete compare response');
+          }
+          emit('done', final);
+        } catch (e) {
+          status = 'error';
+          const code: ApiErrorCode =
+            e instanceof ProviderUnavailableError ? (e.rateLimited ? 'PROVIDER_RATE_LIMIT' : 'PROVIDER_UNAVAILABLE') : e instanceof PriceIlError ? (e.status === 429 ? 'PROVIDER_RATE_LIMIT' : 'PROVIDER_UNAVAILABLE') : 'INTERNAL';
+          if (code === 'INTERNAL') req.log.error({ err: e }, 'unhandled error in streaming compare');
+          emit('error', { error: { code, message: code === 'INTERNAL' ? 'Internal server error' : 'The price source is unavailable' } });
+        } finally {
+          res.end();
+          req.log.info({ method: 'GET', path: '/v1/compare/stream', status: 200, ms: Math.round(performance.now() - started), outcome: status }, `GET /v1/compare/stream 200 ${Math.round(performance.now() - started)}ms (${status})`);
+        }
+      });
+
       /* ---- auth ---- */
       r.post('/auth/anonymous', { schema: { tags: ['auth'], summary: 'Start an anonymous session', response: { 200: AuthTokenResponseSchema } } }, async () =>
         issue(await deps.accounts.createUser()));
