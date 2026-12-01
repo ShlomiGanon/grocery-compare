@@ -113,21 +113,89 @@ export class TokenBucket {
   }
 }
 
-/** limits how many requests are in flight at once (the PriceIL server resets connections when hit with many parallel requests) */
+/**
+ * limits how many requests are in flight at once (the PriceIL server resets connections when hit with many parallel requests).
+ * A caller may be limited to fewer slots than the maximum (`limit`): background work never takes the last slot, so a user's request
+ * never waits behind slow background calls (a breakdown can take 30 s).
+ */
 export class Semaphore {
   private waiters: Array<() => void> = [];
   private active = 0;
   constructor(private max: number) {}
-  async acquire(): Promise<() => void> {
-    if (this.active >= this.max) await new Promise<void>((r) => this.waiters.push(r));
+  async acquire(limit = this.max): Promise<() => void> {
+    const cap = Math.max(1, Math.min(limit, this.max));
+    while (this.active >= cap) await new Promise<void>((r) => this.waiters.push(r));
     this.active++;
     let done = false;
     return () => {
       if (done) return;
       done = true;
       this.active--;
-      this.waiters.shift()?.();
+      // wake everybody: each waiter re-checks against its own limit
+      for (const w of this.waiters.splice(0)) w();
     };
+  }
+}
+
+/**
+ * How urgent a call is: lower runs first. A comparison's requests start at USER and drop to BACKGROUND as soon as that comparison has
+ * answered, so leftovers never delay the next user's comparison. The level is read whenever a request competes for a token.
+ */
+export interface Urgency {
+  level: number;
+}
+export const URGENCY = { USER: 0, RETRY: 1, BACKGROUND: 2 } as const;
+export const userUrgency = (): Urgency => ({ level: URGENCY.USER });
+export const backgroundUrgency = (): Urgency => ({ level: URGENCY.BACKGROUND });
+
+/**
+ * Hands out the rate limiter's tokens by urgency instead of first come, first served: when a token is free, the most urgent waiter
+ * (then the oldest) gets it. Non-user work (retries, background refresh) only proceeds while `reserve` tokens stay free in the window.
+ */
+export class PriorityGate {
+  private waiters: Array<{ seq: number; rank: () => number; resolve: () => void }> = [];
+  private seq = 0;
+  private pumping = false;
+  constructor(
+    private bucket: TokenBucket,
+    private reserve: number,
+    private sleep: (ms: number) => Promise<void>,
+  ) {}
+
+  acquire(rank: () => number): Promise<void> {
+    return new Promise((resolve) => {
+      this.waiters.push({ seq: this.seq++, rank, resolve });
+      void this.pump();
+    });
+  }
+
+  get waiting(): number {
+    return this.waiters.length;
+  }
+
+  private best() {
+    let b: (typeof this.waiters)[number] | undefined;
+    for (const w of this.waiters) if (!b || w.rank() < b.rank() || (w.rank() === b.rank() && w.seq < b.seq)) b = w;
+    return b;
+  }
+
+  private async pump() {
+    if (this.pumping) return;
+    this.pumping = true;
+    try {
+      while (this.waiters.length) {
+        if (this.best()!.rank() >= URGENCY.RETRY && this.bucket.available < this.reserve) {
+          await this.sleep(250); // only background work is waiting: keep the reserve for users, look again shortly
+          continue;
+        }
+        await this.bucket.acquire();
+        const w = this.best()!; // the most urgent waiter at the moment the token is ours
+        this.waiters.splice(this.waiters.indexOf(w), 1);
+        w.resolve();
+      }
+    } finally {
+      this.pumping = false;
+    }
   }
 }
 
@@ -136,8 +204,10 @@ export interface PriceIlClientOptions {
   apiKey?: string;
   timeoutMs: number;
   maxRetries: number;
-  /** requests per window; defaults to 20 (free) or 500 (with an API key) */
+  /** requests per window; defaults to 18 (free plan: the server allows 20, two are kept as a margin) or 500 (with an API key) */
   rateLimit?: number;
+  /** per-request timeout of background work (refresh, retries nobody waits for); default 30 s: a 10-item breakdown can take 5–30 s */
+  backgroundTimeoutMs?: number;
   rateWindowMs?: number;
   /** max requests in flight at once (default 2) */
   maxConcurrent?: number;
@@ -167,11 +237,15 @@ export interface CallOptions {
    * store breakdowns, so a failing store never keeps a user's comparison waiting through several timeouts.
    */
   retryInBackground?: boolean;
+  /** how urgent the call is (default: a user is waiting, for good); a comparison lowers its own urgency once it has answered */
+  urgency?: Urgency;
 }
 
 interface InFlight<T> {
   first: Promise<T>;
   final: Promise<T>;
+  /** everybody waiting for this call: it is as urgent as the most urgent of them */
+  urgencies: Set<Urgency>;
 }
 
 type Envelope<T> = { success: true; data: T; timestamp: string } | { success: false; statusCode: number; message: string; timestamp: string };
@@ -186,9 +260,12 @@ type Envelope<T> = { success: true; data: T; timestamp: string } | { success: fa
  */
 export class PriceIlClient {
   readonly bucket: TokenBucket;
-  /** requests a background retry leaves free in the window for interactive calls (a quarter of the limit) */
+  /** requests non-user work leaves free in the window for users (a quarter of the limit) */
   private readonly backgroundReserve: number;
+  /** tokens by urgency: users first, retries next, background refresh last */
+  readonly gate: PriorityGate;
   private readonly slots: Semaphore;
+  private readonly maxConcurrent: number;
   /** network requests issued (each retry counts) and logical calls served from cache, since construction */
   readonly stats = { network: 0, cacheHits: 0, calls: 0 };
   private readonly o: Required<Pick<PriceIlClientOptions, 'baseDelayMs' | 'rateWindowMs'>> & PriceIlClientOptions;
@@ -207,10 +284,17 @@ export class PriceIlClient {
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.random = opts.random ?? Math.random;
     this.now = opts.now ?? Date.now;
-    const limit = opts.rateLimit ?? (opts.apiKey ? 500 : 20);
-    this.slots = new Semaphore(opts.maxConcurrent ?? 2);
+    const limit = opts.rateLimit ?? (opts.apiKey ? 500 : 18);
+    this.maxConcurrent = opts.maxConcurrent ?? 2;
+    this.slots = new Semaphore(this.maxConcurrent);
     this.bucket = new TokenBucket(limit, this.o.rateWindowMs, opts.now ?? Date.now, this.sleep);
     this.backgroundReserve = Math.max(1, Math.ceil(limit / 4));
+    this.gate = new PriorityGate(this.bucket, this.backgroundReserve, this.sleep);
+  }
+
+  /** requests waiting for a token (diagnostics, /v1/status) */
+  get queued(): number {
+    return this.gate.waiting;
   }
 
   /** background callers: wait until `reserve` requests are free in the window (and the server has not blocked us) */
@@ -264,7 +348,8 @@ export class PriceIlClient {
       }
     }
 
-    if (!opts.cache) return this.send<T>(method, path, opts, started, endpoint, extra);
+    const own = opts.urgency ?? userUrgency();
+    if (!opts.cache) return this.send<T>(method, path, opts, started, endpoint, extra, () => own.level);
     const key = opts.cache.key;
     const failed = this.failures.get(key);
     if (failed && failed.until > this.now()) {
@@ -275,6 +360,7 @@ export class PriceIlClient {
     const running = this.inflight.get(key) as InFlight<T> | undefined;
     if (running) {
       this.o.log?.info({ priceil: true, method, endpoint, cache: 'joined', ...extra }, `priceil ${method} ${endpoint} joined the request in flight`);
+      running.urgencies.add(own); // a user joining a leftover makes it urgent again
       return opts.retryInBackground ? running.first : running.final;
     }
 
@@ -283,9 +369,11 @@ export class PriceIlClient {
     let settleFirst!: { resolve: (v: T) => void; reject: (e: unknown) => void };
     const first = new Promise<T>((resolve, reject) => (settleFirst = { resolve, reject }));
     first.catch(() => undefined); // nobody may be waiting for it
-    const final = this.send<T>(method, path, opts, started, endpoint, extra, (err) => settleFirst.reject(new PriceIlRetryingError(err)));
+    const urgencies = new Set<Urgency>([own]);
+    const rank = () => Math.min(...[...urgencies].map((u) => u.level));
+    const final = this.send<T>(method, path, opts, started, endpoint, extra, rank, (err) => settleFirst.reject(new PriceIlRetryingError(err)));
     final.then(settleFirst.resolve, settleFirst.reject); // no-ops when `first` already settled
-    this.inflight.set(key, { first, final });
+    this.inflight.set(key, { first, final, urgencies });
     void final
       .then(
         () => undefined,
@@ -303,7 +391,7 @@ export class PriceIlClient {
    * one logical call: rate limit, concurrency slot, timeout, retries with backoff; caches the answer when asked.
    * `onRetry` is called once, when the first attempt failed and a retry follows.
    */
-  private async send<T>(method: 'GET' | 'POST', path: string, opts: CallOptions, started: number, endpoint: string, extra: Record<string, unknown>, onRetry?: (err: unknown) => void): Promise<T> {
+  private async send<T>(method: 'GET' | 'POST', path: string, opts: CallOptions, started: number, endpoint: string, extra: Record<string, unknown>, rank: () => number, onRetry?: (err: unknown) => void): Promise<T> {
     const cache = this.o.cache;
     const url = new URL(path.replace(/^\//, ''), this.o.baseUrl.replace(/\/?$/, '/'));
     for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined) url.searchParams.set(k, String(v));
@@ -315,13 +403,14 @@ export class PriceIlClient {
     let status = 0;
     let reason = '';
     for (let attempt = 0; attempt <= this.o.maxRetries; attempt++) {
-      // background retries (nobody waits for them) yield to users' requests: they go only while a quarter of the window is free
-      if (attempt > 0 && opts.retryInBackground) await this.bucket.waitForCapacity(this.backgroundReserve);
-      await this.bucket.acquire();
-      const release = await this.slots.acquire();
+      // nobody waits for a retry of a retryInBackground call: it competes as a retry at most; non-user work keeps the reserve and the last slot free
+      const level = () => (attempt > 0 && opts.retryInBackground ? Math.max(rank(), URGENCY.RETRY) : rank());
+      await this.gate.acquire(level);
+      const background = level() >= URGENCY.RETRY;
+      const release = await this.slots.acquire(background ? this.maxConcurrent - 1 : this.maxConcurrent);
       this.stats.network++;
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), this.o.timeoutMs);
+      const timer = setTimeout(() => ctrl.abort(), background ? (this.o.backgroundTimeoutMs ?? 30_000) : this.o.timeoutMs);
       let retryAfterMs = 0;
       try {
         const res = await this.fetchImpl(url, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), signal: ctrl.signal });

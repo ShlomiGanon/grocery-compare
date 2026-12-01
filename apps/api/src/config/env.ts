@@ -31,8 +31,10 @@ const EnvSchema = z.object({
   /** hard timeout of ONE request to PriceIL (each retry gets its own); the whole comparison is bounded by COMPARE_BUDGET_MS */
   PRICEIL_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
   PRICEIL_MAX_RETRIES: z.coerce.number().default(4),
-  /** requests allowed per window; default 20 without a key, 500 with a key */
-  PRICEIL_RATE_LIMIT: z.coerce.number().optional(),
+  /** requests allowed per window; default 18 without a key (the server allows 20), 500 with a key */
+  PRICEIL_RATE_LIMIT: z.coerce.number().int().positive().optional(),
+  /** per-request timeout of background work nobody waits for (refresh, retries); a 10-item breakdown takes 5-30 s (docs/PRICEIL_NOTES.md) */
+  PRICEIL_BACKGROUND_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
   /** max PriceIL requests in flight at once */
   PRICEIL_MAX_CONCURRENCY: z.coerce.number().int().min(1).default(2),
   PRICEIL_RATE_WINDOW_MS: z.coerce.number().default(60000),

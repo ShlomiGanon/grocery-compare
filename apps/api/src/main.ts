@@ -56,6 +56,7 @@ async function main() {
             timeoutMs: env.PRICEIL_TIMEOUT_MS,
             maxRetries: env.PRICEIL_MAX_RETRIES,
             rateLimit: env.PRICEIL_RATE_LIMIT,
+            backgroundTimeoutMs: env.PRICEIL_BACKGROUND_TIMEOUT_MS,
             rateWindowMs: env.PRICEIL_RATE_WINDOW_MS,
             maxConcurrent: env.PRICEIL_MAX_CONCURRENCY,
             cache,

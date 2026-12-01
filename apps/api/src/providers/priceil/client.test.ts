@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LruCache } from '../../cache/cache';
 import { HEBREW } from '../../logging';
-import { PriceIlClient, PriceIlError, TokenBucket } from './client';
+import { backgroundUrgency, PriceIlClient, PriceIlError, TokenBucket, URGENCY, userUrgency } from './client';
 import { envelope, errorEnvelope, fakePriceIl } from './fake-priceil';
 
 /** a virtual clock: sleeping advances time instantly */
@@ -116,8 +116,8 @@ describe('TokenBucket / rate limiting', () => {
     await Promise.all([1, 2, 3, 4].map((n) => b.acquire().then(() => order.push(n))));
     expect(order).toEqual([1, 2, 3, 4]);
   });
-  it('defaults: 20 per 60 s without a key, 500 per 60 s with a key; configurable', () => {
-    expect(make().client.bucket.available).toBe(20);
+  it('defaults: 18 per 60 s without a key (the server allows 20; 2 kept as a margin), 500 per 60 s with a key; configurable', () => {
+    expect(make().client.bucket.available).toBe(18);
     expect(make({ apiKey: 'k' }).client.bucket.available).toBe(500);
     expect(make({ rateLimit: 7 }).client.bucket.available).toBe(7);
   });
@@ -287,6 +287,87 @@ describe("PriceIlClient: the server's own rate-limit state", () => {
     await client.waitForCapacity(8); // needs 8 free: waits for the earliest tokens to age out of the window
     expect(c.now() - t0).toBeGreaterThan(0);
     expect(client.bucket.available).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('PriceIlClient: prioritized queue', () => {
+  // real clock, a short window: the order in which requests reach the server is what matters
+  const real = (over: Partial<ConstructorParameters<typeof PriceIlClient>[0]> = {}, handlers: Parameters<typeof fakePriceIl>[0] = []) =>
+    make({ rateWindowMs: 300, baseDelayMs: 1, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), now: Date.now, ...over }, handlers);
+  const settle = (ms = 1200) => new Promise((r) => setTimeout(r, ms));
+
+  it('when a token frees up, a user request goes before background work that was queued earlier', async () => {
+    const { client, fake } = real({ rateLimit: 2 }, [() => ({ json: envelope(1) })]);
+    await client.get('/a');
+    await client.get('/b'); // the window is used up
+    void client.get('/bg1', { urgency: backgroundUrgency() });
+    void client.get('/bg2', { urgency: backgroundUrgency() });
+    await settle(20);
+    await client.get('/user');
+    await settle();
+    expect(fake.calls.map((c) => c.path)).toEqual(['/a', '/b', '/user', '/bg1', '/bg2']);
+  });
+
+  it("a comparison's leftovers drop behind the next comparison once it has answered", async () => {
+    const { client, fake } = real({ rateLimit: 1 }, [() => ({ json: envelope(1) })]);
+    await client.get('/warm'); // the window is used up
+    const first = userUrgency();
+    void client.get('/leftover1', { urgency: first });
+    void client.get('/leftover2', { urgency: first });
+    await settle(20);
+    first.level = URGENCY.BACKGROUND; // the first comparison answered at its budget
+    const next = client.get('/next', { urgency: userUrgency() });
+    await next;
+    await settle();
+    expect(fake.calls.map((c) => c.path)).toEqual(['/warm', '/next', '/leftover1', '/leftover2']);
+  });
+
+  it('a user joining a leftover request makes it urgent again', async () => {
+    const { client, fake } = real({ rateLimit: 1, cache: new LruCache() }, [() => ({ json: envelope(1) })]);
+    await client.get('/warm');
+    const old = userUrgency();
+    void client.get('/other', { urgency: backgroundUrgency() });
+    void client.get('/shared', { cache: { key: 'shared', ttl: 60 }, urgency: old });
+    await settle(20);
+    old.level = URGENCY.BACKGROUND;
+    expect(await client.get('/shared', { cache: { key: 'shared', ttl: 60 }, urgency: userUrgency() })).toBe(1); // joins
+    await settle();
+    expect(fake.calls.map((c) => c.path)).toEqual(['/warm', '/shared', '/other']);
+  });
+
+  it('never more than the limit in any rolling window, whatever the mix of urgencies', async () => {
+    const c = clock();
+    const sent: number[] = [];
+    const fake = fakePriceIl([() => (sent.push(c.now()), { json: envelope(1) })]);
+    const client = new PriceIlClient({ baseUrl: 'https://api.priceil.dev', timeoutMs: 1000, maxRetries: 0, fetchImpl: fake.fetchImpl, sleep: c.sleep, now: c.now, rateLimit: 18 });
+    await Promise.all(Array.from({ length: 60 }, (_, i) => client.get('/x' + i, { urgency: i % 3 === 0 ? userUrgency() : backgroundUrgency() })));
+    expect(sent).toHaveLength(60);
+    // the server allows 20 per 60 s: never 21 sends inside one window (the client spends at most 18 tokens per window; the 2-request
+    // margin absorbs the time between taking a token and the request reaching the server)
+    for (let i = 20; i < sent.length; i++) expect(sent[i] - sent[i - 20]).toBeGreaterThanOrEqual(60_000);
+  });
+
+  it('background work never takes the last connection slot: a user request is not stuck behind slow background calls', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const fake = fakePriceIl([() => ({ json: envelope(1) })]);
+    const started: string[] = [];
+    const fetchImpl = (async (input: any, init: any) => {
+      started.push(new URL(String(input)).pathname);
+      if (String(input).includes('/slow')) await gate;
+      return fake.fetchImpl(input, init);
+    }) as typeof fetch;
+    const client = new PriceIlClient({ baseUrl: 'https://api.priceil.dev', timeoutMs: 5000, maxRetries: 0, fetchImpl, maxConcurrent: 2 });
+    const slow1 = client.get('/slow1', { urgency: backgroundUrgency() });
+    const slow2 = client.get('/slow2', { urgency: backgroundUrgency() }); // may not take the second slot
+    await settle(30);
+    const t = performance.now();
+    expect(await client.get('/user')).toBe(1);
+    expect(performance.now() - t).toBeLessThan(500);
+    expect(started).toEqual(['/slow1', '/user']); // slow2 waits: background work may hold only one of the two slots
+    release();
+    await Promise.all([slow1, slow2]);
+    expect(started).toEqual(['/slow1', '/user', '/slow2']);
   });
 });
 
