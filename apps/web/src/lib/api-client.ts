@@ -1,5 +1,6 @@
 // Framework-free API client: no Next.js / DOM imports, so it can be reused from Expo.
-import { validateCompareResponse } from '@grocery/shared';
+// the response validator (and Zod with it) is loaded on demand, only when a comparison answers: it stays out of every page's first load
+const loadValidator = () => import('@grocery/shared').then((m) => m.validateCompareResponse);
 import type {
   AuthTokenResponse,
   ClubsResponse,
@@ -106,23 +107,23 @@ export function createApiClient(opts: ApiClientOptions) {
   }
 
   // the server's comparison budget, read once per session from GET /v1/settings (a failed read falls back to the default)
-  let budgetMs: Promise<number> | null = null;
-  const compareTimeout = async () => {
-    budgetMs ??= authed<SettingsResponse>('GET', '/settings')
-      .then((s) => s.compare?.budgetMs ?? DEFAULT_BUDGET_MS)
+  // the server's comparison settings (budget, whether streaming pays off), read once per session; a failed read uses the defaults
+  let compareSettings: Promise<{ budgetMs: number; streaming: boolean }> | null = null;
+  const serverCompare = () =>
+    (compareSettings ??= authed<SettingsResponse>('GET', '/settings')
+      .then((s) => ({ budgetMs: s.compare?.budgetMs ?? DEFAULT_BUDGET_MS, streaming: s.compare?.streaming ?? false }))
       .catch(() => {
-        budgetMs = null; // try again next time
-        return DEFAULT_BUDGET_MS;
-      });
-    return (await budgetMs) + COMPARE_MARGIN_MS;
-  };
+        compareSettings = null; // try again next time
+        return { budgetMs: DEFAULT_BUDGET_MS, streaming: false };
+      }));
+  const compareTimeout = async () => (await serverCompare()).budgetMs + COMPARE_MARGIN_MS;
 
   const q = (params: Record<string, string | number>) =>
     Object.entries(params)
       .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
       .join('&');
 
-  return {
+  const client = {
     searchProducts: (text: string, limit = 10) =>
       authed<ProductSearchResponse>('GET', `/products/search?${q({ q: text, limit })}`),
     clubs: () => authed<ClubsResponse>('GET', '/clubs'),
@@ -131,7 +132,7 @@ export function createApiClient(opts: ApiClientOptions) {
     geocode: (text: string) => authed<GeocodeResponse>('GET', `/geocode?${q({ q: text })}`, undefined, GEOCODE_TIMEOUT_MS),
     compare: async (req: CompareRequestInput): Promise<CompareResponse> => {
       const raw = await authed<unknown>('POST', '/baskets/compare', req, await compareTimeout());
-      const check = validateCompareResponse(raw);
+      const check = (await loadValidator())(raw);
       if (!check.ok) {
         // English-only log for developers; the user gets a Hebrew error with a retry button (see the results page)
         console.error('compare response does not match the expected schema', check.problems);
@@ -139,6 +140,81 @@ export function createApiClient(opts: ApiClientOptions) {
       }
       return check.data;
     },
+    /**
+     * Streaming comparison (GET /compare/stream, Server-Sent Events): `onProgress` receives every intermediate answer (the cached
+     * stores at once, then more as the server fetches them); resolves with the final answer. Same timeout and error codes as
+     * `compare`. Where the response cannot be read as a stream (old browsers, some native runtimes) it falls back to `compare`.
+     */
+    compareStream: async (req: CompareRequestInput, onProgress: (partial: CompareResponse) => void): Promise<CompareResponse> => {
+      const timeoutMs = await compareTimeout();
+      const ctrl = new AbortController();
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        ctrl.abort();
+      }, timeoutMs);
+      const fail = (e: unknown): never => {
+        if (e instanceof ApiError) throw e;
+        throw timedOut ? new ApiError('TIMEOUT', `no answer within ${timeoutMs} ms: compare stream`, 0) : new ApiError('NETWORK', 'cannot reach the server: compare stream', 0);
+      };
+      try {
+        let res: Response;
+        try {
+          res = await doFetch(`${base}/compare/stream?q=${base64url(JSON.stringify(req))}`, { headers: { Accept: 'text/event-stream' }, signal: ctrl.signal });
+        } catch (e) {
+          return fail(e);
+        }
+        if (!res.ok) {
+          const err = (safeParse(await res.text()) as { error?: { code?: string; message?: string } } | undefined)?.error;
+          throw new ApiError(err?.code ?? 'HTTP_' + res.status, err?.message ?? `HTTP ${res.status}`, res.status);
+        }
+        const reader = res.body?.getReader?.();
+        if (!reader) {
+          clearTimeout(timer);
+          return await client.compare(req);
+        }
+        const validateCompareResponse = await loadValidator();
+        const decoder = new TextDecoder();
+        let buf = '';
+        const valid = (data: unknown) => {
+          const check = validateCompareResponse(data);
+          if (!check.ok) {
+            console.error('compare stream event does not match the expected schema', check.problems);
+            throw new ApiError('BAD_RESPONSE', 'compare stream event does not match the expected schema', 200);
+          }
+          return check.data;
+        };
+        for (;;) {
+          let chunk: ReadableStreamReadResult<Uint8Array>;
+          try {
+            chunk = await reader.read();
+          } catch (e) {
+            return fail(e);
+          }
+          if (chunk.done) break;
+          buf += decoder.decode(chunk.value, { stream: true });
+          let i: number;
+          while ((i = buf.indexOf('\n\n')) >= 0) {
+            const block = buf.slice(0, i);
+            buf = buf.slice(i + 2);
+            const event = /^event: (.*)$/m.exec(block)?.[1] ?? 'message';
+            const data = safeParse(/^data: (.*)$/m.exec(block)?.[1] ?? '');
+            if (event === 'progress') onProgress(valid(data));
+            else if (event === 'done') return valid(data);
+            else if (event === 'error') {
+              const err = (data as { error?: { code?: string; message?: string } } | undefined)?.error;
+              throw new ApiError(err?.code ?? 'INTERNAL', err?.message ?? 'compare stream failed', 200);
+            }
+          }
+        }
+        throw new ApiError('NETWORK', 'the compare stream ended without an answer', 0);
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+    /** the comparison the UI should run: streaming when the server fetches prices live (GET /v1/settings → compare.streaming), else one request */
+    compareLive: async (req: CompareRequestInput, onProgress: (partial: CompareResponse) => void): Promise<CompareResponse> =>
+      (await serverCompare()).streaming ? client.compareStream(req, onProgress) : client.compare(req),
     listBaskets: () => authed<{ items: SavedBasket[] }>('GET', '/baskets'),
     saveBasket: (b: SavedBasketInput) => authed<SavedBasket>('POST', '/baskets', b),
     updateBasket: (id: string, b: SavedBasketInput) => authed<SavedBasket>('PUT', `/baskets/${id}`, b),
@@ -161,9 +237,17 @@ export function createApiClient(opts: ApiClientOptions) {
       await opts.tokens.set(null);
     },
   };
+  return client;
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
+
+/** UTF-8 text as base64url (RFC 4648 §5), for the compare request in the stream URL */
+function base64url(text: string): string {
+  let bin = '';
+  for (const b of new TextEncoder().encode(text)) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
 
 function safeParse(t: string): unknown {
   try {

@@ -12,42 +12,66 @@ Screenshots of every page before the improvements: [docs/screenshots/v0](docs/sc
 
 ## Status
 
-Current version: **v0.1.1 (Phase 1 + fix)** — a comparison answers as soon as every store has answered, failed once or is known
-to be failing, and never waits longer than a 15 s budget (partial results instead); every request has a timeout, and every error is
-shown in Hebrew. See the Phase log below.
+Current version: **v0.2.0 (Phase 2)** — real prices come from a price cache kept warm in the background: a repeat comparison of a
+warm area answers in ~15 ms with every considered store priced, stores already cached appear within ~15 ms through a streaming
+comparison, and a cold comparison never waits longer than the 15 s budget. See the Phase log below.
 
 ## Architecture
 
 - **Web app:** Next.js 15 (15.5.29, App Router) + React 19, TypeScript; port **3000**; folder `apps/web`. Every page is a client
   component; state (basket, location, preferences, last result) is kept in the browser's `localStorage`. Map: Leaflet + OpenStreetMap tiles.
+  With real prices the results page reads the comparison as a stream and shows stores as they arrive.
 - **API:** Node.js ≥ 20, Fastify 5, Zod validation, OpenAPI docs at `/docs`; port **4000**; folder `apps/api`.
 - **Shared schemas:** `packages/shared` (Zod request/response schemas and types used by both sides).
 - **Database:** SQLite, single file `apps/api/data/grocery.db` (WAL mode). Tables: `chains`, `stores`, `products`, `products_fts`
-  (Hebrew full-text search), `product_aliases`, `users`, `baskets`, `sync_state`, `geocode_cache`, `store_location_overrides`, `schema_migrations`.
-- **Cache:** in-process LRU (default) or Redis when `REDIS_URL` is set.
-- **Background:** no queue. An in-process store sync downloads the branch list on start and every 24 h and geocodes store addresses
-  in the background. Prices are fetched **live during each comparison** and cached for 15 minutes.
-- **Time limits:** each PriceIL request times out after 8 s (`PRICEIL_TIMEOUT_MS`). A comparison answers as soon as every store has
-  answered, failed once, or is on the 60 s skip list; a store that failed once is retried in the background, never inside the user's
-  request. 15 s (`COMPARE_BUDGET_MS`) is only the ceiling: then it answers with the stores priced so far. Stores without a final
-  answer are listed as `pending` with `partial: true`. The web app waits the budget + 5 s, then shows a Hebrew timeout message with a retry button.
+  (Hebrew full-text search), `product_aliases`, `users`, `baskets`, `sync_state`, `geocode_cache`, `store_location_overrides`,
+  `price_cache`, `fetch_jobs`, `compare_log`, `schema_migrations`.
+- **Price cache (real prices):** every price PriceIL returns is stored per (store, product) in `price_cache`, with its match kind
+  (exact / by name / borrowed from another branch / not carried) and fetch time. A comparison reads the cache first; stale prices
+  (older than 6 h) are shown and refreshed in the background (stale-while-revalidate). Design and measurements: [docs/PRICEIL_NOTES.md](docs/PRICEIL_NOTES.md).
+- **Request queue:** every PriceIL request goes through one prioritized queue in the API: the comparison a user is waiting for first,
+  retries next, background refresh last. At most 18 requests per rolling minute (the server allows 20), at most 2 in flight, background
+  work never takes the last slot or the last quarter of the window, and the requests of a comparison that has answered drop to
+  background priority. A token is spent at the moment a request is sent.
+- **Background refresh:** a scheduler in the API keeps the cache warm in the order of expected user value: baskets users compared in the
+  last 30 days in the areas they used (recent and frequent first), then the popular baskets of [data/popular-baskets.json](data/popular-baskets.json).
+  Fetch jobs live in `fetch_jobs`; `GET /v1/status` shows the cache size and the queue.
+- **Other caches:** in-process LRU (default) or Redis when `REDIS_URL` is set, for raw PriceIL answers (search, products, breakdowns).
+- **Store sync:** the branch list is downloaded on start and every 24 h; store addresses are geocoded in the background.
+- **Time limits:** each PriceIL request a user waits for times out after 8 s (`PRICEIL_TIMEOUT_MS`), background requests after 30 s.
+  A comparison answers as soon as every store it considers has answered, failed once, or is on the 60 s skip list; 15 s
+  (`COMPARE_BUDGET_MS`) is only the ceiling. Stores without a final answer are listed as `pending` with `partial: true`. The web app
+  waits the budget + 5 s, then shows a Hebrew timeout message with a retry button.
 - **External services:** price provider **PriceIL** (`https://api.priceil.dev`, free plan, **20 requests/minute**); geocoding
   **Nominatim/OpenStreetMap** (or Google Geocoding with a key); map tiles from OpenStreetMap.
 - **Tests:** Vitest (API, `apps/api`), Playwright end-to-end (`apps/e2e`). **Mobile:** none yet (`apps/mobile` holds only a plan).
 
 ```mermaid
 flowchart LR
-  B[Browser: Next.js web, Hebrew RTL] -- "REST /v1 (JSON, JWT)" --> API[apps/api Fastify]
+  B[Browser: Next.js web, Hebrew RTL] -- "REST /v1 + GET /v1/compare/stream (SSE)" --> API[apps/api Fastify]
   B -- map tiles --> OSM[(OpenStreetMap tiles)]
   API --> CS[CompareService + engine]
-  CS --> DB[(SQLite grocery.db)]
-  CS --> C[(LRU / Redis cache)]
-  C -. miss .-> P{Price provider}
-  P --> MOCK[Demo data]
-  P --> PIL[(PriceIL API, 20 req/min)]
+  CS -- "1. read" --> PC[(price_cache, SQLite)]
+  CS -- "2. misses, within 15 s" --> F[PriceFetcher]
+  CS -- "3. rest of the area" --> J[(fetch_jobs)]
+  R[PriceRefresher: plans every 10 min, by user value] --> J
+  R --> F
+  F --> Q{{Prioritized queue: user > retry > background, 18/min, 2 in flight}}
+  Q --> PIL[(PriceIL API, 20 req/min)]
+  F -- every answer, late ones too --> PC
+  CS --> DB[(SQLite: stores, products, accounts)]
+  P[Demo data provider] --> CS
   SYNC[Store sync, every 24 h] --> DB
   SYNC --> GEO[(Nominatim / Google)]
 ```
+
+### Database migrations
+
+Migrations are plain SQL files in `apps/api/migrations` (`001_init.sql` … `007_price_cache.sql`). They run automatically, in name
+order and each in a transaction, whenever the API starts (and with `pnpm db:setup`); applied ones are recorded in `schema_migrations`.
+`007_price_cache.sql` (Phase 2) adds `price_cache` (key `(store_id, product_id)`, indexes on `fetched_at` and `product_id`),
+`fetch_jobs` (key `(store_id, basket_hash)`, index on `(status, next_run_at, priority)`) and `compare_log` (index on `compared_at`).
+Nothing else changes; an existing database upgrades on the next start and the cache fills from there.
 
 ## Running locally
 
@@ -133,7 +157,7 @@ DATABASE_PATH=:memory: PRICE_PROVIDER=mock LOG_LEVEL=warn RATE_LIMIT_MAX=10000 C
 # terminal 2
 pnpm --filter @grocery/web exec next start -p 3000
 # terminal 3 (the tests reuse the two servers)
-cd apps/e2e && npx playwright test tests/flow.spec.ts --workers=1     # then results-shapes, states, unlocated-settings, safety-net
+cd apps/e2e && npx playwright test tests/flow.spec.ts --workers=1     # then results-shapes, states, unlocated-settings, safety-net, streaming
 ```
 
 ### 5. Troubleshooting
@@ -157,7 +181,8 @@ apps/web        Website (Next.js)
 apps/e2e        Playwright end-to-end tests
 apps/mobile     Plan for a future mobile app
 packages/shared Request/response schemas shared by the API and the website
-docs            TECHNICAL.md, SYSTEM_DISCOVERY_REPORT.md, ERROR_CODES.md, BACKLOG.md, openapi.json
+docs            TECHNICAL.md, PRICEIL_NOTES.md, SYSTEM_DISCOVERY_REPORT.md, ERROR_CODES.md, BACKLOG.md, openapi.json
+data            popular-baskets.json (kept fresh by the background price refresh)
 docs/screenshots  screenshots of every page, one folder per version (v0 = the first version, v0.0.0)
 ```
 
@@ -177,6 +202,15 @@ The most important ones:
 | `PRICEIL_API_KEY` | Optional PriceIL key: 500 instead of 20 requests/minute | empty |
 | `PRICEIL_TIMEOUT_MS` | Timeout of one PriceIL request (each retry gets its own) | `8000` |
 | `COMPARE_BUDGET_MS` | Longest a comparison waits for the price source before answering with the stores priced so far | `15000` |
+| `PRICEIL_RATE_LIMIT` | Requests per minute the API sends to PriceIL (the server allows 20 on the free plan) | `18` (500 with a key) |
+| `PRICEIL_BACKGROUND_TIMEOUT_MS` | Timeout of one background PriceIL request (refresh, retries nobody waits for) | `30000` |
+| `PRICEIL_BATCH_SIZE` | Products per PriceIL breakdown call (larger calls take 15–30 s or never answer) | `10` |
+| `PRICE_CACHE_TTL_HOURS` | A cached price older than this is still shown, and refreshed in the background | `6` |
+| `REFRESH_ENABLED` | Run the background refresh (`false`: only comparisons fetch prices) | `true` |
+| `REFRESH_PLAN_MINUTES` / `REFRESH_LOG_DAYS` | How often the refresh plans; how far back compared baskets count | `10` / `30` |
+| `REFRESH_STORES_PER_AREA` | Stores a comparison considers per area (every chain's nearest branch first), kept fresh by the refresh | `40` |
+| `REFRESH_MAX_ATTEMPTS` | Background fetches of one store are given up after this many failures | `3` |
+| `POPULAR_BASKETS_FILE` | Popular baskets kept fresh after the compared ones (relative to `apps/api`) | `../../data/popular-baskets.json` |
 | `GOOGLE_GEOCODING_KEY` | Optional: locate stores with Google instead of Nominatim (much faster first start) | empty |
 | `REDIS_URL` | Optional shared cache instead of the in-memory LRU | `redis://localhost:6379` |
 | `RATE_LIMIT_MAX` / `COMPARE_RATE_LIMIT_MAX` | API rate limits per minute (all routes / comparison) | `120` / `30` |
@@ -192,57 +226,69 @@ The most important ones:
 | `PRICE_PROVIDER=mock` | **Demo mode**: made-up stores and prices, with promotions and loyalty-club discounts, in a few cities; no internet needed. The results page says "מצב דמו". |
 | `PRICE_PROVIDER=priceil` | **Real prices** from PriceIL: about 2,000 real branches across Israel. Promotions and club discounts are **not** included (the source does not provide them). |
 
-- **Rate limit:** PriceIL free plan, 20 requests per 60 s (500 with `PRICEIL_API_KEY`). The API queues requests (at most 2 in flight) instead of failing.
-  Identical requests in flight are shared. A store breakdown whose first attempt fails is retried in the background (those retries go
-  only while a quarter of the window stays free, so they never hold up users' requests), and one that failed after all retries is
-  skipped for 60 s.
-- **Time budget:** a comparison answers as soon as every store resolved (answered, failed once, or skipped); `COMPARE_BUDGET_MS`
-  (15 s) is the ceiling. On a cold cache, with failing stores or when PriceIL throttles, the answer is partial (`partial: true`,
-  `pending` store ids) and the results page says so with a refresh button; the pending requests keep running, so a refresh a little
-  later is complete. Partial answers never call an item "not found nearby".
-  A cold comparison uses about 6–13 requests.
-- **Cache TTLs:** basket comparisons and store breakdowns 15 min; product searches 1 h; product details 24 h; store-address geocodes permanently (SQLite).
-- **Refresh:** branches are re-synced on start and every 24 h. Prices are not stored; they are fetched during each comparison.
+- **Rate limit:** PriceIL free plan, 20 requests per 60 s (500 with `PRICEIL_API_KEY`). The API sends at most 18 per rolling minute
+  (`PRICEIL_RATE_LIMIT`), at most 2 at once, and queues the rest by priority instead of failing (see Architecture, request queue).
+  Identical requests in flight are shared. A store breakdown whose first attempt fails is retried in the background, and one that
+  failed after all retries is skipped for 60 s. The provider log records each request's send time (`sentAt`).
+- **What one request buys** (measured, [docs/PRICEIL_NOTES.md](docs/PRICEIL_NOTES.md)): one store's prices for up to 10 products, in
+  5–15 s (30-item calls take 15–30 s or time out). On the free plan the background refresh fetches about 10 store batches a minute.
+- **Coverage:** a comparison considers the first 40 stores of its area (`REFRESH_STORES_PER_AREA`; one per branch, every chain's
+  nearest branch first, nearest first) — the same stores the refresh keeps fresh. Once they are cached the comparison is a database read.
+- **Cold areas:** a basket or area nobody compared before is fetched within the 15 s budget (only a few stores answer in that time on
+  the free plan); the rest of the area is queued and arrives over the next minutes. With real prices the results page shows the stores
+  as they arrive (streaming) and marks the answer as partial; a refresh a little later is complete. Partial answers never call an item
+  "not found nearby".
+- **Cache TTLs:** prices in `price_cache` are refreshed after 6 h (`PRICE_CACHE_TTL_HOURS`) and kept meanwhile; raw PriceIL answers in
+  the LRU/Redis cache: breakdowns 15 min, product searches 1 h, product details 24 h; store-address geocodes permanently (SQLite).
+- **Refresh:** branches are re-synced on start and every 24 h; prices by the background refresh (every 10 min it plans what to fetch next).
 - **First start with real prices:** the branch list is downloaded and placed at city centres within a few minutes (until then the results
   page shows "טוענים נתוני חנויות…" and retries by itself). Street addresses are then geocoded in the background (about 35 minutes the first time with Nominatim).
 - **Known gaps:** 86 of 1,968 branches have no known location; 619 are placed only at their city centre ("מיקום משוער"); many real prices are
-  matched by product name or borrowed from another branch of the chain (labelled in the store detail); real prices carry no update time.
+  matched by product name or borrowed from another branch of the chain (labelled in the store detail); the update time shown for a real price is when it was fetched into the cache.
 
 ## Performance (measured)
 
 Measured with `apps/e2e/scripts/measure.mjs` (see the header of that file for how to run it) on a local Windows machine, against a
 production web build and an API started with `COMPARE_RATE_LIMIT_MAX=1000 RATE_LIMIT_MAX=1000`. Times are p50 / p95 (n in brackets).
-Real-data uncached comparisons are limited to 3 runs and UI comparisons to 2 (free PriceIL plan, 20 requests/minute), so their p95 is
-indicative only. Map tiles are not timed.
+Real-data first comparisons are limited to 3 areas and UI comparisons to 2 runs (free PriceIL plan, 20 requests/minute), so their p95
+is indicative only. Map tiles are not timed. The v0.1.0 column was dropped from this table; it is in the git history of this file.
 
 Command: `pnpm measure -- --demo --api <api url> --web <web url>` (or `--real`).
 
-| Action | Baseline v0.0.0 — demo | Baseline v0.0.0 — real | v0.1.0 — real | **Current v0.1.1 — demo** | **Current v0.1.1 — real** | How measured |
+| Action | v0.0.0 — demo | v0.0.0 — real | v0.1.1 — real | **v0.2.0 — demo** | **v0.2.0 — real, cold** | **v0.2.0 — real, warm** |
 |---|---|---|---|---|---|---|
-| Product search (API) | 6 / 13 ms (3) | 2.24 / 2.34 s (3, cache miss) | 2.54 / 2.78 s | 6 / 12 ms | 2.24 / 2.42 s | measure.mjs |
-| Compare 3 items, uncached (API) | 30 / 56 ms (8) | **39.3 / 49.1 s** (3; 31 PriceIL requests) | 15.0 / 15.0 s (all partial) | 9 / 31 ms | **15.0 / 15.0 s** (3, all partial) | measure.mjs |
-| Compare 3 items, repeat (API) | 13 / 17 ms (10) | 14 / 16 ms (5) | 15.0 / 15.0 s (partial) | 8 / 13 ms | **12 / 15 ms** (5) | measure.mjs |
-| Add product to basket (tap → line shown) | 59 / 157 ms (10) | 54 / 98 ms (5) | 56 / 80 ms | 57 / 72 ms | 54 / 85 ms | measure.mjs |
-| Remove product (tap → line gone) | 54 / 69 ms (10) | 58 / 61 ms (5) | 45 / 55 ms | 43 / 54 ms | 45 / 58 ms | measure.mjs |
-| Set location with GPS (tap → selected) | 67 / 151 ms (10) | 65 / 160 ms (5) | 52 / 130 ms | 49 / 117 ms | 50 / 133 ms | measure.mjs |
-| Change radius + compare, repeat (tap → results shown) | 157 / 269 ms (10) | 134 ms / **25.6 s** (2) | 15.1 / 15.1 s | 117 / 240 ms | **115 / 115 ms** (2) | measure.mjs, warmed |
-| Toggle a loyalty club + compare | 144 / 186 ms (10) | n/a (no clubs in real data) | n/a | 126 / 156 ms | n/a | measure.mjs |
-| Compare again (tap "רענון" → results) | 117 / 165 ms (10) | 144 / 213 ms (5) | 15.1 / 15.2 s | 100 / 154 ms | **68 / 121 ms** (5) | measure.mjs, warmed |
-| Page load `/` (LCP) | 92 / 100 ms | 76 / 108 ms | 56 / 68 ms | 60 / 72 ms | 56 / 64 ms | measure.mjs |
-| Page load `/location` (LCP) | 100 / 120 ms | 88 / 108 ms | 68 / 104 ms | 68 / 76 ms | 68 / 72 ms | measure.mjs |
-| Page load `/results`, saved result (LCP) | 208 / 232 ms | 160 / 168 ms | 128 / 128 ms | 140 / 148 ms | 96 / 112 ms | measure.mjs |
-| Page load `/store/0` (LCP) | 184 / 288 ms | 136 / 160 ms | 116 / 132 ms | 112 / 140 ms | 116 / 120 ms | measure.mjs |
-| Page load `/account` (LCP) | 92 / 104 ms | 64 / 76 ms | 56 / 68 ms | 60 / 76 ms | 56 / 68 ms | measure.mjs |
+| Product search (API, first query) | 6 / 13 ms | 2.24 / 2.34 s | 2.11 / 3.19 s | 4 / 7 ms | 2.44 / 3.42 s | 24 / 26 ms (cached) |
+| Compare 3 items, first comparison per area (API) | 30 / 56 ms | **39.3 / 49.1 s** | 15.0 / 15.0 s, all partial | 13 / 30 ms | 15.0 / 15.0 s, all partial | 15.0 s, 2 of 3 partial (2 areas still warming) |
+| Compare 3 items, repeat (API) | 13 / 17 ms | 14 / 16 ms (every store answered) | 12 / 20 ms, partial | 10 / 11 ms | 15.0 / 15.0 s, partial | **15 / 17 ms, 0 of 5 partial, 40 of 40 stores priced** |
+| First store on screen (stream) | – | – | – | 8 / 10 ms | 20 ms where a store was cached (2 of 3 areas) | **14 / 15 ms** (3 of 3 areas) |
+| Add product to basket (tap → line shown) | 59 / 157 ms | 54 / 98 ms | 58 / 88 ms | 56 / 69 ms | 58 / 80 ms | 58 / 83 ms |
+| Remove product (tap → line gone) | 54 / 69 ms | 58 / 61 ms | 50 / 58 ms | 43 / 45 ms | 42 / 43 ms | 40 / 44 ms |
+| Set location with GPS (tap → selected) | 67 / 151 ms | 65 / 160 ms | 49 / 110 ms | 50 / 123 ms | 55 / 145 ms | 52 / 102 ms |
+| Change radius + compare (tap → results) | 157 / 269 ms | 134 ms / 25.6 s | 119 / 241 ms | 111 / 201 ms | 155 ms / 15.3 s | 107 / 248 ms |
+| Toggle a loyalty club + compare | 144 / 186 ms | n/a | n/a | 121 / 143 ms | n/a | n/a |
+| Compare again (tap "רענון" → results) | 117 / 165 ms | 144 / 213 ms | 85 / 136 ms | 87 / 136 ms | 101 ms / 11.2 s | 99 / 138 ms |
+| Page load `/` (LCP) | 92 / 100 ms | 76 / 108 ms | 60 / 72 ms | 56 / 64 ms | 64 / 64 ms | 56 / 64 ms |
+| Page load `/location` (LCP) | 100 / 120 ms | 88 / 108 ms | 68 / 72 ms | 60 / 68 ms | 56 / 72 ms | 64 / 68 ms |
+| Page load `/results`, saved result (LCP) | 208 / 232 ms | 160 / 168 ms | 124 / 144 ms | 116 / 136 ms | 120 / 132 ms | 116 / 124 ms |
+| Page load `/store/0` (LCP) | 184 / 288 ms | 136 / 160 ms | 120 / 188 ms | 132 / 184 ms | 132 / 148 ms | 136 / 148 ms |
+| Page load `/account` (LCP) | 92 / 104 ms | 64 / 76 ms | 56 / 56 ms | 56 / 64 ms | 52 / 60 ms | 52 / 56 ms |
+| First-load JavaScript per route (`next build`) | 122–129 kB | | 122–131 kB | **108–117 kB** | | |
 
-**Reading the real-data columns.** v0.1.0 (measured 2026-12-01 13:15 UTC, PriceIL failing about half of the store requests) capped every
-comparison at the 15 s budget, but a repeat also waited the full budget while a failing store was retried. v0.1.1 (measured 14:05 UTC)
-answers as soon as every store has answered, failed once or is on the skip list: repeats take 12 ms in the API and 68–115 ms in the
-browser, versus 15 s in v0.1.0. They are often **partial**: on the free plan only 11 store breakdowns succeeded during the whole run, so
-stores that had not answered yet are listed as pending (the warm-up never reached a complete answer in 5 tries). A **cold** comparison
-still ends at the 15 s ceiling: its requests wait in the 20-per-minute queue behind requests of earlier comparisons (see docs/BACKLOG.md;
-Phase 2). The baseline 14 ms repeat was measured on a run where every store answered; with failing stores the old code waited for every
-retry. From v0.1.1 the UI rows are measured as true repeats (the script warms the exact basket and radii first; v0.1.0 UI rows were
-partly cold because of a basket mismatch in the script).
+**How the v0.2.0 real-data columns were measured** (2026-12-01, free PriceIL plan, a copy of the local database): *cold* is the first
+run against a fresh server with an empty price cache (15:10 UTC); *warm* is a run after the background refresh had cached the first
+measured area, Tel Aviv (15:28 UTC; the server was then restarted on the same database with the final code). The repeat row is Tel
+Aviv: it now answers from the cache in 15 ms with all 40 considered stores priced and no source call. Jerusalem and Haifa were still
+being warmed (the refresh fetches ~10 store batches a minute and also keeps the popular baskets fresh), so their first comparison still
+reached the 15 s ceiling. A cold area is bounded by the 15 s budget; on the free plan only a few stores answer in that time, and the
+rest arrive in the cache over the next minutes. The UI comparison rows are measured after a warm-up of the exact basket and radii.
+
+**Provider rate limit, proved from the log** (send time of every request, `sentAt`): at most **17 requests in any 60 s window** (58
+requests over 4 minutes of the warm run, comparisons and background refresh together; no 429). An earlier run of this phase found 23 in
+one window: a token was spent before the request waited for a connection slot, fixed by granting both together at send time.
+
+**Bundle:** the response validator (Zod, 57 KB raw / 12.9 KB gzip) is now loaded on demand, so every route's first-load JavaScript is
+14 kB smaller. Static assets were already served with `Cache-Control: public, max-age=31536000, immutable` (hashed file names) and
+pages are prerendered; nothing changed there.
 
 Earlier numbers from the system audit ([docs/SYSTEM_DISCOVERY_REPORT.md](docs/SYSTEM_DISCOVERY_REPORT.md)): real-data compare median 11.7 s,
 max 59.7 s (server log, 9 requests); cold home page on a throttled phone (4× CPU, 1.6 Mbps): LCP 864 ms; first-load JavaScript per
@@ -266,6 +312,8 @@ route 122–129 kB (+149 kB Leaflet on Results).
 | Preferences sync across devices | **Not working** | saved to the server, never read back |
 | Auto-refresh when settings change | Not implemented | press "השוואת חנויות" again |
 | Timeouts / partial results | Working | answers as soon as every store resolved; 8 s per PriceIL request, 15 s ceiling per comparison, failing stores retried in the background; client waits budget + 5 s; partial-results banner; skeleton loaders |
+| Price cache + background refresh | Working (real prices) | per (store, product) in SQLite, 6 h stale-while-revalidate; refresh by user value (compared baskets, then data/popular-baskets.json) |
+| Streaming results | Working (real prices) | GET /v1/compare/stream; stores appear as they arrive, stable order, re-sort on request or when done |
 | Ranking modes, partial baskets | Not implemented | planned for Phase 4 |
 | Mobile app | Not implemented | plan in `apps/mobile/README.md` |
 
@@ -285,11 +333,12 @@ Errors use `{ "error": { "code", "message" } }` with a stable code; the list and
 
 | Method & path | Auth | Purpose |
 |---|---|---|
-| `GET /health`, `GET /status` | – | health check; store-data readiness and geocoding progress |
+| `GET /health`, `GET /status` | – | health check; store-data readiness, geocoding progress, price cache and refresh queue |
 | `GET /products/search?q=` | – | product autocomplete by name or barcode |
-| `GET /clubs`, `GET /settings` | – | loyalty clubs; user-adjustable setting ranges and the comparison budget (`compare.budgetMs`) |
+| `GET /clubs`, `GET /settings` | – | loyalty clubs; user-adjustable setting ranges; comparison budget and whether streaming pays off (`compare.budgetMs`, `compare.streaming`) |
 | `GET /stores/near`, `GET /geocode?q=` | – | stores in a radius; address → coordinates |
 | `POST /baskets/compare` | – | basket + location + radius + preferences → ranked single-store options; `partial` + `pending` when the time budget runs out |
+| `GET /compare/stream?q=` | – | the same comparison as Server-Sent Events: `progress` events (cached stores at once, then more), then `done` or `error`; `q` = the request as base64url JSON |
 | `POST /auth/anonymous`, `/auth/register`, `/auth/login` | – / Bearer | anonymous start; register (upgrades the anonymous account); login |
 | `GET/POST /baskets`, `GET/PUT/DELETE /baskets/:id` | Bearer | saved baskets |
 | `GET/PUT /me/preferences` | Bearer | saved preferences |
@@ -301,3 +350,4 @@ Errors use `{ "error": { "code", "message" } }` with a stable code; the list and
 | 2026-12-01 | 0 | main | v0.0.0 | Baseline import into git; no application changes. Real-data compare median 11.7 s (max 59.7 s); demo compare p50 9–21 ms |
 | 2026-12-01 | 1 | feature/01-safety-net | v0.1.0 | Time budget (8 s per PriceIL request, 15 s per comparison) with partial results; stable error codes shown in Hebrew; client timeouts; skeleton loaders; measure script; first-version screenshots. Real uncached compare 39.3 s → 15.0 s (partial, PriceIL flaky during the run); demo unchanged within noise |
 | 2026-12-01 | 1 (fix) | fix/early-partial-response | v0.1.1 | A comparison answers as soon as every store answered, failed once or is on the skip list; failing stores are retried in the background, yielding to users' requests; measure script measures true repeats; screenshots moved to docs/screenshots/v0. Real repeat compare 15.0 s → 12 ms (API), 15.1 s → 68 ms (UI, often partial); cold still 15 s (Phase 2) |
+| 2026-12-01 | 2 | feature/02-price-cache | v0.2.0 | Item-level price cache with stale-while-revalidate, prioritized request queue (18/min, tokens spent at send), background refresh by user value, streaming results, 14 kB less JS per page. Real repeat compare 15 ms with 40/40 stores priced (was 15 s partial); first store shown in 14 ms; cold still bounded at 15 s; max 17 PriceIL requests in any 60 s |

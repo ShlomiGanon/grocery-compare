@@ -147,8 +147,17 @@ describe('compare response shape: PriceIL provider', () => {
     await app.close();
   });
 
-  it('provider failure is an error response (never a half-built compare response)', async () => {
-    const { app, req } = await priceilCompare({ 1: [101, 102] }, { fail: true });
+  it('a failing nationwide /basket/compare is only a missing ordering hint: the stores are still priced', async () => {
+    const { app, req } = await priceilCompare({ 1: [101, 102], 2: [101, 102] }, { fail: true });
+    const body = expectFull(await req());
+    expect(body.options).toHaveLength(2);
+    expect(body.partial).toBe(false);
+    await app.close();
+  });
+
+  it('provider failure (no store answers, for good) is an error response (never a half-built compare response)', async () => {
+    const gone = (c: any) => (c.path === '/basket/total' ? { status: 404, json: { success: false, statusCode: 404, message: 'Store not found', timestamp: 'x' } } : undefined);
+    const { app, req } = await priceilCompare({ 1: [101, 102] }, { fail: true, before: [gone] });
     const res = await req();
     expect(res.statusCode).toBe(502);
     expect(res.json()).toEqual({ error: { code: 'PROVIDER_UNAVAILABLE', message: 'The price source is unavailable' } });
@@ -255,7 +264,7 @@ describe('compare time budget: partial results instead of an endless wait', () =
 
   it('the budget is published in GET /v1/settings for clients to size their timeout', async () => {
     const { app } = await priceilCompare({ 1: [101, 102] }, { env: BUDGET });
-    expect((await app.inject({ url: '/v1/settings' })).json().compare).toEqual({ budgetMs: 1000 });
+    expect((await app.inject({ url: '/v1/settings' })).json().compare).toEqual({ budgetMs: 1000, streaming: true }); // PriceIL: prices are fetched live
     await app.close();
   });
 });

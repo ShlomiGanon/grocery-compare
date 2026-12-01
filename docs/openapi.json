@@ -53,7 +53,7 @@
     },
     "/v1/status": {
       "get": {
-        "summary": "Store data status: ready flag, store count by location precision, background geocoding progress",
+        "summary": "Store data status: ready flag, store count by location precision, background geocoding progress; price cache and refresh queue",
         "tags": [
           "meta"
         ],
@@ -108,11 +108,17 @@
                         "geocoding"
                       ],
                       "additionalProperties": false
+                    },
+                    "prices": {
+                      "type": "object",
+                      "additionalProperties": {},
+                      "nullable": true
                     }
                   },
                   "required": [
                     "provider",
-                    "stores"
+                    "stores",
+                    "prices"
                   ],
                   "additionalProperties": false
                 }
@@ -279,11 +285,28 @@
                         "maxPerComparison"
                       ],
                       "additionalProperties": false
+                    },
+                    "compare": {
+                      "type": "object",
+                      "properties": {
+                        "budgetMs": {
+                          "type": "integer"
+                        },
+                        "streaming": {
+                          "type": "boolean",
+                          "default": false
+                        }
+                      },
+                      "required": [
+                        "budgetMs"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "borrowedPriceRatio",
-                    "unlocatedStores"
+                    "unlocatedStores",
+                    "compare"
                   ],
                   "additionalProperties": false
                 }
@@ -568,7 +591,7 @@
     },
     "/v1/baskets/compare": {
       "post": {
-        "summary": "Rank nearby stores for a basket (single store per option)",
+        "summary": "Rank nearby stores for a basket (single store per option); partial results when the time budget runs out",
         "tags": [
           "compare"
         ],
@@ -1660,6 +1683,17 @@
                         "unknownProductIds"
                       ],
                       "additionalProperties": false
+                    },
+                    "partial": {
+                      "type": "boolean",
+                      "default": false
+                    },
+                    "pending": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "default": []
                     }
                   },
                   "required": [
@@ -1703,6 +1737,97 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/compare/stream": {
+      "get": {
+        "summary": "Streaming comparison (text/event-stream): progress events, then done or error",
+        "tags": [
+          "compare"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 20000
+            },
+            "in": "query",
+            "name": "q",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
           }
         }
       }

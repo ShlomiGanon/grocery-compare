@@ -1,0 +1,15 @@
+{
+  "description": "Baskets the background refresh keeps fresh after the ones users actually compared. Products are given by barcode; a barcode only counts once its product is in the product registry (someone searched for it). Areas are centre + radius in km.",
+  "baskets": [
+    {
+      "name": "staples",
+      "barcodes": ["7290004133627", "7296073219347", "7290001201589", "5449000000439", "7290114310918", "7290013200297"],
+      "areas": [
+        { "name": "Tel Aviv centre", "lat": 32.0809, "lng": 34.7806, "radiusKm": 3 },
+        { "name": "Jerusalem centre", "lat": 31.7683, "lng": 35.2137, "radiusKm": 3 },
+        { "name": "Haifa", "lat": 32.794, "lng": 34.9896, "radiusKm": 3 },
+        { "name": "Be'er Sheva", "lat": 31.253, "lng": 34.7915, "radiusKm": 3 }
+      ]
+    }
+  ]
+}

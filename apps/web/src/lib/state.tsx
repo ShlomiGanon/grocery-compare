@@ -2,7 +2,6 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createApiClient, type ApiClient, type TokenStore } from './api-client';
-import { validateCompareResponse } from '@grocery/shared';
 import type { CompareResponse } from './types';
 
 /** bump whenever the compare response format or its meaning changes: results saved by another version are discarded, not rendered */
@@ -76,12 +75,16 @@ interface Ctx extends Persisted {
 
 const StateCtx = createContext<Ctx | null>(null);
 
-/** parses saved state; a saved result from another app version (or one that fails the schema) is dropped, not rendered */
-function readPersisted(raw: string): { state: Persisted; discardedLast: boolean } | null {
+/**
+ * parses saved state; a saved result from another app version (or one that fails the schema) is dropped, not rendered. The schema
+ * check (and Zod with it) is loaded only when there is a saved result to check, so it stays out of every page's first load.
+ */
+async function readPersisted(raw: string): Promise<{ state: Persisted; discardedLast: boolean } | null> {
   try {
     const saved = { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Persisted>) };
     let discardedLast = false;
     if (saved.last) {
+      const { validateCompareResponse } = await import('@grocery/shared');
       const check = validateCompareResponse(saved.last);
       if (saved.lastVersion !== RESULT_VERSION || !check.ok) {
         console.warn('discarding a saved comparison result: it was produced by another version of the app or does not match the schema', { savedVersion: saved.lastVersion, currentVersion: RESULT_VERSION, problems: check.ok ? [] : check.problems });
@@ -103,26 +106,34 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const lastWritten = useRef<string | null>(null);
 
   useEffect(() => {
-    const load = (raw: string | null) => {
+    let cancelled = false;
+    const load = async (raw: string | null) => {
       if (!raw) return;
-      const loaded = readPersisted(raw);
-      if (!loaded) return;
+      const loaded = await readPersisted(raw);
+      if (!loaded || cancelled) return;
       lastWritten.current = raw;
       if (loaded.discardedLast) setLastStale(true);
       setState(loaded.state);
     };
-    try {
-      load(localStorage.getItem(KEY));
-    } catch {
-      /* ignore */
-    }
-    setHydrated(true);
+    void (async () => {
+      let raw: string | null = null;
+      try {
+        raw = localStorage.getItem(KEY);
+      } catch {
+        /* ignore */
+      }
+      await load(raw);
+      if (!cancelled) setHydrated(true); // only now: pages never see the defaults in place of the saved data
+    })();
     // keep several open tabs in step: the newest write wins everywhere instead of a stale tab overwriting it later
     const onStorage = (e: StorageEvent) => {
-      if (e.key === KEY && e.newValue !== lastWritten.current) load(e.newValue);
+      if (e.key === KEY && e.newValue !== lastWritten.current) void load(e.newValue);
     };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
 
   useEffect(() => {

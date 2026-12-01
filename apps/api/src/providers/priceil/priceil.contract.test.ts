@@ -302,7 +302,10 @@ describe('compare flow (recorded responses, fake PriceIL)', () => {
   });
 
   it('PriceIL down: the compare fails cleanly (no crash) and search errors surface as errors', async () => {
-    const s = setup({ handlers: [(c) => (c.path === '/basket/compare' ? { status: 503, json: { success: false, statusCode: 503, message: 'down', timestamp: 'x' } } : undefined)] });
+    // the nationwide compare and every store breakdown fail (404 = for good, no background retry)
+    const down = { status: 503, json: { success: false, statusCode: 503, message: 'down', timestamp: 'x' } };
+    const gone = { status: 404, json: { success: false, statusCode: 404, message: 'Store not found', timestamp: 'x' } };
+    const s = setup({ handlers: [(c) => (c.path === '/basket/compare' ? down : c.path === '/basket/total' ? gone : undefined)] });
     await seedStores(s);
     const app = await appFor(s);
     const eggs = await searchProduct(app, 'ביצים', '12 ביצים L');

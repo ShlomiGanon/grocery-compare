@@ -40,12 +40,15 @@ import {
 import type { PriceDataService } from './cache/price-data';
 import { CompareService, ProviderUnavailableError } from './compare/service';
 import { PriceIlError } from './providers/priceil/client';
+import { isBasketProvider } from './providers/price-provider';
 import { validateCompareResponse } from '@grocery/shared';
 import type { Env } from './config/env';
 import { borrowedRatioProblem, publicSettings } from './config/settings';
 import type { Geocoder } from './geocode/geocoder';
 import { EmailTakenError, type AccountRepository } from './repos/accounts';
 import type { DistanceProvider, StoreRepository } from './repos/stores';
+import type { PriceFetcher } from './prices/fetcher';
+import type { PriceCacheRepository } from './prices/price-cache';
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 async function hashPassword(pw: string) {
@@ -69,6 +72,10 @@ export interface AppDeps {
   geocoder: Geocoder;
   /** store sync state and priority hook (basket sources that locate stores in the background) */
   storeSync?: { status(): { ready: boolean; storeCount: number; geocoding: { done: number; total: number } | null }; prioritize(ids: string[]): void };
+  /** price cache + fetcher: required with a basket price source (PriceIL) */
+  prices?: { cache: PriceCacheRepository; fetcher: PriceFetcher };
+  /** background refresh state for /v1/status */
+  refresher?: { status(): Promise<Record<string, unknown>> };
   now?: () => Date;
   /** capture log output (tests) */
   logStream?: Writable;
@@ -143,7 +150,8 @@ export async function buildApp(deps: AppDeps) {
   const secured = { security: [{ bearer: [] }] };
   const errs = { 400: ErrorResponseSchema, 401: ErrorResponseSchema };
 
-  const settings = publicSettings(env);
+  // streaming pays off only when prices are fetched live (basket sources); demo data answers at once
+  const settings = publicSettings(env, { streaming: isBasketProvider(deps.data.provider) });
   const compare = new CompareService({
     data: deps.data,
     stores: deps.stores,
@@ -153,6 +161,7 @@ export async function buildApp(deps: AppDeps) {
     log: app.log,
     storeStatus: deps.storeSync ? () => deps.storeSync!.status() : undefined,
     prioritizeStores: deps.storeSync ? (ids) => deps.storeSync!.prioritize(ids) : undefined,
+    prices: deps.prices,
   });
 
   /* ---------------------------------- v1 ---------------------------------- */
@@ -170,14 +179,14 @@ export async function buildApp(deps: AppDeps) {
         {
           schema: {
             tags: ['meta'],
-            summary: 'Store data status: ready flag, store count by location precision, background geocoding progress',
-            response: { 200: z.object({ provider: z.string(), stores: z.object({ ready: z.boolean(), count: z.number(), byPrecision: z.record(z.number()), geocoding: z.object({ done: z.number(), total: z.number() }).nullable() }) }) },
+            summary: 'Store data status: ready flag, store count by location precision, background geocoding progress; price cache and refresh queue',
+            response: { 200: z.object({ provider: z.string(), stores: z.object({ ready: z.boolean(), count: z.number(), byPrecision: z.record(z.number()), geocoding: z.object({ done: z.number(), total: z.number() }).nullable() }), prices: z.record(z.unknown()).nullable() }) },
           },
           config: { rateLimit: false },
         },
         async () => {
           const s = deps.storeSync?.status();
-          return { provider: deps.data.provider.name, stores: { ready: s ? s.ready : true, count: s ? s.storeCount : await deps.stores.count(), byPrecision: await deps.stores.precisionCounts(), geocoding: s?.geocoding ?? null } };
+          return { provider: deps.data.provider.name, stores: { ready: s ? s.ready : true, count: s ? s.storeCount : await deps.stores.count(), byPrecision: await deps.stores.precisionCounts(), geocoding: s?.geocoding ?? null }, prices: deps.refresher ? await deps.refresher.status() : null };
         },
       );
 
@@ -222,6 +231,62 @@ export async function buildApp(deps: AppDeps) {
           throw new Error('incomplete compare response');
         }
         return res;
+      });
+
+      /*
+       * Streaming comparison (Server-Sent Events). The request is the POST /baskets/compare body, as base64url JSON in `q`
+       * (EventSource can only GET). Events: `progress` (a full compare response: the cached stores at once, then after every batch of
+       * fetches), then `done` (the final response, validated like POST /baskets/compare) or `error` ({ error: { code, message } }).
+       */
+      r.get('/compare/stream', {
+        schema: { tags: ['compare'], summary: 'Streaming comparison (text/event-stream): progress events, then done or error', querystring: z.object({ q: z.string().min(2).max(20_000) }) },
+        config: { rateLimit: { max: env.COMPARE_RATE_LIMIT_MAX, timeWindow: env.RATE_LIMIT_WINDOW } },
+      }, async (req, reply) => {
+        let body: unknown;
+        try {
+          body = JSON.parse(Buffer.from(req.query.q, 'base64url').toString('utf8'));
+        } catch {
+          return send(reply, 'VALIDATION_ERROR', 'q must be base64url-encoded JSON');
+        }
+        const parsed = CompareRequestSchema.safeParse(body);
+        if (!parsed.success) return send(reply, 'VALIDATION_ERROR', 'Invalid request', parsed.error.issues);
+        const problem = borrowedRatioProblem(parsed.data.preferences.borrowedPriceRatio, settings);
+        if (problem) return send(reply, 'VALIDATION_ERROR', problem);
+
+        const started = performance.now();
+        reply.hijack();
+        const res = reply.raw;
+        res.writeHead(200, {
+          ...(reply.getHeaders() as Record<string, string>), // CORS headers set by the plugin
+          'content-type': 'text/event-stream; charset=utf-8',
+          'cache-control': 'no-cache, no-transform',
+          connection: 'keep-alive',
+          'x-accel-buffering': 'no',
+        });
+        let open = true;
+        req.raw.on('close', () => (open = false));
+        const emit = (event: string, data: unknown) => {
+          if (open) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        };
+        let status = 'done';
+        try {
+          const final = await compare.compare(parsed.data, { onProgress: (p) => emit('progress', p) });
+          const check = validateCompareResponse(final);
+          if (!check.ok) {
+            req.log.error({ problems: check.problems }, 'compare response is incomplete; this is a server bug');
+            throw new Error('incomplete compare response');
+          }
+          emit('done', final);
+        } catch (e) {
+          status = 'error';
+          const code: ApiErrorCode =
+            e instanceof ProviderUnavailableError ? (e.rateLimited ? 'PROVIDER_RATE_LIMIT' : 'PROVIDER_UNAVAILABLE') : e instanceof PriceIlError ? (e.status === 429 ? 'PROVIDER_RATE_LIMIT' : 'PROVIDER_UNAVAILABLE') : 'INTERNAL';
+          if (code === 'INTERNAL') req.log.error({ err: e }, 'unhandled error in streaming compare');
+          emit('error', { error: { code, message: code === 'INTERNAL' ? 'Internal server error' : 'The price source is unavailable' } });
+        } finally {
+          res.end();
+          req.log.info({ method: 'GET', path: '/v1/compare/stream', status: 200, ms: Math.round(performance.now() - started), outcome: status }, `GET /v1/compare/stream 200 ${Math.round(performance.now() - started)}ms (${status})`);
+        }
       });
 
       /* ---- auth ---- */
