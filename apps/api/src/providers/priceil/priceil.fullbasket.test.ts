@@ -428,7 +428,8 @@ describe('stores that /basket/compare does not list are still asked (compare onl
   it('when every breakdown fails the answer is an error, never a false "not found nearby"', async () => {
     const s = setup({ handlers: base(() => ({ status: 503, json: { success: false, statusCode: 503, message: 'down', timestamp: 'x' } })) });
     const { app, res } = await milk(s);
-    expect(res.statusCode).toBe(500);
+    expect(res.statusCode).toBe(502);
+    expect(res.json().error.code).toBe('PROVIDER_UNAVAILABLE');
     await app.close();
   });
 });

@@ -306,8 +306,8 @@ describe('compare flow (recorded responses, fake PriceIL)', () => {
     const app = await appFor(s);
     const eggs = await searchProduct(app, 'ביצים', '12 ביצים L');
     const res = await app.inject({ method: 'POST', url: '/v1/baskets/compare', payload: { items: [{ productId: eggs.id, qty: 1 }], location: PT, radiusKm: 10 } });
-    expect(res.statusCode).toBe(500);
-    expect(res.json().error.code).toBe('INTERNAL');
+    expect(res.statusCode).toBe(502);
+    expect(res.json().error.code).toBe('PROVIDER_UNAVAILABLE');
     await app.close();
   });
 

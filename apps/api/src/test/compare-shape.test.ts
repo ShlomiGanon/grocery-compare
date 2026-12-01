@@ -150,8 +150,8 @@ describe('compare response shape: PriceIL provider', () => {
   it('provider failure is an error response (never a half-built compare response)', async () => {
     const { app, req } = await priceilCompare({ 1: [101, 102] }, { fail: true });
     const res = await req();
-    expect(res.statusCode).toBe(500);
-    expect(res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error' } });
+    expect(res.statusCode).toBe(502);
+    expect(res.json()).toEqual({ error: { code: 'PROVIDER_UNAVAILABLE', message: 'The price source is unavailable' } });
     expect(res.json()).not.toHaveProperty('meta');
     expect(validateCompareResponse(res.json())).toMatchObject({ ok: false });
     await app.close();

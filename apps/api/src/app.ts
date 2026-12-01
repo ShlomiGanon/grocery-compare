@@ -34,9 +34,12 @@ import {
   StoresNearResponseSchema,
   UserPreferencesSchema,
   SettingsResponseSchema,
+  API_ERROR_CODES,
+  type ApiErrorCode,
 } from '@grocery/shared';
 import type { PriceDataService } from './cache/price-data';
-import { CompareService } from './compare/service';
+import { CompareService, ProviderUnavailableError } from './compare/service';
+import { PriceIlError } from './providers/priceil/client';
 import { validateCompareResponse } from '@grocery/shared';
 import type { Env } from './config/env';
 import { borrowedRatioProblem, publicSettings } from './config/settings';
@@ -82,17 +85,28 @@ export async function buildApp(deps: AppDeps) {
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
-  /* ---- uniform error envelope ---- */
+  /* ---- uniform error envelope: every error carries a stable code from API_ERROR_CODES (docs/ERROR_CODES.md) ---- */
+  const send = (reply: FastifyReply, code: ApiErrorCode, message: string, details?: unknown) =>
+    reply.status(API_ERROR_CODES[code]).send({ error: { code, message, ...(details === undefined ? {} : { details }) } });
   app.setErrorHandler((err: Error & { statusCode?: number }, req, reply) => {
-    if (hasZodFastifySchemaValidationErrors(err)) {
-      return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'Invalid request', details: err.validation } });
+    if (hasZodFastifySchemaValidationErrors(err)) return send(reply, 'VALIDATION_ERROR', 'Invalid request', err.validation);
+    // the price source failed or refused: not a bug of ours, so a 502/503 with its own code instead of INTERNAL
+    if (err instanceof ProviderUnavailableError || err instanceof PriceIlError) {
+      const rateLimited = err instanceof ProviderUnavailableError ? err.rateLimited : err.status === 429;
+      req.log.warn({ err: err.message }, 'price source unavailable');
+      return rateLimited ? send(reply, 'PROVIDER_RATE_LIMIT', 'The price source request quota is used up; try again in a minute') : send(reply, 'PROVIDER_UNAVAILABLE', 'The price source is unavailable');
     }
     const status = (err as { statusCode?: number }).statusCode ?? 500;
-    if (status >= 500) req.log.error({ err }, 'unhandled error');
-    return reply.status(status).send({
-      error: { code: status === 429 ? 'RATE_LIMITED' : status >= 500 ? 'INTERNAL' : 'ERROR', message: status >= 500 ? 'Internal server error' : err.message },
-    });
+    if (status >= 500) {
+      req.log.error({ err }, 'unhandled error');
+      return send(reply, 'INTERNAL', 'Internal server error');
+    }
+    if (status === 429) return send(reply, 'RATE_LIMITED', err.message);
+    if (status === 401) return send(reply, 'UNAUTHORIZED', err.message);
+    if (status === 404) return send(reply, 'NOT_FOUND', err.message);
+    return reply.status(status).send({ error: { code: 'BAD_REQUEST' satisfies ApiErrorCode, message: err.message } });
   });
+  app.setNotFoundHandler((_req, reply) => send(reply, 'NOT_FOUND', 'Route not found'));
 
   /* ---- plugins ---- */
   const origins = env.CORS_ORIGINS.split(',').map((s) => s.trim());
@@ -194,7 +208,7 @@ export async function buildApp(deps: AppDeps) {
 
       /* ---- comparison ---- */
       r.post('/baskets/compare', {
-        schema: { tags: ['compare'], summary: 'Rank nearby stores for a basket (single store per option)', body: CompareRequestSchema, response: { 200: CompareResponseSchema, 400: ErrorResponseSchema } },
+        schema: { tags: ['compare'], summary: 'Rank nearby stores for a basket (single store per option); partial results when the time budget runs out', body: CompareRequestSchema, response: { 200: CompareResponseSchema, 400: ErrorResponseSchema, 502: ErrorResponseSchema, 503: ErrorResponseSchema } },
         config: { rateLimit: { max: env.COMPARE_RATE_LIMIT_MAX, timeWindow: env.RATE_LIMIT_WINDOW } },
       }, async (req, reply) => {
         const problem = borrowedRatioProblem(req.body.preferences.borrowedPriceRatio, settings);
