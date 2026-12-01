@@ -1,0 +1,3215 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Grocery Basket Comparison API",
+    "version": "1.0.0",
+    "description": "All pricing, promo, distance and ranking logic runs on the server. Clients only send input and render results."
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {}
+  },
+  "paths": {
+    "/v1/health": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ]
+                    },
+                    "provider": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "provider"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/status": {
+      "get": {
+        "summary": "Store data status: ready flag, store count by location precision, background geocoding progress",
+        "tags": [
+          "meta"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "provider": {
+                      "type": "string"
+                    },
+                    "stores": {
+                      "type": "object",
+                      "properties": {
+                        "ready": {
+                          "type": "boolean"
+                        },
+                        "count": {
+                          "type": "number"
+                        },
+                        "byPrecision": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "geocoding": {
+                          "type": "object",
+                          "properties": {
+                            "done": {
+                              "type": "number"
+                            },
+                            "total": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "done",
+                            "total"
+                          ],
+                          "additionalProperties": false,
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "ready",
+                        "count",
+                        "byPrecision",
+                        "geocoding"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "provider",
+                    "stores"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/products/search": {
+      "get": {
+        "summary": "Autocomplete by Hebrew name or barcode",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "gtin": {
+                            "type": "string",
+                            "pattern": "^\\d{8,14}$",
+                            "nullable": true
+                          },
+                          "nameHe": {
+                            "type": "string"
+                          },
+                          "brand": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "number",
+                                "exclusiveMinimum": true,
+                                "minimum": 0
+                              },
+                              "unit": {
+                                "type": "string",
+                                "enum": [
+                                  "kg",
+                                  "l",
+                                  "unit"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "unit"
+                            ],
+                            "additionalProperties": false,
+                            "nullable": true
+                          },
+                          "isWeighted": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "gtin",
+                          "nameHe",
+                          "brand",
+                          "category",
+                          "size",
+                          "isWeighted"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/settings": {
+      "get": {
+        "summary": "Defaults and allowed ranges of user-adjustable settings",
+        "tags": [
+          "meta"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "borrowedPriceRatio": {
+                      "type": "object",
+                      "properties": {
+                        "default": {
+                          "type": "number"
+                        },
+                        "min": {
+                          "type": "number"
+                        },
+                        "max": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "default",
+                        "min",
+                        "max"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "unlocatedStores": {
+                      "type": "object",
+                      "properties": {
+                        "maxPerComparison": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "maxPerComparison"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "borrowedPriceRatio",
+                    "unlocatedStores"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/clubs": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "chainId": {
+                            "type": "string"
+                          },
+                          "nameHe": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "chainId",
+                          "nameHe"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/stores/near": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "in": "query",
+            "name": "lat",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "in": "query",
+            "name": "lng",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 50,
+              "default": 5
+            },
+            "in": "query",
+            "name": "radiusKm",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "chainId": {
+                            "type": "string"
+                          },
+                          "chainName": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          },
+                          "city": {
+                            "type": "string"
+                          },
+                          "location": {
+                            "type": "object",
+                            "properties": {
+                              "lat": {
+                                "type": "number",
+                                "minimum": -90,
+                                "maximum": 90
+                              },
+                              "lng": {
+                                "type": "number",
+                                "minimum": -180,
+                                "maximum": 180
+                              }
+                            },
+                            "required": [
+                              "lat",
+                              "lng"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "distanceKm": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "chainId",
+                          "chainName",
+                          "name",
+                          "address",
+                          "city",
+                          "location",
+                          "distanceKm"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/geocode": {
+      "get": {
+        "summary": "Address/city → coordinates",
+        "tags": [
+          "location"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "q",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "location": {
+                            "type": "object",
+                            "properties": {
+                              "lat": {
+                                "type": "number",
+                                "minimum": -90,
+                                "maximum": 90
+                              },
+                              "lng": {
+                                "type": "number",
+                                "minimum": -180,
+                                "maximum": 180
+                              }
+                            },
+                            "required": [
+                              "lat",
+                              "lng"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "location"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/baskets/compare": {
+      "post": {
+        "summary": "Rank nearby stores for a basket (single store per option)",
+        "tags": [
+          "compare"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "qty": {
+                          "type": "number",
+                          "exclusiveMinimum": true,
+                          "minimum": 0,
+                          "maximum": 1000
+                        }
+                      },
+                      "required": [
+                        "productId",
+                        "qty"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 100
+                  },
+                  "location": {
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "lng": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lng"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "radiusKm": {
+                    "type": "number",
+                    "minimum": 0.5,
+                    "maximum": 50,
+                    "default": 5
+                  },
+                  "preferences": {
+                    "type": "object",
+                    "properties": {
+                      "clubs": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 50,
+                        "default": []
+                      },
+                      "distanceWeight": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "default": 0.5
+                      },
+                      "includeUnlocated": {
+                        "type": "boolean",
+                        "default": false
+                      },
+                      "borrowedPriceRatio": {
+                        "type": "number",
+                        "exclusiveMinimum": true,
+                        "minimum": 0,
+                        "maximum": 1000
+                      }
+                    },
+                    "additionalProperties": false,
+                    "default": {}
+                  },
+                  "topN": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "default": 5
+                  }
+                },
+                "required": [
+                  "items",
+                  "location"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "options": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rank": {
+                            "type": "integer"
+                          },
+                          "store": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "chainId": {
+                                "type": "string"
+                              },
+                              "chainName": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "address": {
+                                "type": "string"
+                              },
+                              "city": {
+                                "type": "string"
+                              },
+                              "location": {
+                                "type": "object",
+                                "properties": {
+                                  "lat": {
+                                    "type": "number",
+                                    "minimum": -90,
+                                    "maximum": 90
+                                  },
+                                  "lng": {
+                                    "type": "number",
+                                    "minimum": -180,
+                                    "maximum": 180
+                                  }
+                                },
+                                "required": [
+                                  "lat",
+                                  "lng"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "locationPrecision": {
+                                "type": "string",
+                                "enum": [
+                                  "exact",
+                                  "address",
+                                  "city",
+                                  "manual"
+                                ],
+                                "default": "exact"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "chainId",
+                              "chainName",
+                              "name",
+                              "address",
+                              "city",
+                              "location"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "distanceKm": {
+                            "type": "number"
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "productId": {
+                                  "type": "string"
+                                },
+                                "nameHe": {
+                                  "type": "string"
+                                },
+                                "qty": {
+                                  "type": "number"
+                                },
+                                "unitPrice": {
+                                  "type": "number"
+                                },
+                                "regularTotal": {
+                                  "type": "number"
+                                },
+                                "finalTotal": {
+                                  "type": "number"
+                                },
+                                "appliedPromos": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "promoId": {
+                                        "type": "string"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      },
+                                      "scope": {
+                                        "type": "string",
+                                        "enum": [
+                                          "item",
+                                          "basket"
+                                        ]
+                                      },
+                                      "savings": {
+                                        "type": "number"
+                                      },
+                                      "clubOnly": {
+                                        "type": "boolean"
+                                      },
+                                      "units": {
+                                        "type": "number",
+                                        "nullable": true
+                                      }
+                                    },
+                                    "required": [
+                                      "promoId",
+                                      "label",
+                                      "scope",
+                                      "savings",
+                                      "clubOnly",
+                                      "units"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "priceUpdatedAt": {
+                                  "type": "string"
+                                },
+                                "isStale": {
+                                  "type": "boolean"
+                                },
+                                "priceSource": {
+                                  "type": "string",
+                                  "enum": [
+                                    "exact",
+                                    "name",
+                                    "chain"
+                                  ],
+                                  "default": "exact"
+                                },
+                                "match": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "size": {
+                                      "type": "object",
+                                      "properties": {
+                                        "value": {
+                                          "type": "number"
+                                        },
+                                        "unit": {
+                                          "type": "string",
+                                          "enum": [
+                                            "kg",
+                                            "l",
+                                            "unit"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "value",
+                                        "unit"
+                                      ],
+                                      "additionalProperties": false,
+                                      "nullable": true
+                                    },
+                                    "requestedSize": {
+                                      "type": "object",
+                                      "properties": {
+                                        "value": {
+                                          "type": "number"
+                                        },
+                                        "unit": {
+                                          "type": "string",
+                                          "enum": [
+                                            "kg",
+                                            "l",
+                                            "unit"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "value",
+                                        "unit"
+                                      ],
+                                      "additionalProperties": false,
+                                      "nullable": true
+                                    },
+                                    "sizeStatus": {
+                                      "type": "string",
+                                      "enum": [
+                                        "same",
+                                        "different",
+                                        "incomparable",
+                                        "unknown"
+                                      ]
+                                    },
+                                    "listedPrice": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "size",
+                                    "requestedSize",
+                                    "sizeStatus",
+                                    "listedPrice"
+                                  ],
+                                  "additionalProperties": false,
+                                  "nullable": true,
+                                  "default": null
+                                }
+                              },
+                              "required": [
+                                "productId",
+                                "nameHe",
+                                "qty",
+                                "unitPrice",
+                                "regularTotal",
+                                "finalTotal",
+                                "appliedPromos",
+                                "priceUpdatedAt",
+                                "isStale"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "appliedPromos": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "promoId": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "scope": {
+                                  "type": "string",
+                                  "enum": [
+                                    "item",
+                                    "basket"
+                                  ]
+                                },
+                                "savings": {
+                                  "type": "number"
+                                },
+                                "clubOnly": {
+                                  "type": "boolean"
+                                },
+                                "units": {
+                                  "type": "number",
+                                  "nullable": true
+                                }
+                              },
+                              "required": [
+                                "promoId",
+                                "label",
+                                "scope",
+                                "savings",
+                                "clubOnly",
+                                "units"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "subtotal": {
+                            "type": "number"
+                          },
+                          "savings": {
+                            "type": "number"
+                          },
+                          "clubSavings": {
+                            "type": "number"
+                          },
+                          "finalTotal": {
+                            "type": "number"
+                          },
+                          "score": {
+                            "type": "number"
+                          },
+                          "scoreBreakdown": {
+                            "type": "object",
+                            "properties": {
+                              "finalTotal": {
+                                "type": "number"
+                              },
+                              "distanceCost": {
+                                "type": "number"
+                              },
+                              "reliabilityPenalty": {
+                                "type": "number",
+                                "default": 0
+                              },
+                              "roundTripKm": {
+                                "type": "number"
+                              },
+                              "costPerKm": {
+                                "type": "number"
+                              },
+                              "effectiveDistanceWeight": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "finalTotal",
+                              "distanceCost",
+                              "roundTripKm",
+                              "costPerKm",
+                              "effectiveDistanceWeight"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "staleItemCount": {
+                            "type": "integer"
+                          },
+                          "unreliableItemCount": {
+                            "type": "integer",
+                            "default": 0
+                          },
+                          "optimal": {
+                            "type": "boolean"
+                          },
+                          "explanation": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "rank",
+                          "store",
+                          "distanceKm",
+                          "items",
+                          "appliedPromos",
+                          "subtotal",
+                          "savings",
+                          "clubSavings",
+                          "finalTotal",
+                          "score",
+                          "scoreBreakdown",
+                          "staleItemCount",
+                          "optimal",
+                          "explanation"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "unlocatedOptions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rank": {
+                            "type": "integer"
+                          },
+                          "store": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "chainId": {
+                                "type": "string"
+                              },
+                              "chainName": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "address": {
+                                "type": "string"
+                              },
+                              "city": {
+                                "type": "string"
+                              },
+                              "location": {
+                                "enum": [
+                                  "null"
+                                ],
+                                "nullable": true
+                              },
+                              "locationPrecision": {
+                                "type": "string",
+                                "enum": [
+                                  "unknown"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "chainId",
+                              "chainName",
+                              "name",
+                              "address",
+                              "city",
+                              "location",
+                              "locationPrecision"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "distanceKm": {
+                            "enum": [
+                              "null"
+                            ],
+                            "nullable": true
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "productId": {
+                                  "type": "string"
+                                },
+                                "nameHe": {
+                                  "type": "string"
+                                },
+                                "qty": {
+                                  "type": "number"
+                                },
+                                "unitPrice": {
+                                  "type": "number"
+                                },
+                                "regularTotal": {
+                                  "type": "number"
+                                },
+                                "finalTotal": {
+                                  "type": "number"
+                                },
+                                "appliedPromos": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "promoId": {
+                                        "type": "string"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      },
+                                      "scope": {
+                                        "type": "string",
+                                        "enum": [
+                                          "item",
+                                          "basket"
+                                        ]
+                                      },
+                                      "savings": {
+                                        "type": "number"
+                                      },
+                                      "clubOnly": {
+                                        "type": "boolean"
+                                      },
+                                      "units": {
+                                        "type": "number",
+                                        "nullable": true
+                                      }
+                                    },
+                                    "required": [
+                                      "promoId",
+                                      "label",
+                                      "scope",
+                                      "savings",
+                                      "clubOnly",
+                                      "units"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "priceUpdatedAt": {
+                                  "type": "string"
+                                },
+                                "isStale": {
+                                  "type": "boolean"
+                                },
+                                "priceSource": {
+                                  "type": "string",
+                                  "enum": [
+                                    "exact",
+                                    "name",
+                                    "chain"
+                                  ],
+                                  "default": "exact"
+                                },
+                                "match": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "size": {
+                                      "type": "object",
+                                      "properties": {
+                                        "value": {
+                                          "type": "number"
+                                        },
+                                        "unit": {
+                                          "type": "string",
+                                          "enum": [
+                                            "kg",
+                                            "l",
+                                            "unit"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "value",
+                                        "unit"
+                                      ],
+                                      "additionalProperties": false,
+                                      "nullable": true
+                                    },
+                                    "requestedSize": {
+                                      "type": "object",
+                                      "properties": {
+                                        "value": {
+                                          "type": "number"
+                                        },
+                                        "unit": {
+                                          "type": "string",
+                                          "enum": [
+                                            "kg",
+                                            "l",
+                                            "unit"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "value",
+                                        "unit"
+                                      ],
+                                      "additionalProperties": false,
+                                      "nullable": true
+                                    },
+                                    "sizeStatus": {
+                                      "type": "string",
+                                      "enum": [
+                                        "same",
+                                        "different",
+                                        "incomparable",
+                                        "unknown"
+                                      ]
+                                    },
+                                    "listedPrice": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "size",
+                                    "requestedSize",
+                                    "sizeStatus",
+                                    "listedPrice"
+                                  ],
+                                  "additionalProperties": false,
+                                  "nullable": true,
+                                  "default": null
+                                }
+                              },
+                              "required": [
+                                "productId",
+                                "nameHe",
+                                "qty",
+                                "unitPrice",
+                                "regularTotal",
+                                "finalTotal",
+                                "appliedPromos",
+                                "priceUpdatedAt",
+                                "isStale"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "appliedPromos": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "promoId": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "scope": {
+                                  "type": "string",
+                                  "enum": [
+                                    "item",
+                                    "basket"
+                                  ]
+                                },
+                                "savings": {
+                                  "type": "number"
+                                },
+                                "clubOnly": {
+                                  "type": "boolean"
+                                },
+                                "units": {
+                                  "type": "number",
+                                  "nullable": true
+                                }
+                              },
+                              "required": [
+                                "promoId",
+                                "label",
+                                "scope",
+                                "savings",
+                                "clubOnly",
+                                "units"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "subtotal": {
+                            "type": "number"
+                          },
+                          "savings": {
+                            "type": "number"
+                          },
+                          "clubSavings": {
+                            "type": "number"
+                          },
+                          "finalTotal": {
+                            "type": "number"
+                          },
+                          "score": {
+                            "type": "number"
+                          },
+                          "scoreBreakdown": {
+                            "type": "object",
+                            "properties": {
+                              "finalTotal": {
+                                "type": "number"
+                              },
+                              "distanceCost": {
+                                "type": "number"
+                              },
+                              "reliabilityPenalty": {
+                                "type": "number",
+                                "default": 0
+                              },
+                              "roundTripKm": {
+                                "type": "number"
+                              },
+                              "costPerKm": {
+                                "type": "number"
+                              },
+                              "effectiveDistanceWeight": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "finalTotal",
+                              "distanceCost",
+                              "roundTripKm",
+                              "costPerKm",
+                              "effectiveDistanceWeight"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "staleItemCount": {
+                            "type": "integer"
+                          },
+                          "unreliableItemCount": {
+                            "type": "integer",
+                            "default": 0
+                          },
+                          "optimal": {
+                            "type": "boolean"
+                          },
+                          "explanation": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "rank",
+                          "store",
+                          "distanceKm",
+                          "items",
+                          "appliedPromos",
+                          "subtotal",
+                          "savings",
+                          "clubSavings",
+                          "finalTotal",
+                          "score",
+                          "scoreBreakdown",
+                          "staleItemCount",
+                          "optimal",
+                          "explanation"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "default": []
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "generatedAt": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "ILS"
+                          ]
+                        },
+                        "vatIncluded": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "provider": {
+                          "type": "string",
+                          "default": "mock"
+                        },
+                        "promotionsIncluded": {
+                          "type": "boolean",
+                          "default": true
+                        },
+                        "approximateLocations": {
+                          "type": "boolean",
+                          "default": false
+                        },
+                        "storesLoading": {
+                          "type": "boolean",
+                          "default": false
+                        },
+                        "locationsRefining": {
+                          "type": "boolean",
+                          "default": false
+                        },
+                        "candidateStores": {
+                          "type": "integer"
+                        },
+                        "evaluatedStores": {
+                          "type": "integer"
+                        },
+                        "noStoresInRange": {
+                          "type": "boolean"
+                        },
+                        "staleAfterHours": {
+                          "type": "number"
+                        },
+                        "failedChains": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chainId": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "chainId",
+                              "reason"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "unknownProductIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "notFoundNearby": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "productId": {
+                                "type": "string"
+                              },
+                              "nameHe": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "productId",
+                              "nameHe"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "default": []
+                        },
+                        "fullBasket": {
+                          "type": "object",
+                          "properties": {
+                            "candidateStores": {
+                              "type": "integer"
+                            },
+                            "checkedStores": {
+                              "type": "integer"
+                            },
+                            "completeStores": {
+                              "type": "integer"
+                            },
+                            "excludedIncomplete": {
+                              "type": "integer"
+                            },
+                            "blockers": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "productId": {
+                                    "type": "string"
+                                  },
+                                  "nameHe": {
+                                    "type": "string"
+                                  },
+                                  "missingInStores": {
+                                    "type": "integer"
+                                  },
+                                  "checkedStores": {
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "productId",
+                                  "nameHe",
+                                  "missingInStores",
+                                  "checkedStores"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "candidateStores",
+                            "checkedStores",
+                            "completeStores",
+                            "excludedIncomplete",
+                            "blockers"
+                          ],
+                          "additionalProperties": false,
+                          "default": {
+                            "candidateStores": 0,
+                            "checkedStores": 0,
+                            "completeStores": 0,
+                            "excludedIncomplete": 0,
+                            "blockers": []
+                          }
+                        },
+                        "coverage": {
+                          "type": "object",
+                          "properties": {
+                            "totalStores": {
+                              "type": "integer"
+                            },
+                            "nearestStoreKm": {
+                              "type": "number",
+                              "nullable": true
+                            },
+                            "nearestStoreCity": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "cities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "totalStores",
+                            "nearestStoreKm",
+                            "nearestStoreCity",
+                            "cities"
+                          ],
+                          "additionalProperties": false,
+                          "default": {
+                            "totalStores": 0,
+                            "nearestStoreKm": null,
+                            "nearestStoreCity": null,
+                            "cities": []
+                          }
+                        },
+                        "unlocatedStores": {
+                          "type": "object",
+                          "properties": {
+                            "requested": {
+                              "type": "boolean"
+                            },
+                            "candidates": {
+                              "type": "integer"
+                            },
+                            "checked": {
+                              "type": "integer"
+                            },
+                            "complete": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "requested",
+                            "candidates",
+                            "checked",
+                            "complete"
+                          ],
+                          "additionalProperties": false,
+                          "default": {
+                            "requested": false,
+                            "candidates": 0,
+                            "checked": 0,
+                            "complete": 0
+                          }
+                        },
+                        "borrowedPriceRatio": {
+                          "type": "number",
+                          "default": 0
+                        },
+                        "sourceCalls": {
+                          "type": "object",
+                          "properties": {
+                            "compare": {
+                              "type": "integer"
+                            },
+                            "totals": {
+                              "type": "integer"
+                            },
+                            "productDetails": {
+                              "type": "integer"
+                            },
+                            "networkRequests": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "compare",
+                            "totals",
+                            "productDetails",
+                            "networkRequests"
+                          ],
+                          "additionalProperties": false,
+                          "default": {
+                            "compare": 0,
+                            "totals": 0,
+                            "productDetails": 0,
+                            "networkRequests": 0
+                          }
+                        }
+                      },
+                      "required": [
+                        "generatedAt",
+                        "currency",
+                        "vatIncluded",
+                        "candidateStores",
+                        "evaluatedStores",
+                        "noStoresInRange",
+                        "staleAfterHours",
+                        "failedChains",
+                        "unknownProductIds"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "options",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/anonymous": {
+      "post": {
+        "summary": "Start an anonymous session",
+        "tags": [
+          "auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email",
+                          "nullable": true
+                        },
+                        "isAnonymous": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "email",
+                        "isAnonymous"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "token",
+                    "user"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/register": {
+      "post": {
+        "summary": "Register; if a bearer token of an anonymous user is sent, that account (and its baskets) is upgraded",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 200
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email",
+                          "nullable": true
+                        },
+                        "isAnonymous": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "email",
+                        "isAnonymous"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "token",
+                    "user"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 200
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email",
+                          "nullable": true
+                        },
+                        "isAnonymous": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "email",
+                        "isAnonymous"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "token",
+                    "user"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/google": {
+      "post": {
+        "summary": "Reserved: Google login (not implemented)",
+        "tags": [
+          "auth"
+        ],
+        "responses": {
+          "501": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/baskets": {
+      "get": {
+        "tags": [
+          "baskets"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "productId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "qty": {
+                                  "type": "number",
+                                  "exclusiveMinimum": true,
+                                  "minimum": 0,
+                                  "maximum": 1000
+                                },
+                                "nameHe": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "productId",
+                                "qty",
+                                "nameHe"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 100
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "items",
+                          "id",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "baskets"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "qty": {
+                          "type": "number",
+                          "exclusiveMinimum": true,
+                          "minimum": 0,
+                          "maximum": 1000
+                        },
+                        "nameHe": {
+                          "type": "string",
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "productId",
+                        "qty",
+                        "nameHe"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 100
+                  }
+                },
+                "required": [
+                  "name",
+                  "items"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "qty": {
+                            "type": "number",
+                            "exclusiveMinimum": true,
+                            "minimum": 0,
+                            "maximum": 1000
+                          },
+                          "nameHe": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "qty",
+                          "nameHe"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 100
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "items",
+                    "id",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/baskets/{id}": {
+      "get": {
+        "tags": [
+          "baskets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "qty": {
+                            "type": "number",
+                            "exclusiveMinimum": true,
+                            "minimum": 0,
+                            "maximum": 1000
+                          },
+                          "nameHe": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "qty",
+                          "nameHe"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 100
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "items",
+                    "id",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "baskets"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "qty": {
+                          "type": "number",
+                          "exclusiveMinimum": true,
+                          "minimum": 0,
+                          "maximum": 1000
+                        },
+                        "nameHe": {
+                          "type": "string",
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "productId",
+                        "qty",
+                        "nameHe"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 100
+                  }
+                },
+                "required": [
+                  "name",
+                  "items"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "qty": {
+                            "type": "number",
+                            "exclusiveMinimum": true,
+                            "minimum": 0,
+                            "maximum": 1000
+                          },
+                          "nameHe": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "qty",
+                          "nameHe"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 100
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "items",
+                    "id",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "baskets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "enum": [
+                    "null"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/preferences": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "clubs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 50,
+                      "default": []
+                    },
+                    "distanceWeight": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1,
+                      "default": 0.5
+                    },
+                    "includeUnlocated": {
+                      "type": "boolean",
+                      "default": false
+                    },
+                    "borrowedPriceRatio": {
+                      "type": "number",
+                      "exclusiveMinimum": true,
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "radiusKm": {
+                      "type": "number",
+                      "minimum": 0.5,
+                      "maximum": 50,
+                      "default": 5
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "clubs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "default": []
+                  },
+                  "distanceWeight": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "default": 0.5
+                  },
+                  "includeUnlocated": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "borrowedPriceRatio": {
+                    "type": "number",
+                    "exclusiveMinimum": true,
+                    "minimum": 0,
+                    "maximum": 1000
+                  },
+                  "radiusKm": {
+                    "type": "number",
+                    "minimum": 0.5,
+                    "maximum": 50,
+                    "default": 5
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "clubs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 50,
+                      "default": []
+                    },
+                    "distanceWeight": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1,
+                      "default": 0.5
+                    },
+                    "includeUnlocated": {
+                      "type": "boolean",
+                      "default": false
+                    },
+                    "borrowedPriceRatio": {
+                      "type": "number",
+                      "exclusiveMinimum": true,
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "radiusKm": {
+                      "type": "number",
+                      "minimum": 0.5,
+                      "maximum": 50,
+                      "default": 5
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ]
+}

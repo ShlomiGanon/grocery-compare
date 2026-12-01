@@ -1,0 +1,62 @@
+# ---- dependencies ----
+node_modules/
+.pnpm-store/
+
+# ---- build output ----
+dist/
+.next/
+out/
+build/
+.turbo/
+*.tsbuildinfo
+
+# ---- local configuration and secrets (copy .env.example to .env) ----
+.env
+.env.*
+!.env.example
+
+# ---- local data: SQLite database (created by `pnpm db:setup` / run.bat) ----
+apps/api/data/
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# ---- logs ----
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# ---- tests ----
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# ---- temp files ----
+tmp/
+*.tmp
+
+# ---- editors and operating systems ----
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- AI agent configuration: the whole folder and every agent file, anywhere in the tree, never enters git ----
+.claude
+.claude/
+**/.claude
+**/.claude/
+CLAUDE.md
+CLAUDE.local.md
+**/CLAUDE.md
+**/CLAUDE.local.md
+.mcp.json

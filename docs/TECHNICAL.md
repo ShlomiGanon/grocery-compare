@@ -1,0 +1,239 @@
+# Grocery Compare — technical reference
+
+> New here? Start with the [README](../README.md): installing, starting the servers and using the app.
+
+Build a basket, share your location, and the server tells you **which single supermarket** to buy at,
+weighing total price, promotions, loyalty-club discounts and distance.
+
+**Hard rule:** all business logic runs on the server. Clients send a basket + location + preferences and
+render the result; they never see raw price feeds and never compute totals or rankings.
+
+## Quick start
+
+```bash
+cp .env.example .env
+docker compose up --build          # api :4000 (SQLite file on a volume, in-memory cache) + web :3000
+docker compose --profile redis up --build   # optionally also start Redis (set REDIS_URL=redis://redis:6379)
+```
+- Web: http://localhost:3000  · API docs (Swagger UI): http://localhost:4000/docs · OpenAPI JSON: `docs/openapi.json`
+
+### Windows: double-click `run.bat`
+`run.bat` (repo root) starts everything with no other steps; `stop.bat` stops it.
+1. Checks Node.js ≥ 20 and pnpm ≥ 9 (prints what is required if missing), runs `pnpm install` if `node_modules` is missing, copies `.env.example` → `.env` if `.env` is missing, and creates the SQLite file (migrations + seed, `pnpm db:setup`) if it does not exist yet.
+2. Starts the API in its own window titled **Grocery API**, polls `/v1/health` every 2 s for up to 60 s (curl, PowerShell fallback), then starts the web app in **Grocery Web**, waits until it answers and opens the browser.
+3. Ports come from `.env` (`PORT` = API, default 4000; `WEB_PORT` = web, default 3000); the launcher passes matching `CORS_ORIGINS` / `NEXT_PUBLIC_API_URL` to the servers.
+4. Each server window shows its live output (startup, every request, warnings, errors, stack traces) and is also teed to `logs\api.log` / `logs\web.log`. If a server stops or crashes, its window stays open with the error. If any launcher step fails it prints what failed and pauses.
+5. `stop.bat` kills the processes **listening on the API and web ports** (and closes the two windows by title), never all `node` processes.
+
+Console and log output is English only. API logs are human-readable in development (pino-pretty, one line per request: `time LEVEL: METHOD /path status duration`) and raw JSON when `NODE_ENV=production`. Logs contain ids (`productIds=["prd_…"]`) and free-text search queries only as length + hash (`qLen`, `qHash`), never Hebrew names; a test (`src/test/logging.test.ts`) fails if any log line contains Hebrew characters (U+0590–U+05FF). The web UI and the Hebrew explanation field in API responses are unaffected.
+
+Sample (API window):
+```
+[14:56:18.708] INFO: GET /v1/products/search 200 9ms {"reqId":"req-6","qLen":3,"qHash":"4cb09b46"}
+[14:56:33.550] INFO: compare: 3 products, 16 stores evaluated {"productIds":["prd_f8a2f67447d460ef", ...]}
+[14:56:33.554] INFO: POST /v1/baskets/compare 200 64ms {"reqId":"req-j"}
+```
+(For scripted use: set `NO_PAUSE=1` / `NO_BROWSER=1` to skip the final pause / browser launch.)
+
+Without Docker and without the launcher (needs Node ≥ 20 and pnpm):
+```bash
+pnpm install
+pnpm dev:api                       # SQLite file ./data/grocery.db, in-memory LRU cache, mock prices: no external services
+pnpm dev:web
+pnpm test                          # unit + SQLite repository/search/geo + API integration tests (nothing skipped except the optional Redis suite)
+pnpm test:e2e                      # Playwright end-to-end (starts API + web itself; first run: pnpm --filter @grocery/e2e exec playwright install chromium)
+pnpm --filter @grocery/api openapi # regenerate docs/openapi.json
+```
+
+Production build (no TypeScript at runtime): `pnpm --filter @grocery/api build && pnpm --filter @grocery/api start`
+(`dist/main.js`, bundled with tsup; `@grocery/shared` is compiled into it). `pnpm dev:api` uses tsx and is for development only.
+
+## Architecture
+
+```
+ ┌──────────────┐   ┌──────────────────┐         HTTPS /v1 (JSON, JWT)
+ │ apps/web     │   │ apps/mobile      │──────────────┐
+ │ Next.js, RTL │   │ Expo (later)     │              │
+ └──────┬───────┘   └────────┬─────────┘              ▼
+        │  packages/shared (Zod schemas + DTO types)  ┌────────────────────────────────────┐
+        └──────────────────────────────────────────►  │ apps/api (Fastify)                 │
+                                                       │  routes ─ Zod validation ─ OpenAPI │
+                                                       │  CompareService (orchestration)    │
+                                                       │    ├─ StoreRepository ──► SQLite   │
+                                                       │    ├─ DistanceProvider (straight)  │
+                                                       │    ├─ PriceDataService ─► LRU/Redis│
+                                                       │    │     └─ PriceProvider          │
+                                                       │    │         ├ MockPriceProvider   │
+                                                       │    │         └ PriceIlProvider     │
+                                                       │    └─ engine/ (pure, no I/O)       │
+                                                       │        promo · evaluate · scoring  │
+                                                       │        missing · rank/explain      │
+                                                       └────────────────────────────────────┘
+```
+
+Hybrid data model: **stores** are synced from the provider into SQLite on boot (nearby-store search = indexed lat/lng bounding box, then exact haversine in code);
+**prices/promos** are fetched live per chain and cached (TTL via env) in an in-memory LRU cache, or in Redis when `REDIS_URL` is set. Accounts, saved baskets and the product registry live in SQLite (`DATABASE_PATH`, WAL mode, foreign keys on).
+The provider interface is flexible enough to switch to full ingestion (e.g. file-based feeds → DB-backed provider) without touching the engine or API.
+
+### API (`/v1`)
+| | |
+|---|---|
+| `GET /products/search?q=` | Hebrew-first autocomplete by name or barcode |
+| `GET /clubs`, `GET /stores/near`, `GET /geocode?q=` | catalog / location |
+| `GET /settings` | defaults and allowed ranges of user-adjustable settings (from the environment); the web UI builds its controls from it |
+| **`POST /baskets/compare`** | basket + location + radius + preferences → ranked single-store options |
+| `POST /auth/anonymous`, `/auth/register`, `/auth/login` | anonymous start; register upgrades the anonymous account (baskets kept). `/auth/google` is a reserved 501 hook |
+| `GET/POST/PUT/DELETE /baskets[/:id]`, `GET/PUT /me/preferences` | saved baskets & preferences (Bearer token) |
+
+Errors use `{ "error": { "code", "message", "details?" } }`. CORS is an allowlist (`CORS_ORIGINS`); native apps send no Origin and are unaffected. Global rate limit plus a stricter one on `compare`.
+
+## How the comparison works
+
+Per candidate store within the radius (nearest `MAX_CANDIDATE_STORES`):
+
+1. **Prices** per branch (VAT-inclusive shelf prices; `priceUpdatedAt` is returned per item and flagged `isStale` past `STALE_AFTER_HOURS`).
+   Chains are fetched in parallel; **a failing chain is dropped and reported in `meta.failedChains`**, never fatal.
+2. **Promotions, optimized at basket level** (`engine/promo.ts`). Promos are *not* chosen per item in isolation:
+   - Supported: **bundles / mix-and-match** (“any 3 of group X for ₪20”), **percent** and **per-kg price** promos on a product *group* (with `minQty`), **basket-level** promos (₪/% off the basket), `minPurchase` conditions, validity dates, club-only promos (only for the user's clubs), `maxApplications`.
+   - Each unit is slotted into at most one promo. A memoised search over promo applications finds the assignment with the **largest total saving**, so overlapping promos compete for the same units (e.g. “2 of {milk, yogurt} for ₪10” vs “25% off yogurt”).
+   - Nothing stacks unless the source flags a percent promo `stackable`; those apply on top afterwards.
+   - **`minPurchase` basis** (`MIN_PURCHASE_BASIS`): `regular` (default) compares against the **regular-price subtotal** of the whole basket, independent of which promos win. `after_item_promos` compares against the subtotal **after** item promos; that is circular for item promos, so the engine enumerates sets of conditional promos and keeps only self-consistent ones (every enabled promo's threshold is still met by the resulting total), choosing the largest saving. Basket-level promos (% / ₪ off the basket) apply to the post-item-promo total; the best non-stackable one wins.
+   - **Search bounds and `optimal`**: independent promo groups are solved separately (exact, fast). The search is bounded by `PROMO_MAX_STATES` and a time budget (`PROMO_MAX_MILLIS` per store, `PROMO_TOTAL_MILLIS` per request). If a bound is hit, the best assignment found is completed greedily, the result is still a *valid* basket price, the option is returned with **`optimal: false`**, and a warning is logged (store, chain, basket size, promo count).
+3. **Whole basket only**: a store that lacks any basket item is dropped before pricing (see "Ranking: whole basket at ONE store"); items found in no store are left out and reported.
+4. **Score** (lower is better; full breakdown in the response):
+
+```
+roundTripKm       = oneWayKm × CIRCUITY_FACTOR × TRIP_MULTIPLIER        (2 = home → store → home)
+effectiveWeight   = distanceWeight(0..1, user slider) × DISTANCE_WEIGHT_MAX   (0.5 ⇒ 1.0 neutral)
+score             = finalTotal + roundTripKm × COST_PER_KM × effectiveWeight + reliabilityPenalty
+```
+5. **Rank**: sort by score, return the top N. Every option is **exactly one store**, with its distance, per-item prices/promos, club savings, total, score and a Hebrew explanation.
+
+Distance is straight-line (haversine). To use real travel distance, implement `DistanceProvider.refine()` (Google/OSRM/Waze) and pass it in `main.ts`; nothing else changes.
+
+### Stable product identity
+Product ids are **opaque and stable** (`prd_<random>`), minted once in the `products` table and **never derived from a name**.
+Saved baskets reference only these ids, so a chain renaming an item cannot break them.
+Providers speak only in *chain item codes*; the **ProductRegistry** (`catalog/registry.ts`, Kysely/SQLite impl in `catalog/kysely-registry.ts`) matches every chain item into the table:
+
+1. **alias** — `(chain, item code)` already known → that product (rename-proof; the stored chain name is just refreshed)
+2. **GTIN** — barcode equals a known product → that product, alias recorded (survives a chain re-coding an item)
+3. **match key** — for items *without* a barcode (weighted produce, bakery, deli): normalised Hebrew name key (niqqud, quotes, packaging/freshness words, plurals/synonyms), so “עגבניות”, “עגבנייה טרייה במשקל”, “עגבניות ארוז” resolve to one product across chains
+4. otherwise a new product (new stable id) + alias is created
+
+Mistaken duplicates are fixed with `registry.merge(from, into)`: the old id stays as a redirect, so old saved baskets keep resolving (the compare endpoint canonicalises ids first).
+Tables: `products` (gtin unique, `match_key`, `merged_into`, FTS5 trigram search index) and `product_aliases (chain_id, chain_item_code → product_id, chain_name)`.
+Prices/promos are cached (LRU or Redis) in the chain's own vocabulary (item codes) and translated to product ids on read, so a merge never leaves stale ids in the cache. The catalog is synced into the registry on API boot (idempotent).
+
+## Price sources: mock and PriceIL
+
+`PRICE_PROVIDER=mock` (default, and always in tests) uses `MockPriceProvider`: deterministic Hebrew demo data with promotions and loyalty clubs.
+`PRICE_PROVIDER=priceil` uses the real **PriceIL** API (`PRICEIL_BASE_URL`, default `https://api.priceil.dev`; `PRICEIL_API_KEY` optional). Set it in `.env`, or for a single run: `set PRICE_PROVIDER=priceil` before `run.bat`.
+
+### How the PriceIL integration works
+- **Stores**: all chains and stores are synced into SQLite on startup (when missing or older than `STORE_SYNC_INTERVAL_HOURS`, default 24) and then on that schedule, in the background (`GET /stores?limit=1000`, 3 pages). Nearby search stays local (bounding box + Haversine). Stores PriceIL cannot place are located by the sync (see below); those that cannot be located at all are skipped and counted in the log.
+- **Products**: PriceIL *product groups* are the identity. A search (`GET /products/groups`, re-ranked locally because the API returns loose alphabetical matches) mints stable `prd_…` ids mapped to the group id and to every barcode of the group; a barcode query uses `GET /products/:barcode`. Saved baskets keep using our `prd_` ids.
+- **Compare** (minimal API calls): one `POST /basket/compare` for the whole basket, keep the stores inside the user's radius, pre-rank them with the engine's cost terms, then `POST /basket/total` only for the top `PRICEIL_TOP_CANDIDATES` (default 5). Quantities, weighted pricing (PriceIL prices weighted items per 100 g, the engine uses per kg), distance, scoring and ranking are done by our engine. A cold compare costs about 6 requests; a repeat is served from cache (0 requests).
+- **Rate limiting**: a client-side limiter (token-bucket semantics, strict rolling window): 20 requests / 60 s without a key, 500 / 60 s with `PRICEIL_API_KEY` (override with `PRICEIL_RATE_LIMIT`). Requests queue instead of failing; at most `PRICEIL_MAX_CONCURRENCY` (2) are in flight. 429, 5xx and network errors are retried with exponential backoff + jitter (honouring `Retry-After`).
+- **Caching**: product search, groups and basket results (`PRICEIL_TTL_SEARCH` / `_GROUPS` / `_BASKET`) in the LRU cache or Redis.
+- **Logging**: one English line per PriceIL call: `priceil POST /basket/total 201 cache=miss {"ms":…,"attempts":1}`; free text only as length + hash.
+
+### Store locations (PriceIL returns none)
+Every PriceIL store has `latitude`/`longitude` = `null` (observed Nov 2026), so the store sync places each store itself, in this order: manual override, coordinates from the source, **street address geocode**, **city centre geocode**. Each store carries a precision (`exact` / `address` / `city` / `manual`) in SQLite and in the API (`option.store.locationPrecision`); city-level stores show "מיקום משוער" in the UI and set `meta.approximateLocations`.
+- **Phases**: (A) stores are fetched and placed at their city centre (first run: one geocode per distinct city, a few minutes); the data is then *ready*. (B) a **background** pass refines city-level stores to their street address, only for addresses never geocoded before. Until phase A finishes, compares answer `meta.storesLoading` and the UI shows "טוענים נתוני חנויות…" (auto-retrying) instead of "no stores"; `GET /v1/status` reports readiness, stores per precision and geocoding progress. A compare asks the sync to geocode the city-level stores around the user first.
+- **Caching**: every geocode (also "not found") is stored in `geocode_cache`, keyed by the normalized address (`addr:…`) or city (`city:…`), so later syncs only geocode new or changed addresses and never redo existing ones. A result outside Israel, or more than 20 km from its city centre or exactly on it (the geocoder's fallback), is rejected and the store stays at its city centre. The allowed distance depends on the town's size: **12 km** for the 24 largest cities, **6 km** elsewhere (`maxKmFromCentre`), which rejects same-named streets in a neighbouring town. A cached address geocode that fails this check later is forgotten and retried, not blacklisted.
+- **Which city a store is in** (`apps/api/src/providers/priceil/cities.ts`): the feed's `city` field is free text or a number.
+  - Numeric values are official **CBS locality codes**, resolved from `apps/api/src/providers/priceil/localities.json` (the official list, built by `apps/api/scripts/build-localities.mjs` from data.gov.il with Wikidata P3466 coordinates).
+  - Names are matched against the official list: exact, without spaces/punctuation (`ראשל"צ`), aliases, a unique hyphen segment, a one-letter typo in names of 7+ letters, and a קיבוץ/מושב prefix. Ambiguous names (רמות, חצור, גילה) are deliberately not mapped.
+  - An empty or "unknown" city is learned from the feed's own `zipcode` (5/4/3/2-digit prefixes with strict agreement thresholds; old 5-digit codes accepted). A postcode vetoes a city guessed from the store name, but an explicit city field is never overridden. Only when all of this fails is the city inferred from the store name/address.
+  - A city field that is **not an official locality** (a street, a mall, a junction, a regional council: "גורדון", "צומת בילו", "עמק חפר") yields to an official city named in the store's own name or address ("גורדון תל-אביב" → Tel Aviv), or to a **known place** with a verified centre (`KNOWN_PLACES` in `cities.ts`: Tzemach junction, Emek Hefer industrial park). Ambiguous names such as רמות stay as given.
+  - **Street address only** (no city, no code, nothing in the name, no learned postcode): the official street list (`apps/api/src/providers/priceil/streets.json`, built by `apps/api/scripts/build-streets.mjs` from data.gov.il) gives the localities that have that street. A second, independent signal must single out one of them: the store's **postcode region** (3- or 2-digit prefix, learned from the feed), or, without a usable postcode, the towns where the **same chain** has 2+ stores. A street name alone is never enough ("שדרות החוצבים" exists only in Arad; that Super-Pharm is in Mevaseret Zion). This places about 40 stores (Super Yuda and Tiv Taam in Tel Aviv, Ma'ayan 2000 and Zol Ubegadol in Jerusalem, Carrefour in Herzliya / Ra'anana, …).
+  - **Known branch addresses** (`KNOWN_STORE_ADDRESSES` in `priceil-provider.ts`) fill an empty address/city for records the feed delivers with neither: the 4 branches of ח. כהן (chain `7290455000004`, Netivot/Sderot), from the StoreNext EDI branch directory.
+  - **House number first** ("1 הנשיא", ~7% of the feed) is read as "הנשיא 1" for both the geocoder query and the address cache key (`numberLast` in `geocode/address.ts`); the street used to be dropped entirely, so the geocoder got only "1, דימונה".
+- **City centres** come from the official table (`StoreLocator.setKnownCities`, `provider.cityCentres()`), not from geocoding the city name as free text (which used to put whole towns on a same-named street elsewhere). Remaining name geocodes go to Nominatim with `countrycodes=il,ps` (OpenStreetMap files Judea and Samaria towns under "ps"; the Israel bounding-box check stays), no ", ישראל" suffix, and accept settlement-type results only.
+- **Non-physical records** are skipped: online-only shops (`storeType` 2), offices / logistics centres (`storeType` 0), and names or addresses like "ONLINE", "מרלוג", "מרכז רשת" or a URL (`isNonPhysicalStore`).
+- **Official centres before any address geocode**: the address pass loads the official centres itself when the server started without a sync (stores up to date), and first moves implausible address-level positions back to city level. Before this, a resumed pass had no centre to check against and accepted results 100-280 km away (Eilat, Kiryat Shmona, Dimona, Be'er Sheva stores).
+- **Placement logic version**: `STORE_SYNC_LOGIC_VERSION` (`apps/api/src/sync/store-sync.ts`, now `8`). When the placement code changes, bump it: a database synced by an older version re-syncs on the next start and reruns the address pass as a one-time bulk job, instead of waiting for `STORE_SYNC_INTERVAL_HOURS`.
+- **Manual fixes**: table `store_location_overrides` (storeId → lat/lng) wins over everything and survives syncs: `pnpm --filter @grocery/api store-override set <storeId> <lat> <lng> [note]` (`clear`, `list`).
+- **Geocoder**: Google Geocoding when `GOOGLE_GEOCODING_KEY` is set (fast, paid). Otherwise public Nominatim with an identifying `NOMINATIM_USER_AGENT`, one request at a time, **1 request/s for the one-time bulk pass and 4 requests/min for later recurring passes**, results cached. **Is ~2000 addresses a problem on Nominatim?** Its policy says bulk geocoding "is not encouraged", permits modest one-time single-thread jobs that cache everything, and limits anything running longer than a day or at regular intervals to 4 requests/min. About 2000 lookups at 1 request/s take roughly 35 minutes once; that is at the edge of what the policy tolerates and is not something to repeat or run on a server with many users. For production use Google (`GOOGLE_GEOCODING_KEY`) or a self-hosted Nominatim.
+- `PRICEIL_STORE_GEOCODE=address|city|off`: `city` skips street addresses, `off` skips every store without coordinates.
+
+### Ranking: whole basket at ONE store
+The user buys at a single store, so **only stores that carry every basket item are recommended**; a store missing any item is never an option (there is no missing-item scoring, no substitutes and no "second store" suggestion).
+- **What counts as found** (PriceIL `/basket/total` `fallback`): `null` = found; `"name"` = found, marked "מחיר לפי התאמת שם" (with the matched product, see below); `"chain"` = the price was borrowed from another branch of the chain, controlled by `CHAIN_FALLBACK_COUNTS_AS_FOUND` (default true): counted as found and marked "מחיר מסניף אחר ברשת · זמינות בסניף לא מאומתת", or counted as missing. **Borrowed-price cap**: `PRICEIL_MAX_BORROWED_SHARE` (default 0.5): when more than this share of a store's basket lines is borrowed, its borrowed lines count as missing, so the store is not recommended. (Live, Nov 2026: in Ariel, branches whose whole basket was borrowed, e.g. "milk 3%" at ₪3.40 from another branch, ranked #1/#2.) `0` rejects every borrowed price, `1` disables the cap. **Implausible borrowed prices**: `PRICEIL_MAX_BORROWED_PRICE_RATIO` (default 3): a borrowed price more than this many times the median of the stores' own prices for the same product (at least 2 of them) counts as missing at that store (live, Nov 2026, Netivot: a borrowed "Coca-Cola 1 l" at ₪38.80, a case price, while four other stores charged ₪4.66-7.50). `0` turns it off. **Adjustable per user**: the Location page has a slider ("מחירים חריגים מסניף אחר"); its range and default come only from the environment (`PRICEIL_MIN_BORROWED_PRICE_RATIO` 1.5, `PRICEIL_MAX_BORROWED_PRICE_RATIO_LIMIT` 10, default `PRICEIL_MAX_BORROWED_PRICE_RATIO` 3) through `GET /v1/settings`, and the server rejects a `preferences.borrowedPriceRatio` outside the range (400). The API refuses to start when the default is outside the range (other than 0) or the range is inverted. `meta.borrowedPriceRatio` reports the value a comparison used.
+- **Not found anywhere nearby**: a basket product no candidate store carries is left out of the comparison for every store and listed in `meta.notFoundNearby` (results page, and a badge on the basket line). For PriceIL this is decided from the breakdowns actually fetched, so it is limited by the call budget below.
+- **No store has the whole basket**: no options; `meta.fullBasket.blockers` lists each item with in how many of the checked stores it is missing, and the UI says so in Hebrew with a suggestion to enlarge the radius or remove those items (never "buy the rest elsewhere"). `meta.fullBasket` also reports candidate / checked / complete / excluded store counts.
+- **Chain diversity**: `/basket/compare` matches exact barcodes only, and discount chains (Rami Levy, Osher Ad, Carrefour, Victory, Yochananof) are often absent from it. Breakdowns are therefore requested round-robin over chains (`chainDiverseOrder` in `compare/service.ts`): every chain's best branch in range before any chain's second branch.
+- **PriceIL call budget**: after one `/basket/compare`, breakdowns are requested in batches until `PRICEIL_TOP_CANDIDATES` (5) full-basket stores are found, the candidates run out, or `PRICEIL_MAX_TOTAL_CALLS` (10) is reached. Stores whose compare row lists no missing item come first. `/basket/compare` only counts exact barcodes, while the breakdown also finds items by name or chain, so a store compare marks incomplete can still be complete: such stores are tried after the complete-looking ones (set `PRICEIL_TRUST_COMPARE_MISSING=true` to skip them without a call). `meta.sourceCalls` reports the calls each compare made.
+- **City-level distance**: a store placed at its city centre has no real position inside the city, so its distance is the distance to the centre but never below `CITY_LEVEL_MIN_DISTANCE_KM` (default 2). The UI shows the city and "מיקום משוער" instead of a distance for these stores. Address-level, exact and manual stores keep their real distance.
+- **Pack sizes** come from PriceIL's own product fields (`quantity` + `unitQty` / `unitOfMeasure`, `qtyInPackage`, `isWeighted`) and fall back to parsing the name only when those are empty. On the live API ~75% of products have no unit label at all, a few carry junk (`"00000"`, `"לא ידוע"`), and `quantity` `1` with a unit usually means "one package", so a bare quantity is never guessed. Every saved product without a size is backfilled once at startup (`GET /products/:barcode`, background, rate-limited), and new products get theirs when first found.
+- **Name-matched prices** (`fallback: "name"`): the store detail shows the product the store actually matched (its pack size comes from `GET /products/:barcode`, up to `PRICEIL_MAX_DETAIL_CALLS` lookups per compare, cached, and **only when the requested product's size is known**, i.e. when the lookup can change a price; on the free tier display-only lookups doubled a cold compare) and its shelf price. If the size differs from the requested one the line is marked "גודל שונה מהמבוקש" and the price is **normalized by unit price** before comparing; grams vs units cannot be compared and are flagged, not normalized. When the requested product has no known size, the matched size is shown but nothing can be normalized.
+- **Product search** ranks whole-word matches first and, within them, groups with more barcodes (sold by more chains).
+- A cold compare can take about 30 s on the free tier; the UI shows a progress state with elapsed time.
+
+### Other data quality notes (observed against the live API, Nov 2026)
+- **Prices are often borrowed**: `/basket/total` returns `fallback: "name"` or `"chain"`. They are labelled in the UI and returned as `priceSource` / `unreliableItemCount`; `PRICEIL_FALLBACK_PENALTY` (default 3% of the line total) is added to the score only.
+- `/basket/compare` only counts exact-barcode matches, so it can rank a store lower than its per-item breakdown (which includes fallbacks) deserves; only the top candidates are re-priced (pre-ranked with the same estimated-cost terms).
+- Many groups are a single barcode, so a very specific product can be missing in most stores.
+- **Duplicate branches**: the feed lists some branches under two store ids (all Carrefour, Shufersal "יוניברס", "BE אריאל"; 96 records), often with prices only on the older one. Results keep one per chain + branch name + city (`onePerBranch`), preferring the copy that has prices.
+- **Mixed pack sizes in a group**: some groups mix sizes (Coca-Cola group 14758: 0.5 l bottles and a 12-pack). A group gets a size only when its members agree or its name states one (`groupSize()`); the startup size backfill only touches single-barcode products, and migration `005_real_data_repairs.sql` cleared sizes stored before this fix.
+- **Unnamed chains**: `7290700100008` is shown as "חצי חינם"; `7290455000004` is ח. כהן סוכנות מזון ומשקאות (Netivot/Sderot, identified from the StoreNext EDI directory) and shown as "ח. כהן".
+- **Stores with no known location** (86 of 1968 physical branches, Nov 2026: no address, no city, no usable postcode and nothing in the name, e.g. "BE אוסישקין"): **kept**, never dropped and never given made-up coordinates.
+  - Database (migration `006_unlocated_stores.sql`): `lat`/`lng` NULL and `loc_precision = 'unknown'`; CHECK constraints make a half-located row impossible (both coordinates NULL together, exactly when the precision is `unknown`). A partial index serves the per-chain lookup.
+  - Queries: `near()` (radius search, map, `/stores/near`) never returns them and is typed as returning located stores only (`LocatedStoreInfo`); `unlocatedOfChains()` returns them with `location: null, distanceKm: null`. The engine scores a store with no distance on price + reliability penalty only.
+  - Comparison: only when the request sets `preferences.includeUnlocated` (the "לכלול גם סניפים שמיקומם לא ידוע" checkbox on the Location page). Only stores of chains with a branch inside the radius are considered, at most `MAX_UNLOCATED_STORES` (3) are priced, after the regular candidate search and with their own call budget. They come back in a separate `unlocatedOptions` list (schema `UnlocatedOptionSchema`: `distanceKm: null`, `store.location: null`, `locationPrecision: 'unknown'`), ranked among themselves by price only and never mixed into `options` or the map; they do not affect `notFoundNearby` or the full-basket counts. `meta.unlocatedStores` reports requested / candidates / checked / complete.
+- **Position audit**: `pnpm --filter @grocery/api audit:positions` (`--json` for the full report; exit code 1 when there are outliers). Each city LABEL is judged as a group: the median position of its stores, candidate places from the official name, known places and the official street list (parent-municipality evidence). A label that may mean something else (ambiguous, not an official locality, or a group whose consensus is far from the official place) is resolved to the street-supported locality containing the group, e.g. "רמות" → ירושלים by the streets צונדק / דרך החורש, instead of the Golan moshav רמות. A single store with a confident official label is never explained away. Nov 2026: 1882 stores, 0 outliers, 3 resolved through context (Ramot), 2 unverifiable (מיתרים, תל ציון: no official centre).
+- A stale `lastUpdateDate` alone does not mean a branch is closed (35 such Mahsanei HaShuk branches still have live prices).
+- **No promotions or loyalty clubs**: promotions are always empty and `/v1/clubs` is `[]`. The UI shows "המחירים אינם כוללים מבצעים או הטבות מועדון" and never shows promo/club savings (`meta.promotionsIncluded=false`). The promo engine and its tests are unchanged and still used by the mock provider.
+- Item prices carry no update timestamp, so staleness is not flagged.
+
+### Tests
+Contract tests replay a few responses recorded from the real API (`apps/api/src/providers/priceil/fixtures`, re-record with `node apps/api/scripts/record-priceil-fixtures.mjs`) through a fake `fetch`: nothing touches the network. An optional live smoke test runs with `PRICEIL_LIVE=1 pnpm --filter @grocery/api test` (about 4 requests); an optional UI check with `PRICEIL_UI=1 pnpm test:e2e priceil-live` against a running `PRICE_PROVIDER=priceil` stack.
+
+## Adding the mobile app later
+`apps/mobile/README.md` has the plan. In short: create an Expo app in `apps/mobile`, depend on `@grocery/shared` (Zod schemas/types) and reuse the framework-free `apps/web/src/lib/api-client.ts`, with a token store backed by `expo-secure-store`. No backend changes.
+
+## Database, geo search and product search (SQLite)
+
+- **Database**: one SQLite file (`DATABASE_PATH`, default `./data/grocery.db`; `:memory:` for throw-away runs) via better-sqlite3 + Kysely. WAL and foreign keys are on. Migrations (`apps/api/migrations/*.sql`) run on boot, each in a transaction. JSON (`users.preferences`, `baskets.items`) is TEXT guarded by `json_valid()`. The product-redirect lookup is a recursive CTE.
+- **Nearby stores**: `stores(lat, lng)` is indexed. `KyselyStoreRepository.near()` prefilters with a bounding box (handles the antimeridian and poles), computes exact haversine distances in code, drops stores beyond the radius, sorts by distance. `DistanceProvider` is unchanged.
+- **Product search**: `products.search_text` (niqqud stripped, final letters folded ך→כ ם→מ ן→נ ף→פ ץ→צ, quotes removed) is indexed in an FTS5 table with the `trigram` tokenizer, kept in sync by triggers. Terms of ≥3 characters use FTS5 (substring/prefix); 1–2 character terms use `LIKE`. A 6–14 digit query is an exact barcode match.
+- **Cache**: `REDIS_URL` set → Redis (`rediss://` for TLS); otherwise an in-memory LRU with the same interface and TTLs (not shared between processes, lost on restart).
+
+### Switching back to Postgres later (what would change)
+All SQL access is behind the repositories (`repos/*.ts`, `catalog/kysely-registry.ts`) and `db/`, so the change is contained:
+1. `db/database.ts`: use Kysely's `PostgresDialect` + `pg` instead of better-sqlite3; `db/migrate.ts` must run through Kysely instead of the raw handle.
+2. `migrations/`: port the DDL: `TEXT` timestamps → `timestamptz`, `INTEGER 0/1` booleans → `boolean`, JSON `TEXT` → `jsonb`, `COLLATE NOCASE` email → `citext` or a lower() unique index.
+3. `db/schema.ts` + the mappers (`is_weighted === 1`, `JSON.parse(items)`, ISO-string timestamps) follow the new column types.
+4. `kysely-registry.ts` `search()` is the only SQLite-specific query (FTS5 `MATCH`): replace it with `pg_trgm` (`search_text ILIKE` + a GIN trigram index) and drop the FTS table and triggers.
+5. `stores.ts` `near()` can stay as is (bounding box + haversine), or use PostGIS `ST_DWithin` for scale.
+6. `accounts.ts` already treats SQLite and Postgres unique-violation codes; the recursive CTE, `ON CONFLICT` upserts and transactions are portable as written.
+7. Docker/CI: add a Postgres service and run the same suites with it.
+
+## Testing
+
+| Suite | Command | Needs |
+|---|---|---|
+| Engine unit tests (promos, overlap, minPurchase bases, club, missing, scoring, perf) | `pnpm test` | nothing |
+| SQLite: migrations/WAL, accounts, store geo search, registry identity, Hebrew FTS search, LRU cache | `pnpm test` | nothing (real SQLite, `:memory:` or a temp file per test) |
+| Compare-endpoint integration + performance (MockPriceProvider on SQLite) | `pnpm test` | nothing |
+| **Redis** cache path (TTL, read-through, negative cache, date revival, failure not cached) | `REDIS_URL=… pnpm --filter @grocery/api test:integration` | Redis (skipped when `REDIS_URL` is unset) |
+| **Playwright end-to-end** (search → basket → location → compare → store detail, empty + error states) | `pnpm test:e2e` | Chromium (`playwright install chromium`) |
+
+Redis tests use unique key prefixes and delete them afterwards. CI (`.github/workflows/ci.yml`) runs: typecheck, all tests (with a Redis service), production build + boot check, Playwright, and a job that builds both Dockerfiles, checks `/v1/health` and that data survives a container restart.
+
+## Deploying
+
+**Single container** (SQLite file on a volume; Redis optional):
+```bash
+docker build -f apps/api/Dockerfile -t grocery-api .
+docker run -p 4000:4000 -v grocery-data:/data -e NODE_ENV=production -e JWT_SECRET=<long random> -e CORS_ORIGINS=https://your-web-origin grocery-api
+# optional shared cache: add -e REDIS_URL=rediss://default:PASSWORD@HOST:PORT
+```
+SQLite is a single-writer file: run **one** API instance per database file (the LRU cache is per-instance too). Without a container: `pnpm --filter @grocery/api build && NODE_ENV=production DATABASE_PATH=./data/grocery.db … pnpm --filter @grocery/api start`.
+
+## Known limitations / next steps
+- The Docker files and `docker compose` have not been executed on the authoring machine (no Docker available); CI builds them. The production bundle was verified by running `dist/main.js` with plain Node against a production-only `npm install`.
+- Nominatim is for development only (usage policy); use `GEOCODER=google` in production.
+- The promo optimiser is exact only within its bounds; adversarial baskets (dozens of lines all coupled by overlapping promos) return `optimal: false` with a greedy-completed answer.
+- Registry duplicates need a human decision: `merge()` exists, but there is no admin UI yet.
