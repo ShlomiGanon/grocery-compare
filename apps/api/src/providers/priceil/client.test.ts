@@ -347,6 +347,20 @@ describe('PriceIlClient: prioritized queue', () => {
     for (let i = 20; i < sent.length; i++) expect(sent[i] - sent[i - 20]).toBeGreaterThanOrEqual(60_000);
   });
 
+  it('tokens are spent when requests are sent: with slow responses, never more than the limit sent in any window', async () => {
+    const sentAt: number[] = [];
+    const fake = fakePriceIl([() => ({ json: envelope(1) })]);
+    const fetchImpl = (async (input: any, init: any) => {
+      sentAt.push(Date.now());
+      await new Promise((r) => setTimeout(r, 120)); // each answer takes a while: requests wait for a slot after the window moved on
+      return fake.fetchImpl(input, init);
+    }) as typeof fetch;
+    const client = new PriceIlClient({ baseUrl: 'https://api.priceil.dev', timeoutMs: 5000, maxRetries: 0, fetchImpl, maxConcurrent: 2, rateLimit: 4, rateWindowMs: 300 });
+    await Promise.all(Array.from({ length: 14 }, (_, i) => client.get('/x' + i, { urgency: i % 2 ? backgroundUrgency() : userUrgency() })));
+    expect(sentAt).toHaveLength(14);
+    for (let i = 4; i < sentAt.length; i++) expect(sentAt[i] - sentAt[i - 4]).toBeGreaterThanOrEqual(295);
+  });
+
   it('background work never takes the last connection slot: a user request is not stuck behind slow background calls', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
