@@ -1,5 +1,6 @@
 // Framework-free API client: no Next.js / DOM imports, so it can be reused from Expo.
-import { validateCompareResponse } from '@grocery/shared';
+// the response validator (and Zod with it) is loaded on demand, only when a comparison answers: it stays out of every page's first load
+const loadValidator = () => import('@grocery/shared').then((m) => m.validateCompareResponse);
 import type {
   AuthTokenResponse,
   ClubsResponse,
@@ -131,7 +132,7 @@ export function createApiClient(opts: ApiClientOptions) {
     geocode: (text: string) => authed<GeocodeResponse>('GET', `/geocode?${q({ q: text })}`, undefined, GEOCODE_TIMEOUT_MS),
     compare: async (req: CompareRequestInput): Promise<CompareResponse> => {
       const raw = await authed<unknown>('POST', '/baskets/compare', req, await compareTimeout());
-      const check = validateCompareResponse(raw);
+      const check = (await loadValidator())(raw);
       if (!check.ok) {
         // English-only log for developers; the user gets a Hebrew error with a retry button (see the results page)
         console.error('compare response does not match the expected schema', check.problems);
@@ -172,6 +173,7 @@ export function createApiClient(opts: ApiClientOptions) {
           clearTimeout(timer);
           return await client.compare(req);
         }
+        const validateCompareResponse = await loadValidator();
         const decoder = new TextDecoder();
         let buf = '';
         const valid = (data: unknown) => {
