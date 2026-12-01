@@ -18,6 +18,7 @@ import { StoreSync } from './sync/store-sync';
 import { PriceFetcher } from './prices/fetcher';
 import { PriceCacheRepository } from './prices/price-cache';
 import { loadPopularBaskets, PriceRefresher } from './prices/refresher';
+import { loadClubRegistry } from './clubs/catalog';
 import { resolve } from 'node:path';
 
 // optional repo-root .env (variables already set in the environment win)
@@ -88,6 +89,7 @@ async function main() {
       : null;
   const app = await buildApp({
     env, data, stores, distance: straightLineDistance, accounts, geocoder, prices,
+    clubRegistry: loadClubRegistry(resolve(env.CLUBS_FILE), log),
     refresher: refresher ? { status: async () => ({ ...(await refresher.status()), queuedRequests: priceIlClient?.queued ?? 0 }) } : undefined,
     storeSync: basket ? { status: () => holder.sync?.status() ?? { ready: false, storeCount: 0, geocoding: null }, prioritize: (ids) => holder.sync?.prioritize(ids) } : undefined,
   });

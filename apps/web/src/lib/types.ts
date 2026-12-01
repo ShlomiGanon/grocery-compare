@@ -14,9 +14,10 @@ export type {
   AppliedPromo,
   SettingsResponse,
   UnlocatedOption,
+  ClubsResponse,
+  ChainClub,
 } from '@grocery/shared';
 
 import type { Club, GeocodeResult, Product } from '@grocery/shared';
-export type ClubsResponse = { items: Club[] };
 export type GeocodeResponse = { items: GeocodeResult[] };
 export type ProductSearchResponse = { items: Product[] };

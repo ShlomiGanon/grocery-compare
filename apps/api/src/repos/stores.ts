@@ -24,6 +24,8 @@ export interface StoreRepository {
   /** delete every state entry whose key starts with `prefix` */
   clearStatePrefix(prefix: string): Promise<void>;
   count(): Promise<number>;
+  /** chains that have at least one store, most stores first */
+  chainsWithStores(): Promise<Array<{ id: string; nameHe: string; stores: number }>>;
   /** set a store's location directly (e.g. a manual override) */
   setLocation(storeId: string, lat: number, lng: number, precision: 'address' | 'city' | 'manual'): Promise<void>;
   /** an address geocode arrived: move every store with that address key (unless it has exact/manual coordinates) */
@@ -240,6 +242,18 @@ export class KyselyStoreRepository implements StoreRepository {
 
   async clearStatePrefix(prefix: string) {
     await this.db.deleteFrom('sync_state').where(sql<boolean>`substr(key, 1, ${prefix.length}) = ${prefix}`).execute();
+  }
+
+  async chainsWithStores() {
+    const rows = await this.db
+      .selectFrom('chains')
+      .innerJoin('stores', 'stores.chain_id', 'chains.id')
+      .select(['chains.id', 'chains.name_he', (eb) => eb.fn.countAll<number>().as('n')])
+      .groupBy(['chains.id', 'chains.name_he'])
+      .orderBy('n', 'desc')
+      .orderBy('chains.id')
+      .execute();
+    return rows.map((r) => ({ id: r.id, nameHe: r.name_he, stores: Number(r.n) }));
   }
 
   async count() {

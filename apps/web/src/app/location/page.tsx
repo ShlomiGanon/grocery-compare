@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAppState } from '@/lib/state';
 import { errorText } from '@/lib/errors';
-import type { Club, GeocodeResult, SettingsResponse } from '@/lib/types';
+import type { ClubsResponse, GeocodeResult, SettingsResponse } from '@/lib/types';
 
 export default function LocationPage() {
   const { api, basket, location, radiusKm, clubs, distanceWeight, includeUnlocated, borrowedPriceRatio, update } = useAppState();
@@ -14,13 +14,15 @@ export default function LocationPage() {
   const [options, setOptions] = useState<GeocodeResult[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [allClubs, setAllClubs] = useState<Club[]>([]);
+  // which clubs can be chosen, and which chains have no club data (docs/CLUBS_DATA.md); null while loading
+  const [clubsInfo, setClubsInfo] = useState<ClubsResponse | null>(null);
+  const [clubsFailed, setClubsFailed] = useState(false);
   // defaults and allowed ranges come from the server's configuration (.env): never hard-coded here
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
   const [settingsFailed, setSettingsFailed] = useState(false);
 
   useEffect(() => {
-    api.clubs().then((r) => setAllClubs(r.items)).catch(() => setAllClubs([]));
+    api.clubs().then(setClubsInfo).catch(() => setClubsFailed(true));
     api.settings().then(setSettings).catch(() => setSettingsFailed(true));
   }, [api]);
 
@@ -68,6 +70,14 @@ export default function LocationPage() {
       setBusy(false);
     }
   }
+
+  // a club saved earlier that can no longer be chosen (its chain has no club data in this mode) is dropped, not kept invisibly
+  useEffect(() => {
+    if (!clubsInfo) return;
+    const valid = clubs.filter((id) => clubsInfo.items.some((c) => c.id === id));
+    if (valid.length !== clubs.length) update({ clubs: valid });
+  }, [clubsInfo, clubs, update]);
+  const chainsWithoutData = clubsInfo?.chains.filter((c) => !c.clubData) ?? [];
 
   function toggleClub(id: string) {
     update({ clubs: clubs.includes(id) ? clubs.filter((c) => c !== id) : [...clubs, id] });
@@ -131,17 +141,39 @@ export default function LocationPage() {
 
       <div className="card">
         <h2>מועדוני לקוחות</h2>
-        {allClubs.length === 0 ? (
-          <p className="muted" data-testid="no-clubs-note">מחירי מועדון ומבצעים אינם זמינים ממקור הנתונים הנוכחי, ולכן לא ייכללו בחישוב.</p>
+        {clubsFailed ? (
+          <p className="muted" data-testid="clubs-failed">לא ניתן לטעון כרגע את נתוני המועדונים, ולכן ההשוואה תחושב בלי הנחות מועדון.</p>
+        ) : !clubsInfo ? (
+          <p className="muted">טוען מועדונים…</p>
+        ) : clubsInfo.items.length === 0 ? (
+          // no chain has club data in this mode (real prices today): one sentence, never an empty list
+          <p className="muted" data-testid="no-clubs-note">למקור המחירים הנוכחי אין נתוני מועדון לקוחות לאף רשת, ולכן המחירים מוצגים בלי הנחות מועדון.</p>
         ) : (
           <>
+            {clubsInfo.demo && (
+              <p className="notice" data-testid="clubs-demo-note">
+                נתוני דמו: המועדונים והמבצעים כאן הם נתוני הדגמה, לא מחירים אמיתיים.
+              </p>
+            )}
             <p className="muted">מחירי מועדון יחושבו רק עבור מועדונים שסימנתם.</p>
-            {allClubs.map((c) => (
-            <label key={c.id} className="row" style={{ padding: '4px 0' }}>
-              <input type="checkbox" checked={clubs.includes(c.id)} onChange={() => toggleClub(c.id)} />
-              {c.nameHe}
-            </label>
+            {clubsInfo.items.map((c) => (
+              <label key={c.id} className="row" style={{ padding: '4px 0' }}>
+                <input type="checkbox" checked={clubs.includes(c.id)} onChange={() => toggleClub(c.id)} />
+                {c.nameHe}
+              </label>
             ))}
+            {chainsWithoutData.length > 0 && (
+              <ul className="list" data-testid="no-club-data-chains" style={{ marginTop: 4 }}>
+                {chainsWithoutData.map((c) => (
+                  <li key={c.chainId}>
+                    <label className="row muted">
+                      <input type="checkbox" disabled aria-describedby={`no-club-${c.chainId}`} />
+                      {c.chainName} — <span id={`no-club-${c.chainId}`}>אין נתוני מועדון לרשת זו</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
           </>
         )}
       </div>

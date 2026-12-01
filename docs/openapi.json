@@ -318,6 +318,7 @@
     },
     "/v1/clubs": {
       "get": {
+        "summary": "Loyalty clubs a user can choose (only of chains with club data), every chain with its club-data flag, and whether this is demo data",
         "tags": [
           "catalog"
         ],
@@ -351,10 +352,38 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "chains": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "chainId": {
+                            "type": "string"
+                          },
+                          "chainName": {
+                            "type": "string"
+                          },
+                          "clubData": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "chainId",
+                          "chainName",
+                          "clubData"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "demo": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "items"
+                    "items",
+                    "chains",
+                    "demo"
                   ],
                   "additionalProperties": false
                 }
@@ -1639,6 +1668,46 @@
                         "borrowedPriceRatio": {
                           "type": "number",
                           "default": 0
+                        },
+                        "clubs": {
+                          "type": "object",
+                          "properties": {
+                            "demo": {
+                              "type": "boolean"
+                            },
+                            "chains": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "chainId": {
+                                    "type": "string"
+                                  },
+                                  "chainName": {
+                                    "type": "string"
+                                  },
+                                  "clubData": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "chainId",
+                                  "chainName",
+                                  "clubData"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "demo",
+                            "chains"
+                          ],
+                          "additionalProperties": false,
+                          "default": {
+                            "demo": false,
+                            "chains": []
+                          }
                         },
                         "sourceCalls": {
                           "type": "object",
