@@ -13,19 +13,37 @@ Screenshots of every page before the improvements: [docs/screenshots/v0](docs/sc
 
 ## Status
 
-Current version: **v0.6.0 (Phase 6)**: the interface is restyled per the design brief (Apple's Human Interface Guidelines
-translated to an RTL web app), in light and dark mode. Each store row shows its chain's identity (two brand colours from
-`data/chains.json`; no chain logos, see Design system), the cheapest full basket is labelled "הכי זול", stores with missing items
-appear on the map as hollow grey pins, and location and clubs can be changed in bottom sheets on the results page. Since v0.4.0 the
-results can be ordered cheapest (default), nearest or balanced; each store card says
-how it compares with the cheapest total and the nearest store; stores that lack some items are listed after every full basket,
-marked and with a partial total; and once a comparison has been made, changing a setting updates the results without another tap.
-Loyalty clubs follow the data (Phase 3); real prices come from a price cache kept warm in the background (Phase 2). See the Phase log below.
+Current version: **v0.7.0 (Phase 7)**: the home page is the comparison. A returning user with a saved location sees results with
+no tap; a new user gets one card with two equal ways to give a location (the device location, asked for only on that tap, or an
+address) and a sample basket, and the comparison starts as soon as a location exists. The bar names the area with a one-tap
+"שינוי", and the last 3 places are kept. Preferences are saved on the server and follow the account to other devices; logging in
+merges the device's anonymous data into the account instead of dropping it. Setting a location pre-warms that area's prices.
+Since v0.6.0 the interface follows the design brief (Apple's Human Interface Guidelines translated to an RTL web app) in light and
+dark mode, with each chain's two brand colours (no chain logos, see Design system). Results can be ordered cheapest (default),
+nearest or balanced; stores that lack some items are listed after every full basket; a changed setting updates the results by
+itself. Loyalty clubs follow the data (Phase 3); real prices come from a price cache kept warm in the background (Phase 2). See the
+Phase log below.
+
+## Journeys
+
+Taps from opening the app to results on screen, demo data, phone size; counted by `apps/e2e/scripts/taps.spec.ts` (a tap = a
+pointer press, including a tap into a text field; typing is not counted). The browser's own location-permission prompt is outside
+the page and listed separately. Same script, same API, production builds of v0.6.0 (before) and v0.7.0 (after).
+
+| Journey | v0.6.0 | v0.7.0 |
+|---|---|---|
+| New user → first results, device location | 5 (+1 browser prompt): tap the search field, add a product, "המשך למיקום והעדפות", "השתמשו במיקום שלי", "השוואת חנויות" | **1** (+1 browser prompt): "השתמש במיקום שלי" (sample basket already in) |
+| New user → first results, address | not measured (the script drives the device-location path of v0.6.0) | **2**: tap the address field, "חיפוש" (a single match is taken at once) |
+| Returning user → results | 1: the home page was the basket, "תוצאות" | **0**: results on the home page, compared again only when older than 15 min |
+
+The v0.6.0 new-user count is the least the old flow allows, with a one-product basket; v0.7.0 starts with a sample
+basket (4 products on demo data; 5 curated staples on real data). Acceptance (Phase 7): returning 0 taps, new user ≤ 3: met, and checked by the script.
 
 ## Architecture
 
 - **Web app:** Next.js 15 (15.5.29, App Router) + React 19, TypeScript; port **3000**; folder `apps/web`. Every page is a client
-  component; state (basket, location, preferences, last result) is kept in the browser's `localStorage`. Map: Leaflet + OpenStreetMap tiles.
+  component; state (basket, location, preferences, last result) is kept in the browser's `localStorage`; the preferences (with the last
+  and recent places) are also saved on the server per account (`/me/preferences`). Map: Leaflet + OpenStreetMap tiles.
   With real prices the results page reads the comparison as a stream and shows stores as they arrive.
 - **API:** Node.js ≥ 20, Fastify 5, Zod validation, OpenAPI docs at `/docs`; port **4000**; folder `apps/api`.
 - **Shared schemas:** `packages/shared` (Zod request/response schemas and types used by both sides).
@@ -126,31 +144,42 @@ docker compose up --build
 
 ### 3. Using the app
 
-1. **Build your basket** (main page, "בנו את הסל"): search for products by name or barcode, add them, and set the quantities
-   (weighed products are in kg). You can save a basket and load it later.
-2. **Location and preferences** ("מיקום והעדפות"): press "📍 השתמשו במיקום שלי", or search for an address or a city.
-   Choose the search radius and how much distance matters compared to price ("המחיר הנמוך ביותר" ↔ "הכי קרוב"; this slider
-   orders the results only in the "משוקלל" mode).
-   Two optional settings (real prices):
-   - "לכלול גם סניפים שמיקומם לא ידוע": also check branches whose address is unknown in the source. They are listed
-     separately under the main results, ranked by price only, marked "מיקום לא ידוע · אין נתוני מרחק", and not shown on the map.
-   - "מחירים חריגים מסניף אחר": how strict the app is with prices copied from another branch of the chain (for example a
-     case price shown for one bottle). The slider's range comes from the server settings.
-3. **Results** ("תוצאות"): the stores near you that carry **every** item in the basket first, on a list and a map, ordered by
-   the mode you pick at the top:
+The home page is the comparison (Phase 7).
+
+1. **First visit:** one card asks where to look, with two equal options: "השתמש במיקום שלי" (the browser asks for the location
+   only when you tap it, never on page load) or an address / city field. A sample basket of everyday products is already filled
+   in, and the comparison starts the moment a location exists. The default radius is 5 km.
+2. **Returning:** with a saved location the comparison runs by itself when the app opens (a result younger than 15 minutes for
+   the same settings is shown as it is). The bar shows the area ("תל אביב-יפו · 5 ק״מ") with **"שינוי"**, which opens the location
+   sheet: device location, address search, the **last 3 places** (one tap switches back) and the radius.
+3. **Results:** the stores near you that carry **every** item in the basket first, on a list and a map, ordered by the mode you
+   pick at the top:
    - **הכי זול** (default): the lowest basket total first; equal totals go by distance.
    - **הכי קרוב**: the nearest store first; equal distances go by total.
-   - **משוקלל**: total plus the cost of the trip, weighted by the distance slider of the Location page.
+   - **משוקלל**: total plus the cost of the trip, weighted by the distance slider in "העדפות".
 
    Each card has one line comparing it with the others, e.g. "+₪12 מהזול ביותר · +3 ק״מ מהקרוב ביותר".
    Stores that lack some items come **after** every full basket, in their own group, marked "N מתוך M מוצרים לא זמינים"; their
    total ("סכום חלקי") covers the available items only and is never ranked against a full basket (server setting
    `SHOW_PARTIAL_STORES`, default on). Open a store to see the price of each item.
-   - The "השוואת חנויות" button starts the first comparison. After that, changing the basket, place, radius, clubs or mode
-     updates the results by itself; the old results stay on screen, dimmed, until the new ones arrive. "רענון" compares again.
+   - Changing the basket, place, radius, clubs or mode updates the results by itself; the old results stay on screen, dimmed,
+     until the new ones arrive. "רענון" compares again.
    - If no store nearby has the whole basket, the page names the items that block it. Enlarge the radius or remove those items.
    - "מיקום משוער" means the store's exact address is not known, so it is placed at its town centre.
-4. **Account** ("חשבון") is optional: you can use everything without signing up; an account syncs saved baskets between devices.
+4. **Basket** ("סל", `/basket`): search for products by name or barcode, add them, set the quantities (weighed products are in
+   kg); save a basket and load it later. Any change makes the basket yours (it is no longer the sample).
+5. **Preferences** ("העדפות", `/location`): location and radius, loyalty clubs, how much distance matters compared to price
+   (orders the results only in "משוקלל"), and two optional settings for real prices:
+   - "לכלול גם סניפים שמיקומם לא ידוע": also check branches whose address is unknown in the source. They are listed
+     separately under the main results, ranked by price only, marked "מיקום לא ידוע · אין נתוני מרחק", and not shown on the map.
+   - "מחירים חריגים מסניף אחר": how strict the app is with prices copied from another branch of the chain (for example a
+     case price shown for one bottle). The slider's range comes from the server settings.
+6. **Account** ("חשבון") is optional. Preferences (ranking mode, radius, clubs, last and recent places, the other settings) are
+   saved to the server automatically, also for anonymous use. Signing in shows your email, the same preferences in grouped lists,
+   and "התנתקות" (logout) at the end. Logging in on a device that was used without an account **merges** that device's data into
+   the account: the account's values win where both have one, the device fills what the account lacks, recent places are joined,
+   and the device's saved baskets are kept (an identical basket is not duplicated; a same-named one is renamed "… (2)"). Logging
+   out keeps the basket on the device and removes the account's places from it.
 
 ### 4. Tests
 
@@ -170,6 +199,7 @@ Browser checks (not part of `pnpm test`; they need a demo API and a web build ru
 node apps/e2e/scripts/axe.mjs --web <web url>       # axe-core on every page, light and dark, sheets open
 node apps/e2e/scripts/visual.mjs --web <web url>    # the docs/screenshots/v0.6 captures
 node apps/e2e/scripts/fps.mjs --web <web url>       # animation frame rate on a 4x CPU-throttled phone viewport
+cd apps/e2e && TAPS_WEB=<web url> npx playwright test --config scripts/taps.config.ts   # taps per journey (README, Journeys)
 ```
 
 On a machine with little free memory (Chromium + the Next.js dev server can crash with `0xC0000142`), run them against a
@@ -281,6 +311,53 @@ Real-data first comparisons are limited to 3 areas and UI comparisons to 2 runs 
 is indicative only. Map tiles are not timed. The v0.1.0 column was dropped from this table; it is in the git history of this file.
 
 Command: `pnpm measure -- --demo --api <api url> --web <web url>` (or `--real`).
+
+### v0.7.0 (Phase 7): before / after home = results
+
+Measured 2026-12-02 on demo data with the same script, the same API (in-memory database, demo data, v0.7.0 code) and production web
+builds of v0.6.0 (before) and v0.7.0 (after), one after the other. The script finds the routes of either UI (v0.7.0: the basket is
+`/basket`, the results are `/`). API rows are within 3 ms of each other and omitted.
+
+| Action (p50 / p95) | v0.6.0 — demo | **v0.7.0 — demo** |
+|---|---|---|
+| Add product to basket (tap → line shown) | 58 / 85 ms | 58 / 65 ms |
+| Remove product (tap → line gone) | 43 / 58 ms | 44 / 59 ms |
+| Set location with GPS (tap → selected) | 69 / 173 ms | 64 / 164 ms |
+| Change radius → results shown | 571 / 720 ms ‡ | 546 / 587 ms ‡ |
+| Toggle a loyalty club → results shown | 595 / 640 ms ‡ | 575 / 585 ms ‡ |
+| Compare again (tap "רענון" → results) | 89 / 301 ms | 79 / 234 ms |
+| Switch ranking mode → re-ranked results | 497 / 517 ms ‡ | 502 / 524 ms ‡ |
+| Page load basket (`/` → `/basket`) (LCP) | 64 / 84 ms | 64 / 84 ms |
+| Page load `/location` (LCP) | 104 / 116 ms | 108 / 120 ms |
+| Page load results, saved result (`/results` → `/`) (LCP) | 172 / 180 ms | 172 / 264 ms § |
+| Page load `/store/0` (LCP) | 164 / 244 ms | 160 / 288 ms § |
+| Page load `/account` (LCP) | 64 / 96 ms | 68 / 76 ms |
+
+‡ includes the 400 ms auto-refresh debounce. Requests per action are unchanged in both builds: every comparison action sends
+1 compare request and 0 price-source requests (demo data). § p50 unchanged; the p95 is one slower load out of 10 (the home page now
+also reads the preferences and, for a returning user, checks the result's age); not investigated further.
+
+New requests outside the actions: on startup `GET /me/preferences` (once), after a change `PUT /me/preferences` (800 ms after the
+last change, one per burst), on setting a location `POST /areas/prepare` (once), for a new user `GET /baskets/sample` (once).
+
+**Pre-warm on real data** (2026-12-02, PriceIL free plan, healthy; a copy of the real database with an **empty** price cache, so
+every area is cold; the same 3-product basket, radius 3 km; the background refresh running). Each area: the first comparison at
+once (as the app does when a location is set), then again after 60 s. "Pending" = stores in range not priced yet when the
+comparison answered (both comparisons stop at the 15 s budget).
+
+| Area | Pre-warm | `/areas/prepare` | 1st comparison: priced / pending | After 60 s: pending |
+|---|---|---|---|---|
+| Kfar Saba | no | – | 0 / 10 | 9 |
+| Rishon LeZion | no | – | 3 / 7 | 5 |
+| Ra'anana | yes | 33 ms, "רעננה", 66 jobs queued | 2 / 8 | 5 |
+| Holon | yes | 74 ms, "חולון", 80 jobs queued | 3 / 7 | 6 |
+
+**No measurable effect** in this test: the areas differ more among themselves than with and without pre-warm, and two areas each
+cannot show a small difference. The reason is structural rather than noise: in the new flow the first comparison starts the moment
+the location is set, and its own price requests outrank the pre-warm queue (by design), so pre-warm can only add what the
+comparison does not ask for itself (the popular products, and stores after the time budget). On the free plan the source answers
+about 18 breakdowns a minute, which bounds a cold area either way (BACKLOG, Phase 2). Pre-warm should matter where there is time
+between setting a location and comparing (e.g. typing an address, or a returning user's next visit); that was not measured.
 
 ### v0.6.0 (Phase 6): before / after the restyle
 
@@ -431,8 +508,11 @@ route 122–129 kB (+149 kB Leaflet on Results).
 | Product search (name / barcode) | Working | 10 results per query |
 | Basket, quantities, weighed items | Working | stored in the browser |
 | Saved baskets | Working | per account (anonymous accounts included) |
-| Location: GPS or address search | Working | Nominatim by default |
-| Ranking modes | Working | cheapest (default, distance breaks ties) / nearest / balanced (price + travel cost); full-basket stores always first; deterministic order; the mode is kept on the device (server-side in Phase 7) |
+| Location: GPS or address search | Working | Nominatim by default; the browser prompt only on the "השתמש במיקום שלי" tap; a single address match is taken at once |
+| Home = results, onboarding | Working | saved location: results with no tap; new user: one card (device location / address) and a sample basket (curated staples) |
+| Location bar, recent places | Working | the area name (from the nearest stores) and radius, one-tap "שינוי"; the last 3 places |
+| Area pre-warm | Working (real prices) | setting a location queues the area's prices at background priority (`POST /v1/areas/prepare`); no measurable effect on the first comparison on the free plan (Performance, v0.7.0) |
+| Ranking modes | Working | cheapest (default, distance breaks ties) / nearest / balanced (price + travel cost); full-basket stores always first; deterministic order; saved with the preferences |
 | Partial baskets | Working | stores lacking some items listed after every full basket, marked "N מתוך M מוצרים לא זמינים", partial total never ranked as full (`SHOW_PARTIAL_STORES`) |
 | Comparison line per store | Working | vs. the cheapest total and the nearest store; over the same items when a store is partial |
 | Loyalty clubs | Working (demo data only) | one rule for both modes: a club changes a price only at a chain with club data, only for members. Demo mode: 3 demo clubs, labelled as demo data. Real prices: no chain has club data (PriceIL supplies none), explained on the Location and results pages; no estimated discounts |
@@ -442,9 +522,9 @@ route 122–129 kB (+149 kB Leaflet on Results).
 | Location / clubs bottom sheets | Working | on the results page; the results follow the change by themselves |
 | Dark mode | Working | follows the system setting (`prefers-color-scheme`) |
 | Store detail (per item) | Working | |
-| Account: register / login | Working | no logout button, no logged-in indicator |
+| Account: register / login / logout | Working | signed-in email, editable preferences, logout; login merges the device's anonymous data into the account |
 | Error messages | Working | Hebrew text for every error code, generic Hebrew fallback ([docs/ERROR_CODES.md](docs/ERROR_CODES.md)) |
-| Preferences sync across devices | **Not working** | saved to the server, never read back |
+| Preferences sync across devices | Working | read on startup and after login, written 800 ms after a change (`GET/PUT /me/preferences`) |
 | Auto-refresh when settings change | Working | after the first comparison: 400 ms debounce, one request per burst, none for an unchanged request, a newer comparison cancels an older one (stream included); old results dimmed meanwhile |
 | Timeouts / partial results | Working | answers as soon as every store resolved; 8 s per PriceIL request, 15 s ceiling per comparison, failing stores retried in the background; client waits budget + 5 s; partial-results banner; skeleton loaders |
 | Price cache + background refresh | Working (real prices) | per (store, product) in SQLite, 6 h stale-while-revalidate; refresh by user value (compared baskets, then data/popular-baskets.json) |
@@ -511,9 +591,12 @@ Errors use `{ "error": { "code", "message" } }` with a stable code; the list and
 | `GET /stores/near`, `GET /geocode?q=` | – | stores in a radius; address → coordinates |
 | `POST /baskets/compare` | – | basket + location + radius + preferences → ranked single-store options in `preferences.rankingMode` (full baskets first, then stores with `complete: false` and `missingItems`; each with `relative` and `comparisonLine`); `partial` + `pending` when the time budget runs out; `meta.clubs` = `clubData` per chain in range |
 | `GET /compare/stream?q=` | – | the same comparison as Server-Sent Events: `progress` events (cached stores at once, then more), then `done` or `error`; `q` = the request as base64url JSON |
-| `POST /auth/anonymous`, `/auth/register`, `/auth/login` | – / Bearer | anonymous start; register (upgrades the anonymous account); login |
+| `POST /areas/prepare` | – | a location was set: `{ area, prewarm: { enabled, queued } }`; the area name is the town of the nearest stores (≤ 15 km); with real prices the area's prices are queued at pre-warm priority (behind a running comparison, ahead of the planned refresh; the same area at most every 10 min) |
+| `GET /baskets/sample` | – | a new user's starter basket: the staples of `data/popular-baskets.json` by barcode, searches as a fallback |
+| `POST /auth/anonymous`, `/auth/register`, `/auth/login` | – / Bearer | anonymous start; register (upgrades the anonymous account); login — with the device's anonymous token it **merges** that account's preferences and baskets into the logged-in one (account wins on conflict, anonymous fills gaps) and removes it; the answer says what was merged (`merged`) |
+| `GET /me` | Bearer | the account of the token: `{ id, email, isAnonymous }` |
 | `GET/POST /baskets`, `GET/PUT/DELETE /baskets/:id` | Bearer | saved baskets |
-| `GET/PUT /me/preferences` | Bearer | saved preferences |
+| `GET/PUT /me/preferences` | Bearer | preferences: clubs, ranking mode, distance weight, unlocated stores, borrowed-price ratio, radius, `lastLocation`, `recentLocations` (≤ 3); `savedAt` set by the server |
 
 ## Phase log
 
@@ -526,4 +609,5 @@ Errors use `{ "error": { "code", "message" } }` with a stable code; the list and
 | 2026-12-01 | 3 | feature/03-clubs-real-data | v0.3.0 | Research: PriceIL supplies no club or promotion data for any of its 31 chains (docs/CLUBS_DATA.md); data/clubs.json lists them all with has_club_data: false, no estimated discount rules. One applyClubPricing() for demo and real modes; meta.clubs and /v1/clubs report club data per chain (RESULT_VERSION 7). The club selector shows only chains with club data, explains the rest, and never shows an empty list; demo clubs labelled as demo data. TECHNICAL.md PriceIL section rewritten for the price cache flow |
 | 2026-12-01 | 4 | feature/04-ranking-ux | v0.4.0 | Ranking modes cheapest (default) / nearest / balanced with a deterministic order; a comparison line per store (vs. the cheapest total and the nearest store); stores with missing items listed after every full basket, marked, with a partial total (SHOW_PARTIAL_STORES); auto-refresh after the first comparison (400 ms debounce, one request per burst, newer cancels older, old results dimmed). Requests per action unchanged (1 compare; same price-source requests in every mode, tested); real-data timings measured during a PriceIL outage (re-measured healthy in Phase 5) |
 | 2026-12-01 | 5 | feature/05 (design brief) | v0.5.0 | Design brief docs/DESIGN_BRIEF.md from Apple's HIG (spacing, type scale, colour tokens with contrast checks, components, motion, touch targets; HIG values cited, motion numbers marked as project choices); README Design system section. v0.3.0 and v0.4.0 real-data timings re-measured with PriceIL healthy (cold cache, partial at the 15 s budget on the free plan). No application code changes |
+| 2026-12-02 | 7 | feature/07-onboarding-account | v0.7.0 | Home = results: a saved location compares with no tap (a result younger than 15 min is shown as it is); a new user gets one card with two equal options (device location, asked only on the tap; address) and a sample basket of curated staples, and the comparison starts as soon as a location exists. Location bar with the area name (from the nearest stores) and a one-tap "שינוי" (location sheet); last 3 places. Preferences (ranking mode, radius, last/recent places and the rest) read from the server on startup and after login, written 800 ms after a change. Login merges the anonymous account (account wins on conflict, anonymous fills gaps, recent places joined, baskets kept; tested). Account page: email, editable preferences, logout as a destructive row. Area pre-warm queued at background priority when a location is set; no measurable effect on a first comparison on the free plan. Taps: new user 5 → 1 (+ browser prompt), returning 1 → 0. Demo timings within noise, requests per action unchanged; axe 0 violations including the onboarding card. `.gitattributes` (LF) |
 | 2026-12-02 | 6 | feature/06-visual-identity | v0.6.0 | Chain registry data/chains.json (37 chains by id; names, aliases, major flag, two brand colours per chain, all pairs ≥ 4.5:1) and matchChain(), tested over every chain and store name in grocery.db. docs/BRAND_ASSETS.md: official logo sources and terms of the major chains; none grants permission, so no logo is used (generic cart icon; backlog). Every screen restyled per docs/DESIGN_BRIEF.md in light and dark: large-title navigation bar, grouped inset lists, segmented control, location and clubs bottom sheets, pill buttons, store rows with the chain's two-colour stripe and tint, "הכי זול" as text with a check icon, hollow grey map pins for partial stores. CSS-first motion (no animation library) with reduced-motion fallbacks. axe 0 violations on every page (v0.5.0: 1–2 on /results); 60 fps when scrolling, re-ranking smoother than v0.5.0 but below 60 fps on a 4× throttled phone; page loads within noise except the /location LCP (+32 ms, a later LCP element; content on screen sooner). First-load JS +10 kB on /results |
