@@ -82,6 +82,12 @@ in the README (Performance, Journeys, Accessibility) and the git history.
 - Time limits: 8 s per price-source request and 15 s per comparison, with partial results instead of a 40–60 s wait.
 - Stable error codes, shown in Hebrew; client timeouts; skeleton loaders; the measurement script; screenshots of the first version.
 
+## Before the improvement plan
+
+The real-data validation pass of 2026-11-17 (store placement, city codes, chain names, pack sizes; work stopped mid-step) is kept as
+it was written: [docs/history/worklog-2026-11-17.md](docs/history/worklog-2026-11-17.md). Its state is historical; v0.0.0 below is
+the first version in git.
+
 ## 0.0.0 — 2026-12-01 (Phase 0: baseline)
 
 - The existing application imported into git, unchanged, with a README, an environment example and the system audit
