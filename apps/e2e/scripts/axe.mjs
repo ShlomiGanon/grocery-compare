@@ -5,12 +5,13 @@
  *
  *   node apps/e2e/scripts/axe.mjs [--web http://localhost:3000] [--json out.json]
  *
- * Needs a running API (PRICE_PROVIDER=mock) and web build, as for measure.mjs. Pages that open a bottom sheet are scanned with the
- * sheet open as well (from v0.6.0; skipped when the page has no such button).
+ * Needs a running API (PRICE_PROVIDER=mock) and web build, as for measure.mjs. The screens and sheet states are scripts/states.mjs
+ * (from v0.8.0; the e2e suite tests/accessibility.spec.ts runs the same scan in CI).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { arg, basketPath, buildState, launch, newContext } from './ui-setup.mjs';
+import { STATES, openState } from './states.mjs';
 
 const WEB = arg('web', 'http://localhost:3000').replace(/\/$/, '');
 const JSON_OUT = arg('json', null);
@@ -25,17 +26,8 @@ async function scan(page) {
   }, TAGS);
 }
 
-// v0.7: the home page is the results and the basket is /basket; '/results' redirects to '/'
+// every screen and sheet state (scripts/states.mjs, shared with targets.mjs and the e2e accessibility suite); v0.7+ routes
 const BASKET = await basketPath(WEB);
-const PAGES = [
-  { name: `${BASKET} (basket)`, path: BASKET },
-  { name: '/location', path: '/location' },
-  { name: '/results', path: '/results', ready: '[data-testid=option-card]' },
-  { name: '/results + location sheet', path: '/results', ready: '[data-testid=option-card]', sheet: 'open-location-sheet' },
-  { name: '/results + clubs sheet', path: '/results', ready: '[data-testid=option-card]', sheet: 'open-clubs-sheet' },
-  { name: '/store/0', path: '/store/0', ready: '[data-testid=item-row]' },
-  { name: '/account', path: '/account' },
-];
 
 const browser = await launch();
 const out = {};
@@ -52,19 +44,9 @@ for (const scheme of ['light', 'dark']) {
   const ctx = await newContext(browser, { size: 'mobile', scheme, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   await buildState(page, WEB);
-  for (const p of PAGES) {
-    await page.goto(WEB + p.path, { waitUntil: 'load' });
-    if (p.ready) await page.waitForSelector(p.ready, { timeout: 30_000 });
-    // the results map draws its markers when the browser is idle (from v0.6.0): scan it with its markers
-    if (p.path === '/results') await page.waitForSelector('.leaflet-marker-icon', { timeout: 10_000 });
-    if (p.sheet) {
-      const opener = page.getByTestId(p.sheet);
-      if ((await opener.count()) === 0) continue;
-      await opener.click();
-      await page.waitForSelector('dialog[open]');
-    }
-    await page.waitForTimeout(300);
-    out[`${scheme} ${p.name}`] = await scan(page);
+  for (const st of STATES) {
+    await openState(page, WEB, st);
+    out[`${scheme} ${st.name}`] = await scan(page);
   }
   await ctx.close();
 }
