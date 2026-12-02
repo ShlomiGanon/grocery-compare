@@ -49,6 +49,8 @@ interface Persisted {
   lastRequestKey?: string | null;
   /** RESULT_VERSION the saved `last` was produced under */
   lastVersion?: number;
+  /** fingerprint() of the saved `last` as it was saved (written by persist, read once on load) */
+  lastFingerprint?: string | null;
 }
 
 const DEFAULTS: Persisted = { basket: [], location: null, radiusKm: 5, clubs: [], distanceWeight: 0.5, includeUnlocated: false, borrowedPriceRatio: null, rankingMode: 'cheapest', recentLocations: [], sampleBasket: false, last: null, lastRequestKey: null, lastVersion: RESULT_VERSION };
@@ -71,6 +73,30 @@ export function preferencesOf(s: Persisted): UserPreferences {
 export const PREFS_SAVE_MS = 800;
 const KEY = 'gc_state_v1';
 const TOKEN_KEY = 'gc_token';
+
+/**
+ * Fingerprint of a saved result (FNV-1a, 32 bit, over its JSON). Every result in the state passed the response schema when it
+ * arrived (api-client), and the fingerprint is saved with it: on the next page load a result whose JSON still has that fingerprint,
+ * saved by this RESULT_VERSION, is the very result that was checked, and is shown without loading the validator (Zod, ~76 kB) and
+ * checking it again. Anything else (another version, an edited or damaged entry) is checked in full and dropped if it fails, as before.
+ * Phase 9: that download and check sat on the critical path of the results and store pages, which render nothing until hydrated.
+ * It guards against accident, not against someone editing their own storage (who gains nothing from it).
+ */
+export function fingerprint(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return `${s.length.toString(36)}.${(h >>> 0).toString(36)}`;
+}
+/** the fingerprint of each result object, computed once (the state is saved after every change) */
+const fingerprints = new WeakMap<object, string>();
+const fingerprintOf = (last: CompareResponse) => {
+  let f = fingerprints.get(last);
+  if (!f) fingerprints.set(last, (f = fingerprint(JSON.stringify(last))));
+  return f;
+};
 
 const tokenStore: TokenStore = {
   get() {
@@ -156,7 +182,9 @@ async function readPersisted(raw: string): Promise<{ state: Persisted; discarded
   try {
     const saved = { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Persisted>) };
     let discardedLast = false;
-    if (saved.last) {
+    if (saved.last && saved.lastVersion === RESULT_VERSION && saved.lastFingerprint === fingerprint(JSON.stringify(saved.last))) {
+      fingerprints.set(saved.last, saved.lastFingerprint); // the very result that was checked on arrival
+    } else if (saved.last) {
       const { validateCompareResponse } = await import('@grocery/shared');
       const check = validateCompareResponse(saved.last);
       if (saved.lastVersion !== RESULT_VERSION || !check.ok) {
@@ -211,7 +239,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const persist = useCallback((s: Persisted) => {
     try {
-      const raw = JSON.stringify(s);
+      const raw = JSON.stringify({ ...s, lastFingerprint: s.last ? fingerprintOf(s.last) : null });
       if (raw === lastWritten.current) return;
       lastWritten.current = raw;
       localStorage.setItem(KEY, raw);
