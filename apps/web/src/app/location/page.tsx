@@ -54,6 +54,7 @@ export default function LocationPage() {
           value={distanceWeight}
           onChange={(e) => update({ distanceWeight: Number(e.target.value) })}
           aria-label="משקל מחיר מול מרחק"
+          aria-valuetext={`${Math.round((1 - distanceWeight) * 100)}% מחיר, ${Math.round(distanceWeight * 100)}% מרחק`}
         />
         <div className="row spread muted">
           <span>המחיר הנמוך ביותר</span>
@@ -100,6 +101,7 @@ export default function LocationPage() {
               value={ratioShown ?? ratioRange.max}
               onChange={(e) => update({ borrowedPriceRatio: Number(e.target.value) })}
               aria-label="סף מחיר חריג מסניף אחר"
+              aria-valuetext={ratioShown === null ? 'כבוי' : `פי ${ratioShown}`}
               data-testid="ratio-slider"
             />
             <div className="row spread muted">

@@ -50,6 +50,10 @@
   --elevated-fill: #e5e5ea;
   --radius: 12px;
   --bar-height: 52px;
+  /* the selected segment's edge: 3:1 against the track in both modes (WCAG 1.4.11; the white-on-grey fill alone is 1.2:1) */
+  --segment-edge: #5e5e63;
+  /* the edge of a text field: 3:1 against the card and the page in both modes (WCAG 1.4.11; the grey fill alone is 1.2:1) */
+  --field-edge: #808086;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -70,6 +74,8 @@
     --elevated-background: #1c1c1e;
     --elevated-secondary: #2c2c2e;
     --elevated-fill: #3a3a3c;
+    --segment-edge: #aeaeb2;
+    --field-edge: #8e8e93;
   }
 }
 
@@ -84,9 +90,15 @@ body {
 }
 a { color: var(--tint); }
 :focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* inside a box that clips (store cards, sheets, the map) the ring is drawn inside the control, so it is never cut off */
+.store-row :focus-visible, dialog.sheet :focus-visible, .map :focus-visible { outline-offset: -2px; }
+/* a heading that receives focus from the skip link shows no ring (it is not a control) */
+[tabindex='-1']:focus { outline: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip-link { position: absolute; inset-inline-start: 16px; top: -100px; z-index: 2000; background: var(--secondary-background); padding: 12px 16px; border-radius: var(--radius); }
 .skip-link:focus { top: 8px; }
+/* a skip target lands under the sticky bar (with the location row on the home page), not behind it */
+#results-list { scroll-margin-top: 120px; }
 
 /* ---------- navigation bar with large title (brief: Components) ---------- */
 .topbar {
@@ -98,7 +110,8 @@ a { color: var(--tint); }
   transition: border-color var(--duration-fast) var(--ease-enter), background-color var(--duration-fast) var(--ease-enter);
 }
 .topbar.scrolled { background: var(--secondary-background); border-bottom-color: var(--separator); }
-.topbar-row { display: flex; align-items: center; gap: 8px; min-height: var(--bar-height); }
+/* large text (200 %): the links wrap onto a second row instead of pushing the page sideways; at normal sizes it is one row */
+.topbar-row { display: flex; align-items: center; gap: 0 8px; min-height: var(--bar-height); flex-wrap: wrap; }
 /* home page: where the results are compared from, with a one-tap change (opens the location sheet) */
 .location-bar { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-bottom: 4px; font: var(--text-subheadline); }
 .location-bar > .icon { color: var(--secondary-label); }
@@ -111,7 +124,7 @@ a { color: var(--tint); }
   opacity: 0; transition: opacity var(--duration-fast) var(--ease-enter);
 }
 .topbar.scrolled .bar-title { opacity: 1; }
-.topbar nav { display: flex; gap: 0; flex: none; margin-inline-end: -10px; }
+.topbar nav { display: flex; flex-wrap: wrap; gap: 0; flex: 0 1 auto; min-width: 0; margin-inline-end: -10px; margin-inline-start: auto; }
 .topbar nav a {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 8px;
   font: var(--text-subheadline); text-decoration: none; color: var(--tint); border-radius: 999px;
@@ -170,11 +183,14 @@ label > input[type='text'], label > input[type='email'], label > input[type='pas
 input[type='text'], input[type='email'], input[type='password'], input[type='search'] {
   width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 10px;
   font: var(--text-body); font-size: max(1rem, 16px); background: var(--tertiary-fill); color: var(--label);
+  box-shadow: inset 0 0 0 1px var(--field-edge);
 }
 input::placeholder { color: var(--secondary-label); opacity: 1; }
 input[type='range'] { width: 100%; min-height: 44px; accent-color: var(--tint); }
 input[type='checkbox'] { width: 22px; height: 22px; accent-color: var(--tint); flex: none; margin: 0; }
 .check-row { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+/* in a card the whole row is the tap target, edge to edge, not only the box and its text (brief: lists) */
+.card .check-row { margin-inline: -16px; padding-inline: 16px; }
 
 /* ---------- buttons (pill; brief: Buttons) ---------- */
 button, .btn {
@@ -240,7 +256,7 @@ details summary { cursor: pointer; color: var(--tint); font: var(--text-subheadl
   flex: 1 1 0; min-width: 0; min-height: 44px; padding: 6px 8px; border-radius: 8px;
   background: transparent; color: var(--label); font: var(--text-subheadline); font-weight: 500;
 }
-.segmented button[aria-checked='true'] { background: var(--segment-selected); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
+.segmented button[aria-checked='true'] { background: var(--segment-selected); font-weight: 600; box-shadow: inset 0 0 0 1px var(--segment-edge), 0 1px 3px rgb(0 0 0 / 0.12); }
 .segmented button:not(:disabled):active { background: transparent; }
 
 /* ---------- results ---------- */
@@ -268,15 +284,24 @@ details summary { cursor: pointer; color: var(--tint); font: var(--text-subheadl
 .chain-icon img { width: 28px; height: 28px; object-fit: contain; }
 .chain-name { color: var(--brand-name-light, var(--label)); }
 @media (prefers-color-scheme: dark) { .chain-name { color: var(--brand-name-dark, var(--label)); } }
-.store-title { font: var(--text-headline); }
+.store-title { font: var(--text-headline); margin: 0; }
+.store-list { list-style: none; margin: 0; padding: 0; }
 .store-title .store-branch { font-weight: 400; }
 .total-col { text-align: end; flex: none; }
 .store-badges { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
 .disclosure { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: 8px 0 -16px; margin-inline: -20px -16px; padding-inline: 20px 16px; border-top: 0.5px solid var(--separator); text-decoration: none; color: var(--tint); font: var(--text-body); }
 .partial-group { margin-top: 32px; }
 .map { height: 280px; border-radius: var(--radius); overflow: hidden; margin-bottom: 24px; background: var(--tertiary-fill); }
-.leaflet-container .leaflet-control-attribution { color: #3c3c43; background: rgb(255 255 255 / 0.85); }
-.leaflet-container .leaflet-control-attribution a { color: #0b5cad; text-decoration: underline; }
+/* map attribution (OpenStreetMap licence; it stays): the tiles are light in both appearances, so fixed light colours on an opaque
+   white, 12 px semibold — #1D1D1F 16.8:1, link #0B5CAD 6.6:1 (was #3C3C43 on 85 % white over the tiles, an axe contrast finding).
+   The link row is 44 px high: a touch target, not a 14 px line. */
+.leaflet-container .leaflet-control-attribution {
+  display: flex; align-items: center; min-height: 44px; padding: 0 10px; margin: 0;
+  font: 600 12px/1.2 var(--font-text); color: #1d1d1f; background: #ffffff; border-start-start-radius: 10px;
+}
+.leaflet-container .leaflet-control-attribution a { color: #0b5cad; text-decoration: underline; display: inline-flex; align-items: center; min-height: 44px; }
+/* zoom buttons: 44 × 44 (Leaflet draws 30 × 30; leaflet.css loads after this file, hence the longer selector) */
+.map.leaflet-container .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; font-size: 22px; }
 .pin {
   width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
   font: 700 13px/1 var(--font-text); background: var(--tint); color: var(--on-tint);

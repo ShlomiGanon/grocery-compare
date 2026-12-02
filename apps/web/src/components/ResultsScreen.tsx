@@ -5,11 +5,14 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { AlertTriangle, ChevronRight, RefreshCw, ShoppingBasket, Users } from 'lucide-react';
 import type { CompareOption, CompareResponse, RankingMode } from '@/lib/types';
-import { dateTime, km, money, storeAddress, useAppState } from '@/lib/state';
+import { dateTime, km, storeAddress, useAppState } from '@/lib/state';
+import { fixed2 } from '@/lib/format';
+import { Money, Speakable } from '@/components/Money';
 import { LargeTitle } from '@/components/AppBar';
 import { Sheet } from '@/components/Sheet';
 import { ClubSettings, OnboardingCard } from '@/components/Settings';
 import { StoreRow } from '@/components/StoreRow';
+import { Segmented } from '@/components/Segmented';
 import { useFlip } from '@/lib/motion';
 
 /** the ranking modes, in the order of the segmented control */
@@ -22,13 +25,7 @@ const MODES: Array<{ id: RankingMode; label: string; hint: string }> = [
 function RankingModeControl({ mode, onChange }: { mode: RankingMode; onChange: (m: RankingMode) => void }) {
   return (
     <div>
-      <div className="segmented" role="radiogroup" aria-label="סדר התוצאות" data-testid="ranking-mode">
-        {MODES.map((m) => (
-          <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} onClick={() => onChange(m.id)} data-mode={m.id}>
-            {m.label}
-          </button>
-        ))}
-      </div>
+      <Segmented options={MODES} value={mode} onChange={onChange} label="סדר התוצאות" testId="ranking-mode" />
       <p className="muted" style={{ marginTop: 0 }}>{MODES.find((m) => m.id === mode)?.hint}</p>
     </div>
   );
@@ -48,24 +45,27 @@ function LiveResults({ live, order, onSort }: { live: CompareResponse; order: st
         <span className="muted">{rows.length} חנויות עד עכשיו — הרשימה מתעדכנת</span>
         {!sorted && <button className="small" onClick={onSort}>מיון לפי הדירוג</button>}
       </div>
-      {rows.map((o, i) => (
-        <StoreRow
-          key={o.store.id}
-          store={o.store}
-          rank={o.rank}
-          rankLabel={`דירוג נוכחי ${o.rank}`}
-          testId="live-card"
-          index={i}
-          total={o.finalTotal}
-          where={
-            <>
-              {storeAddress(o.store)}
-              {o.store.locationPrecision === 'city' ? <> · <span className="badge">מיקום משוער</span></> : <> · {km(o.distanceKm)}</>}
-              {!o.complete && <> · <span className="badge warn">{o.missingItems.length} מתוך {o.basketItemCount} מוצרים לא זמינים</span></>}
-            </>
-          }
-        />
-      ))}
+      <ol className="store-list" aria-label="חנויות שנמצאו עד עכשיו">
+        {rows.map((o, i) => (
+          <li key={o.store.id}>
+            <StoreRow
+              store={o.store}
+              rank={o.rank}
+              rankLabel="דירוג נוכחי"
+              testId="live-card"
+              index={i}
+              total={o.finalTotal}
+              where={
+                <>
+                  {storeAddress(o.store)}
+                  {o.store.locationPrecision === 'city' ? <> · <span className="badge">מיקום משוער</span></> : <> · {km(o.distanceKm)}</>}
+                  {!o.complete && <> · <span className="badge warn">{o.missingItems.length} מתוך {o.basketItemCount} מוצרים לא זמינים</span></>}
+                </>
+              }
+            />
+          </li>
+        ))}
+      </ol>
       <div className="card skeleton-card" aria-hidden="true">
         <div className="skeleton skeleton-line" style={{ width: '60%' }} />
         <div className="skeleton skeleton-line" style={{ width: '40%' }} />
@@ -105,7 +105,6 @@ function OptionCard({ o, idx, index, cheapest }: { o: CompareOption; idx: number
       store={o.store}
       rank={o.rank}
       testId={partial ? 'partial-card' : 'option-card'}
-      flipKey={o.store.id}
       index={index}
       total={o.finalTotal}
       partial={partial}
@@ -118,7 +117,7 @@ function OptionCard({ o, idx, index, cheapest }: { o: CompareOption; idx: number
       }
     >
       {/* the store next to the others: vs. the cheapest total and the nearest store */}
-      <p className="comparison-line tabular" data-testid="comparison-line">{o.comparisonLine}</p>
+      <p className="comparison-line tabular" data-testid="comparison-line"><Speakable text={o.comparisonLine} /></p>
 
       {(partial || o.savings > 0 || o.clubSavings > 0 || o.unreliableItemCount > 0 || o.staleItemCount > 0) && (
         <div className="store-badges">
@@ -127,8 +126,8 @@ function OptionCard({ o, idx, index, cheapest }: { o: CompareOption; idx: number
               {o.missingItems.length} מתוך {o.basketItemCount} מוצרים לא זמינים
             </span>
           )}
-          {o.savings > 0 && <span className="badge ok">חיסכון {money(o.savings)}</span>}
-          {o.clubSavings > 0 && <span className="badge club">מועדון {money(o.clubSavings)}</span>}
+          {o.savings > 0 && <span className="badge ok">חיסכון <Money value={o.savings} /></span>}
+          {o.clubSavings > 0 && <span className="badge club">מועדון <Money value={o.clubSavings} /></span>}
           {o.unreliableItemCount > 0 && (
             <span className="badge warn" data-testid="unreliable-badge">{o.unreliableItemCount} מחירים פחות אמינים</span>
           )}
@@ -139,42 +138,53 @@ function OptionCard({ o, idx, index, cheapest }: { o: CompareOption; idx: number
       )}
       {partial && <p className="muted" style={{ margin: '0 0 8px' }}>לא זמינים כאן: {o.missingItems.map((m) => m.nameHe).join(', ')}</p>}
 
-      <p style={{ margin: '4px 0 0', font: 'var(--text-subheadline)' }}>{o.explanation}</p>
+      <p style={{ margin: '4px 0 0', font: 'var(--text-subheadline)' }}><Speakable text={o.explanation} /></p>
 
       <details>
-        <summary>פירוט הציון</summary>
+        <summary>
+          <span>
+            פירוט הציון<span className="sr-only"> — {o.store.chainName} {o.store.name}</span>
+          </span>
+        </summary>
         <table className="kv">
           <tbody>
-            <tr><td>{partial ? 'סכום חלקי (רק המוצרים הזמינים)' : 'סה״כ לתשלום'}</td><td className="num">{money(o.scoreBreakdown.finalTotal)}</td></tr>
+            <tr><td>{partial ? 'סכום חלקי (רק המוצרים הזמינים)' : 'סה״כ לתשלום'}</td><td><Money value={o.scoreBreakdown.finalTotal} /></td></tr>
             <tr>
               <td>{o.store.locationPrecision === 'city' ? 'עלות נסיעה (מרחק משוער בתוך העיר)' : `עלות נסיעה (${km(o.scoreBreakdown.roundTripKm)} הלוך-חזור)`}</td>
-              <td className="num">{money(o.scoreBreakdown.distanceCost)}</td>
+              <td><Money value={o.scoreBreakdown.distanceCost} /></td>
             </tr>
             {o.scoreBreakdown.reliabilityPenalty > 0 && (
-              <tr><td>קנס מחירים פחות אמינים</td><td className="num">{money(o.scoreBreakdown.reliabilityPenalty)}</td></tr>
+              <tr><td>קנס מחירים פחות אמינים</td><td><Money value={o.scoreBreakdown.reliabilityPenalty} /></td></tr>
             )}
-            <tr><td><strong>ציון (נמוך = טוב)</strong></td><td className="num"><strong>{o.score.toFixed(2)}</strong></td></tr>
+            <tr><td><strong>ציון (נמוך = טוב)</strong></td><td className="num"><strong>{fixed2(o.score)}</strong></td></tr>
           </tbody>
         </table>
       </details>
 
       <Link href={`/store/${idx}`} className="disclosure">
-        פירוט מוצר-מוצר
+        <span>
+          פירוט מוצר-מוצר<span className="sr-only"> — {o.store.chainName} {o.store.name}</span>
+        </span>
         <ChevronRight className="icon dir" aria-hidden="true" />
       </Link>
     </StoreRow>
   );
 }
 
-/** a list of option cards that slides rows to their new places when the ranking changes (FLIP, spring) */
-function OptionList({ options, indexOf, cheapestIds }: { options: CompareOption[]; indexOf: (o: CompareOption) => number; cheapestIds: Set<string> }) {
-  const ref = useFlip<HTMLDivElement>([options.map((o) => o.store.id).join()]);
+/**
+ * a list of option cards (an <ol>: a screen reader says "list, 5 items" and each card has its own heading) that slides rows to
+ * their new places when the ranking changes (FLIP, spring)
+ */
+function OptionList({ options, indexOf, cheapestIds, label }: { options: CompareOption[]; indexOf: (o: CompareOption) => number; cheapestIds: Set<string>; label: string }) {
+  const ref = useFlip<HTMLOListElement>([options.map((o) => o.store.id).join()]);
   return (
-    <div ref={ref}>
+    <ol ref={ref} className="store-list" aria-label={label}>
       {options.map((o, i) => (
-        <OptionCard key={o.store.id} o={o} idx={indexOf(o)} index={i} cheapest={cheapestIds.has(o.store.id)} />
+        <li key={o.store.id} data-flip-key={o.store.id}>
+          <OptionCard o={o} idx={indexOf(o)} index={i} cheapest={cheapestIds.has(o.store.id)} />
+        </li>
       ))}
-    </div>
+    </ol>
   );
 }
 
@@ -214,6 +224,32 @@ export default function ResultsScreen() {
 
   const retry = () => runCompare({ force: true });
 
+  // one polite live region, always in the DOM (a region added together with its text is often not announced): "updating" when a
+  // comparison starts (the auto-refresh after a settings change included), then what came out of it
+  const [announce, setAnnounce] = useState('');
+  const announced = useRef(false);
+  useEffect(() => {
+    if (loading) {
+      announced.current = true;
+      setAnnounce(last ? 'מעדכנים את התוצאות…' : 'משווים מחירים בין חנויות…');
+      return;
+    }
+    if (!announced.current) return; // a result already on screen when the page opened is not news
+    announced.current = false;
+    if (error || !last) return setAnnounce(''); // an error has its own alert
+    const full = last.options.filter((o) => o.complete);
+    const best = full.length ? full.reduce((a, b) => (b.finalTotal < a.finalTotal ? b : a)) : null;
+    setAnnounce(
+      best
+        ? `התוצאות עודכנו: ${full.length} חנויות עם כל הסל. הזולה: ${best.store.chainName} ${best.store.name}, ${fixed2(best.finalTotal)} שקלים.`
+        : last.options.length
+          ? `התוצאות עודכנו: אין חנות עם כל הסל; ${last.options.length} חנויות עם חלק מהסל.`
+          : 'התוצאות עודכנו: לא נמצאו חנויות.',
+    );
+    // only the start and the end of a comparison are announced
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading]);
+
   // a new user (no location, no basket, nothing compared yet) starts with a sample basket, so the first comparison needs no typing
   const sampleAsked = useRef(false);
   const newUser = hydrated && !location && !last && basket.length === 0 && recentLocations.length === 0;
@@ -238,6 +274,21 @@ export default function ResultsScreen() {
     runCompare({ force: !fresh });
   }, [hydrated, location, basket.length, last, runCompare]);
 
+  // the onboarding card goes away once it gives a location, and the focused control (its button or field) goes with it: focus
+  // moves to the page title, so the keyboard and the screen reader carry on from the top of the results, not from <body>
+  const onboarding = useRef(false);
+  if (hydrated && !location) onboarding.current = true;
+  useEffect(() => {
+    if (!location || !onboarding.current) return;
+    onboarding.current = false;
+    const a = document.activeElement;
+    if (a && a !== document.body && a.isConnected) return;
+    const h = document.querySelector<HTMLElement>('main h1');
+    if (!h) return;
+    h.tabIndex = -1;
+    h.focus();
+  }, [location]);
+
   const meta = last?.meta;
   const nothingYet = !!meta && meta.storesLoading && last!.options.length === 0;
 
@@ -259,6 +310,7 @@ export default function ResultsScreen() {
 
   return (
     <>
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="results-announcer">{announce}</div>
       <div className="title-row">
         <LargeTitle text="השוואת סל">השוואת סל</LargeTitle>
         {location && (
@@ -286,14 +338,15 @@ export default function ResultsScreen() {
         </div>
       )}
       <Sheet open={sheet === 'clubs'} onClose={() => setSheet(null)} title="מועדוני לקוחות" testId="clubs-sheet">
-        <ClubSettings />
+        <ClubSettings inSheet />
       </Sheet>
 
       {location && <RankingModeControl mode={rankingMode} onChange={(m) => update({ rankingMode: m })} />}
 
       {loading && (
         <div data-testid="progress">
-          <p className="muted" role="status" style={{ textAlign: 'center' }}>
+          {/* the announcer above speaks for this line (it changes every second while the timer runs) */}
+          <p className="muted" style={{ textAlign: 'center' }}>
             {last && !streaming
               ? 'מעדכנים את התוצאות לפי ההגדרות החדשות…'
               : elapsed < 6
@@ -463,7 +516,8 @@ export default function ResultsScreen() {
             <>
               {/* the map shows the recommendations: stores that carry the whole basket */}
               {location && <ResultsMap user={location} options={full} partial={partial} />}
-              <OptionList options={full} indexOf={indexOf} cheapestIds={cheapestIds} />
+              <h2 className="sr-only" id="results-list" tabIndex={-1}>חנויות עם כל הסל</h2>
+              <OptionList options={full} indexOf={indexOf} cheapestIds={cheapestIds} label="חנויות עם כל הסל" />
             </>
           )}
 
@@ -474,7 +528,7 @@ export default function ResultsScreen() {
               <p className="muted">
                 בחנויות האלה אין את כל הסל. הסכום של כל אחת הוא רק עבור המוצרים הזמינים בה, ולכן הוא אינו סכום של סל מלא ואינו מושווה לסלים המלאים.
               </p>
-              <OptionList options={partial} indexOf={indexOf} cheapestIds={NO_IDS} />
+              <OptionList options={partial} indexOf={indexOf} cheapestIds={NO_IDS} label="חנויות שחסרים בהן מוצרים" />
             </section>
           )}
 
@@ -497,9 +551,10 @@ export default function ResultsScreen() {
               ) : (
                 <>
                   <p className="muted">מיקום הסניפים האלה לא ידוע, ולכן לא ניתן לחשב מרחק או עלות נסיעה. הם מדורגים ביניהם לפי מחיר בלבד.</p>
+                  <ol className="store-list" aria-label="חנויות ללא מיקום ידוע">
                   {last.unlocatedOptions.map((o, idx) => (
+                    <li key={o.store.id}>
                     <StoreRow
-                      key={o.store.id}
                       store={o.store}
                       rank={o.rank}
                       testId="unlocated-card"
@@ -507,21 +562,25 @@ export default function ResultsScreen() {
                       total={o.finalTotal}
                       where={<>{storeAddress(o.store)} · <span className="badge warn" data-testid="unknown-location">מיקום לא ידוע · אין נתוני מרחק</span></>}
                     >
-                      <p className="comparison-line tabular">{o.comparisonLine}</p>
+                      <p className="comparison-line tabular"><Speakable text={o.comparisonLine} /></p>
                       {(o.savings > 0 || o.unreliableItemCount > 0 || o.staleItemCount > 0) && (
                         <div className="store-badges">
-                          {o.savings > 0 && <span className="badge ok">חיסכון {money(o.savings)}</span>}
+                          {o.savings > 0 && <span className="badge ok">חיסכון <Money value={o.savings} /></span>}
                           {o.unreliableItemCount > 0 && <span className="badge warn">{o.unreliableItemCount} מחירים פחות אמינים</span>}
                           {o.staleItemCount > 0 && <span className="badge warn"><AlertTriangle className="icon" aria-hidden="true" />{o.staleItemCount} מחירים לא מעודכנים</span>}
                         </div>
                       )}
-                      <p style={{ margin: '4px 0 0', font: 'var(--text-subheadline)' }}>{o.explanation}</p>
+                      <p style={{ margin: '4px 0 0', font: 'var(--text-subheadline)' }}><Speakable text={o.explanation} /></p>
                       <Link href={`/store/u${idx}`} className="disclosure">
-                        פירוט מוצר-מוצר
+                        <span>
+                          פירוט מוצר-מוצר<span className="sr-only"> — {o.store.chainName} {o.store.name}</span>
+                        </span>
                         <ChevronRight className="icon dir" aria-hidden="true" />
                       </Link>
                     </StoreRow>
+                    </li>
                   ))}
+                  </ol>
                 </>
               )}
             </section>

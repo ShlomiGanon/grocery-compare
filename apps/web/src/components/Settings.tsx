@@ -195,6 +195,7 @@ export function LocationSettings({ onChosen }: { onChosen?: () => void } = {}) {
           value={radiusKm}
           onChange={(e) => update({ radiusKm: Number(e.target.value) })}
           aria-label="רדיוס חיפוש בק״מ"
+          aria-valuetext={`${radiusKm} ק״מ`}
         />
       </div>
     </>
@@ -204,7 +205,7 @@ export function LocationSettings({ onChosen }: { onChosen?: () => void } = {}) {
 const CLUBS_CACHE_KEY = 'gc_clubs_v1';
 
 /** loyalty clubs: which can be chosen, and which chains have no club data; used on /location and in the clubs sheet */
-export function ClubSettings() {
+export function ClubSettings({ inSheet = false }: { inSheet?: boolean } = {}) {
   const { api, clubs, update } = useAppState();
   // which clubs can be chosen, and which chains have no club data (docs/CLUBS_DATA.md); null while loading
   const [clubsInfo, setClubsInfo] = useState<ClubsResponse | null>(null);
@@ -242,7 +243,8 @@ export function ClubSettings() {
 
   return (
     <div className="card">
-      <h2>מועדוני לקוחות</h2>
+      {/* in the clubs sheet the sheet's own title says it (a screen reader would read the same heading twice) */}
+      {!inSheet && <h2>מועדוני לקוחות</h2>}
       {clubsFailed ? (
         <p className="muted" data-testid="clubs-failed">לא ניתן לטעון כרגע את נתוני המועדונים, ולכן ההשוואה תחושב בלי הנחות מועדון.</p>
       ) : !clubsInfo ? (

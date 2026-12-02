@@ -7,17 +7,45 @@ import { SPRING } from '@/lib/motion';
 /**
  * Bottom sheet (docs/DESIGN_BRIEF.md, Components): a <dialog> opened with showModal(), anchored to the bottom, with a grabber.
  * Closes with Escape (native), a tap on the backdrop, the close button, or a downward drag of the grabber/header. Focus moves into
- * the sheet and returns to the opener (native showModal behaviour); the content scrolls inside the sheet.
+ * the sheet, Tab and Shift+Tab cycle inside it (showModal makes the page inert, but Tab would still leave for the browser's own
+ * controls), and on close focus returns to the control that opened it. Announced as a dialog named by its title.
  */
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
 export function Sheet({ open, onClose, title, children, testId }: { open: boolean; onClose: () => void; title: string; children: ReactNode; testId?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      opener.current = document.activeElement as HTMLElement | null;
+      d.showModal();
+    }
     if (!open && d.open) d.close();
+    if (!open && opener.current) {
+      // back to the opener (the browser does this for showModal too, but not when the opener re-rendered in the meantime)
+      const o = opener.current;
+      opener.current = null;
+      if (o.isConnected) o.focus();
+    }
   }, [open]);
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDialogElement>) => {
+    if (e.key !== 'Tab') return;
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((n) => n.offsetParent !== null || n === document.activeElement);
+    if (items.length === 0) return;
+    const first = items[0]!;
+    const last = items[items.length - 1]!;
+    if (e.shiftKey && (document.activeElement === first || !e.currentTarget.contains(document.activeElement))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
 
   // drag down to close: follows the finger, closes past 25 % of the sheet height (or a fast flick), springs back otherwise
   const drag = useRef<{ y0: number; t0: number; dy: number } | null>(null);
@@ -51,11 +79,15 @@ export function Sheet({ open, onClose, title, children, testId }: { open: boolea
   };
 
   return (
+    // a modal <dialog> takes keys and clicks for itself: Tab is kept inside it (focus trap) and a click on the dialog element is a
+    // click on its backdrop (a mouse/touch shortcut; Escape and the close button are the keyboard equivalents)
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={ref}
       className="sheet"
       aria-labelledby={`${testId ?? 'sheet'}-title`}
       data-testid={testId}
+      onKeyDown={onKeyDown}
       onClose={onClose}
       onCancel={(e) => {
         e.preventDefault();

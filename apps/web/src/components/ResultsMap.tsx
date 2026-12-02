@@ -15,6 +15,13 @@ interface Props {
 type Leaflet = typeof import('leaflet');
 
 /**
+ * Accessibility (Phase 8): the map repeats what the list says (where the full-basket stores are), so it is a picture for the eye and
+ * the mouse only. It sits before the list on screen, so to keep the keyboard and the screen reader on the list it is aria-hidden and
+ * none of its parts is a tab stop (no map focus, markers and zoom buttons tabindex=-1); a one-line text summary takes its place for a
+ * screen reader. The pins are pictures too, numbered with the rank of their row in the list (pins of nearby stores overlap, so as
+ * tap targets they took each other's taps, and their popup only repeated the store's name, which the list already gives). What
+ * stays tappable is 44 px: the zoom buttons and the attribution link.
+ *
  * The map is created once per user position; a new result only replaces the markers (a layer group) and refits the view, so
  * re-ranking or a new comparison does not rebuild the map (that rebuild was the longest frame of a re-rank).
  */
@@ -32,12 +39,14 @@ export default function ResultsMap({ user, options, partial = [] }: Props) {
     idle(async () => {
       const L = (await import('leaflet')).default;
       if (disposed || !el.current) return;
-      const map = L.map(el.current).setView([user.lat, user.lng], 13);
+      const map = L.map(el.current, { keyboard: false }).setView([user.lat, user.lng], 13);
+      // the licence's attribution only (no "Leaflet" prefix link: one link, one 44 px target)
+      map.attributionControl.setPrefix(false);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
+        attribution: '<span lang="en" dir="ltr">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</span>',
         maxZoom: 19,
       }).addTo(map);
-      L.marker([user.lat, user.lng], { icon: pin(L, 'me', '●'), title: 'המיקום שלך' }).addTo(map).bindPopup('המיקום שלך');
+      L.marker([user.lat, user.lng], { icon: pin(L, 'me', '●'), interactive: false, keyboard: false }).addTo(map);
       lib.current = { L, map, layer: L.layerGroup().addTo(map) };
       draw();
     });
@@ -61,23 +70,32 @@ export default function ResultsMap({ user, options, partial = [] }: Props) {
     const { options, partial } = latest.current;
     layer.clearLayers();
     const points: [number, number][] = [[user.lat, user.lng]];
-    const add = (o: CompareOption, cls: string, title: string) => {
+    const add = (o: CompareOption, cls: string) => {
       if (o.distanceKm === null) return; // no known location: never on the map
       const ll: [number, number] = [o.store.location.lat, o.store.location.lng];
       points.push(ll);
-      // partial stores: drawn only (not tappable, not a keyboard stop, under the filled pins); the list below names them
-      const m = L.marker(ll, { icon: pin(L, cls, String(o.rank)), title, zIndexOffset: cls ? -100 : 0, interactive: !cls, keyboard: !cls });
-      if (!cls) m.bindPopup(`${escapeHtml(o.store.chainName)} ${escapeHtml(o.store.name)}`);
-      layer.addLayer(m);
+      // partial stores under the filled pins; the list below names every store
+      layer.addLayer(L.marker(ll, { icon: pin(L, cls, String(o.rank)), zIndexOffset: cls ? -100 : 0, interactive: false, keyboard: false }));
     };
-    for (const o of options) add(o, '', `${o.store.chainName} ${o.store.name}`);
-    for (const o of partial) add(o, 'partial', `${o.store.chainName} ${o.store.name} — חסרים מוצרים`);
+    for (const o of options) add(o, '');
+    for (const o of partial) add(o, 'partial');
     if (points.length > 1) map.fitBounds(L.latLngBounds(points), { padding: [30, 30], animate: false });
+    untab();
   }
+
+  /** nothing inside the (aria-hidden) map is a tab stop */
+  function untab() {
+    el.current?.querySelectorAll('a, button, [tabindex]').forEach((n) => n.setAttribute('tabindex', '-1'));
+  }
+
+  const shown = options.filter((o) => o.distanceKm !== null).length;
 
   return (
     <>
-      <div ref={el} className="map" data-testid="results-map" role="region" aria-label="מפת החנויות" style={partial.length ? { marginBottom: 8 } : undefined} />
+      <p className="sr-only" data-testid="map-summary">
+        מפה: המיקום שלך ו-{shown} החנויות עם כל הסל{partial.length ? `, ועוד ${partial.length} חנויות שחסרים בהן מוצרים` : ''}. פרטי כל חנות ברשימה שאחרי המפה.
+      </p>
+      <div ref={el} className="map" data-testid="results-map" aria-hidden="true" style={partial.length ? { marginBottom: 8 } : undefined} />
       {partial.length > 0 && (
         <p className="muted map-legend" data-testid="map-legend">
           <span className="legend-pin" aria-hidden="true" /> סל מלא · <span className="legend-pin partial" aria-hidden="true" /> חסרים מוצרים
@@ -89,8 +107,4 @@ export default function ResultsMap({ user, options, partial = [] }: Props) {
 
 function pin(L: Leaflet, cls: string, label: string) {
   return L.divIcon({ className: '', html: `<div class="pin ${cls}">${label}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] });
-}
-
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
