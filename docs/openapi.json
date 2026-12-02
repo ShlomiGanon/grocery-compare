@@ -18,6 +18,7 @@
   "paths": {
     "/v1/health": {
       "get": {
+        "summary": "Health: database round trip, store data, price-source rate limit and queue, price-cache freshness, last background refresh. 503 when the database does not answer",
         "tags": [
           "meta"
         ],
@@ -32,16 +33,368 @@
                     "status": {
                       "type": "string",
                       "enum": [
-                        "ok"
-                      ]
+                        "ok",
+                        "degraded",
+                        "error"
+                      ],
+                      "description": "error (HTTP 503): the database does not answer; degraded: up, but store data is still loading or the price source is blocking us"
                     },
                     "provider": {
                       "type": "string"
+                    },
+                    "uptimeSeconds": {
+                      "type": "number"
+                    },
+                    "database": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "latencyMs": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "ok",
+                        "latencyMs"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "stores": {
+                      "type": "object",
+                      "properties": {
+                        "ready": {
+                          "type": "boolean"
+                        },
+                        "count": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "ready",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "priceSource": {
+                      "type": "object",
+                      "properties": {
+                        "limit": {
+                          "type": "number",
+                          "description": "requests allowed per window (client side; the free PriceIL plan allows 20, the client uses 18)"
+                        },
+                        "windowSeconds": {
+                          "type": "number"
+                        },
+                        "available": {
+                          "type": "number",
+                          "description": "requests still free in the current window"
+                        },
+                        "blockedForSeconds": {
+                          "type": "number",
+                          "description": "the source answered 429: nothing is sent for this long (0 = not blocked)"
+                        },
+                        "waiting": {
+                          "type": "number",
+                          "description": "requests waiting for a token or a connection slot"
+                        },
+                        "inFlight": {
+                          "type": "number"
+                        },
+                        "maxInFlight": {
+                          "type": "number"
+                        },
+                        "keyed": {
+                          "type": "boolean",
+                          "description": "an API key is configured (the key itself is never shown)"
+                        }
+                      },
+                      "required": [
+                        "limit",
+                        "windowSeconds",
+                        "available",
+                        "blockedForSeconds",
+                        "waiting",
+                        "inFlight",
+                        "maxInFlight",
+                        "keyed"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "null with demo data (no external price source)"
+                    },
+                    "queue": {
+                      "type": "object",
+                      "properties": {
+                        "depth": {
+                          "type": "number",
+                          "description": "fetch jobs queued or running"
+                        },
+                        "byStatus": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        }
+                      },
+                      "required": [
+                        "depth",
+                        "byStatus"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "cache": {
+                      "type": "object",
+                      "properties": {
+                        "rows": {
+                          "type": "number"
+                        },
+                        "stale": {
+                          "type": "number",
+                          "description": "prices older than PRICE_CACHE_TTL_HOURS (still served, refreshed in the background)"
+                        },
+                        "staleAfterHours": {
+                          "type": "number"
+                        },
+                        "oldest": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "newest": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "rows",
+                        "stale",
+                        "staleAfterHours",
+                        "oldest",
+                        "newest"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "lastRefresh": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "jobs": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "jobs"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "the last plan of the background refresh (null: not run yet, or refresh off)"
                     }
                   },
                   "required": [
                     "status",
-                    "provider"
+                    "provider",
+                    "uptimeSeconds",
+                    "database",
+                    "stores",
+                    "priceSource",
+                    "queue",
+                    "cache",
+                    "lastRefresh"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "degraded",
+                        "error"
+                      ],
+                      "description": "error (HTTP 503): the database does not answer; degraded: up, but store data is still loading or the price source is blocking us"
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "uptimeSeconds": {
+                      "type": "number"
+                    },
+                    "database": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "latencyMs": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "ok",
+                        "latencyMs"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "stores": {
+                      "type": "object",
+                      "properties": {
+                        "ready": {
+                          "type": "boolean"
+                        },
+                        "count": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "ready",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "priceSource": {
+                      "type": "object",
+                      "properties": {
+                        "limit": {
+                          "type": "number",
+                          "description": "requests allowed per window (client side; the free PriceIL plan allows 20, the client uses 18)"
+                        },
+                        "windowSeconds": {
+                          "type": "number"
+                        },
+                        "available": {
+                          "type": "number",
+                          "description": "requests still free in the current window"
+                        },
+                        "blockedForSeconds": {
+                          "type": "number",
+                          "description": "the source answered 429: nothing is sent for this long (0 = not blocked)"
+                        },
+                        "waiting": {
+                          "type": "number",
+                          "description": "requests waiting for a token or a connection slot"
+                        },
+                        "inFlight": {
+                          "type": "number"
+                        },
+                        "maxInFlight": {
+                          "type": "number"
+                        },
+                        "keyed": {
+                          "type": "boolean",
+                          "description": "an API key is configured (the key itself is never shown)"
+                        }
+                      },
+                      "required": [
+                        "limit",
+                        "windowSeconds",
+                        "available",
+                        "blockedForSeconds",
+                        "waiting",
+                        "inFlight",
+                        "maxInFlight",
+                        "keyed"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "null with demo data (no external price source)"
+                    },
+                    "queue": {
+                      "type": "object",
+                      "properties": {
+                        "depth": {
+                          "type": "number",
+                          "description": "fetch jobs queued or running"
+                        },
+                        "byStatus": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        }
+                      },
+                      "required": [
+                        "depth",
+                        "byStatus"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "cache": {
+                      "type": "object",
+                      "properties": {
+                        "rows": {
+                          "type": "number"
+                        },
+                        "stale": {
+                          "type": "number",
+                          "description": "prices older than PRICE_CACHE_TTL_HOURS (still served, refreshed in the background)"
+                        },
+                        "staleAfterHours": {
+                          "type": "number"
+                        },
+                        "oldest": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "newest": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "rows",
+                        "stale",
+                        "staleAfterHours",
+                        "oldest",
+                        "newest"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "lastRefresh": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "jobs": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "jobs"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "the last plan of the background refresh (null: not run yet, or refresh off)"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "provider",
+                    "uptimeSeconds",
+                    "database",
+                    "stores",
+                    "priceSource",
+                    "queue",
+                    "cache",
+                    "lastRefresh"
                   ],
                   "additionalProperties": false
                 }
