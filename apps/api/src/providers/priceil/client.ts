@@ -86,6 +86,17 @@ export class TokenBucket {
     }
   }
 
+  /** requests allowed per window */
+  get limit() {
+    return this.capacity;
+  }
+  get window() {
+    return this.windowMs;
+  }
+  /** how long the server still blocks us after a 429 (0 = not blocked) */
+  get blockedForMs() {
+    return Math.max(0, this.blockedUntil - this.now());
+  }
   /** tokens currently free (for tests / diagnostics) */
   get available() {
     this.prune();
@@ -154,6 +165,10 @@ export class PriorityGate {
 
   get waiting(): number {
     return this.waiters.length;
+  }
+  /** requests sent and not answered yet */
+  get inFlight(): number {
+    return this.active;
   }
 
   private nudge() {
@@ -313,6 +328,20 @@ export class PriceIlClient {
   /** requests waiting for a token (diagnostics, /v1/status) */
   get queued(): number {
     return this.gate.waiting;
+  }
+
+  /** rate-limit and queue state for GET /v1/health: counts and times only (never the key or a URL) */
+  health() {
+    return {
+      limit: this.bucket.limit,
+      windowSeconds: Math.round(this.bucket.window / 1000),
+      available: this.bucket.available,
+      blockedForSeconds: Math.ceil(this.bucket.blockedForMs / 1000),
+      waiting: this.gate.waiting,
+      inFlight: this.gate.inFlight,
+      maxInFlight: this.maxConcurrent,
+      keyed: Boolean(this.o.apiKey),
+    };
   }
 
   /** background callers: wait until `reserve` requests are free in the window (and the server has not blocked us) */

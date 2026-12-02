@@ -39,17 +39,30 @@ export function loggerOptions(opts: { nodeEnv: string; level: string; stream?: W
   };
 }
 
+/** the stable error code of each error response (docs/ERROR_CODES.md), read from the envelope as it is sent */
+const errorCodes = new WeakMap<object, string>();
+const ERROR_CODE = /^\{"error":\{"code":"([A-Z0-9_]{1,40})"/;
+
 /**
- * One line per request: `GET /v1/products/search 200 12ms`, with the query string dropped from the path.
+ * One line per request: `GET /v1/products/search 200 12ms`, with the query string dropped from the path, the duration in ms and,
+ * for an error, its stable code (`POST /v1/baskets/compare 400 3ms VALIDATION_ERROR`, field `code`).
  * A free-text `q` parameter is reported as qLen + qHash only.
  */
 export function registerRequestLogging(app: FastifyInstance) {
+  app.addHook('onSend', async (_req, reply, payload) => {
+    if (reply.statusCode >= 400 && typeof payload === 'string') {
+      const code = ERROR_CODE.exec(payload)?.[1];
+      if (code) errorCodes.set(reply, code);
+    }
+    return payload;
+  });
   app.addHook('onResponse', async (req, reply) => {
     const path = req.url.split('?')[0].replace(/[^\x20-\x7E]/g, '?'); // ASCII only, no query string
     const ms = Math.round(reply.elapsedTime);
     const q = (req.query as { q?: unknown } | undefined)?.q;
     const extra = typeof q === 'string' ? { qLen: [...q].length, qHash: hashText(q) } : {};
     const level = reply.statusCode >= 500 ? 'error' : reply.statusCode >= 400 ? 'warn' : 'info';
-    req.log[level]({ method: req.method, path, status: reply.statusCode, ms, ...extra }, `${req.method} ${path} ${reply.statusCode} ${ms}ms`);
+    const code = errorCodes.get(reply);
+    req.log[level]({ method: req.method, path, status: reply.statusCode, ms, ...(code ? { code } : {}), ...extra }, `${req.method} ${path} ${reply.statusCode} ${ms}ms${code ? ` ${code}` : ''}`);
   });
 }

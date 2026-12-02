@@ -130,6 +130,12 @@ export class PriceCacheRepository {
     return Number(r.numUpdatedRows);
   }
 
+  /** cached prices fetched before `before` (stale: still used, refreshed in the background) */
+  async countOlderThan(before: Date): Promise<number> {
+    const r = await this.db.selectFrom('price_cache').select((eb) => eb.fn.countAll<number>().as('n')).where('fetched_at', '<', before.toISOString()).executeTakeFirstOrThrow();
+    return Number(r.n);
+  }
+
   async jobCounts(): Promise<Record<string, number>> {
     const rows = await this.db.selectFrom('fetch_jobs').select(['status', (eb) => eb.fn.countAll<number>().as('n')]).groupBy('status').execute();
     return Object.fromEntries(rows.map((r) => [r.status, Number(r.n)]));
