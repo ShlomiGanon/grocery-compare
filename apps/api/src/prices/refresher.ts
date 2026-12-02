@@ -40,6 +40,8 @@ export function loadPopularBaskets(path: string, log?: Logger): PopularBasket[] 
 }
 
 const DAY = 86_400_000;
+/** pre-warm jobs: behind a running comparison's own jobs (0-2), ahead of the planned refresh (>= 10) */
+export const PREWARM_PRIORITY = 5;
 
 /**
  * Keeps the price cache warm in the background, in the order of expected user value (on the free plan only ~18 breakdowns a minute
@@ -152,11 +154,22 @@ export class PriceRefresher {
       for (const a of b.areas) entries.set(`popular:${b.name ?? ''}:${a.lat},${a.lng}`, { productIds: ids.sort(), lat: a.lat, lng: a.lng, radiusKm: a.radiusKm, value: 0.5 });
     }
 
+    const ranked = [...entries.values()].sort((a, b) => b.value - a.value);
+    const jobs = await this.jobsFor(ranked, (e, i) => 10 + e + i / 1000);
+    await this.d.cache.enqueue(jobs, now);
+    this.lastPlan = { at: now.toISOString(), jobs: jobs.length };
+    this.d.log?.info({ entries: ranked.length, jobs: jobs.length }, `price refresh planned: ${ranked.length} baskets/areas, ${jobs.length} fetch jobs queued`);
+    return jobs.length;
+  }
+
+  /** the missing or stale (store, product) prices of these baskets/areas as fetch jobs; `priority(entry index, store index)` */
+  private async jobsFor(entries: Array<{ productIds: string[]; lat: number; lng: number; radiusKm: number }>, priority: (e: number, i: number) => number): Promise<FetchJob[]> {
+    const { config } = this.d;
+    const now = this.now();
     const ttlMs = config.PRICE_CACHE_TTL_HOURS * 3_600_000;
     const size = Math.max(1, config.PRICEIL_BATCH_SIZE);
     const jobs: FetchJob[] = [];
-    const ranked = [...entries.values()].sort((a, b) => b.value - a.value);
-    for (const [e, entry] of ranked.entries()) {
+    for (const [e, entry] of entries.entries()) {
       const near = await this.d.stores.near(entry.lat, entry.lng, entry.radiusKm, 1000, { cityLevelMinKm: config.CITY_LEVEL_MIN_DISTANCE_KM });
       const ordered = areaStores(near, config.REFRESH_STORES_PER_AREA); // exactly the set a comparison of this area considers
       const known = await this.d.cache.read(ordered.map((s) => s.id), entry.productIds);
@@ -165,12 +178,35 @@ export class PriceRefresher {
           const c = known.get(s.id)?.get(pid);
           return !c || now.getTime() - c.fetchedAt.getTime() > ttlMs;
         });
-        for (let k = 0; k < due.length; k += size) jobs.push({ storeId: s.id, productIds: due.slice(k, k + size), priority: 10 + e + i / 1000 });
+        for (let k = 0; k < due.length; k += size) jobs.push({ storeId: s.id, productIds: due.slice(k, k + size), priority: priority(e, i) });
       });
     }
-    await this.d.cache.enqueue(jobs, now);
-    this.lastPlan = { at: now.toISOString(), jobs: jobs.length };
-    this.d.log?.info({ entries: ranked.length, jobs: jobs.length }, `price refresh planned: ${ranked.length} baskets/areas, ${jobs.length} fetch jobs queued`);
+    return jobs;
+  }
+
+  private prewarmed = new Map<string, number>();
+
+  /**
+   * Pre-warm: a user set or saved a location, so the area's prices are queued now, before their first comparison there. The basket
+   * they are about to compare goes first, then the popular baskets' products, nearest stores first. Priority PREWARM_PRIORITY: after
+   * every job a running comparison queued (0-2), before everything the planner queues (>= 10). The same area (about 1 km, same radius
+   * and basket) is queued at most once every 10 minutes. Returns how many jobs were queued.
+   */
+  async prewarm(area: { lat: number; lng: number; radiusKm: number; productIds: string[] }): Promise<number> {
+    const now = this.now().getTime();
+    const key = `${area.lat.toFixed(2)},${area.lng.toFixed(2)}|${area.radiusKm}|${[...area.productIds].sort().join(',')}`;
+    if ((this.prewarmed.get(key) ?? 0) > now - 10 * 60_000) return 0;
+    this.prewarmed.set(key, now);
+    for (const [k, t] of this.prewarmed) if (t < now - 10 * 60_000) this.prewarmed.delete(k);
+
+    const own = area.productIds.length ? [...new Set((await this.d.registry.canonicalize(area.productIds)).values())].sort() : [];
+    const popular: string[] = [];
+    for (const b of this.d.popular ?? []) popular.push(...(await this.d.registry.productIdsFor(this.d.sourceName, b.barcodes.map(barcodeCode))).values());
+    const rest = [...new Set(popular)].filter((id) => !own.includes(id)).sort();
+    const entries = [own, rest].filter((ids) => ids.length).map((productIds) => ({ productIds, lat: area.lat, lng: area.lng, radiusKm: area.radiusKm }));
+    const jobs = await this.jobsFor(entries, (e, i) => PREWARM_PRIORITY + e + i / 1000);
+    await this.d.cache.enqueue(jobs, this.now());
+    this.d.log?.info({ jobs: jobs.length }, `area pre-warm: ${jobs.length} fetch jobs queued`);
     return jobs.length;
   }
 

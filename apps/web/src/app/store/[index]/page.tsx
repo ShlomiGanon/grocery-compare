@@ -36,7 +36,7 @@ export default function StoreDetailPage() {
     return (
       <div className="card">
         <p>לא נמצאו נתוני חנות. בצעו השוואה מחדש.</p>
-        <Link href="/results" className="btn">לתוצאות</Link>
+        <Link href="/" className="btn">לתוצאות</Link>
       </div>
     );
   }
@@ -45,7 +45,7 @@ export default function StoreDetailPage() {
 
   return (
     <>
-      <Link href="/results" className="back-link">
+      <Link href="/" className="back-link">
         <ChevronLeft className="icon dir" aria-hidden="true" />
         חזרה לתוצאות
       </Link>

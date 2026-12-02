@@ -16,13 +16,13 @@ async function geoPage(browser: Browser) {
   return { context, page, errors };
 }
 async function toLocation(page: Page) {
-  await page.goto('/');
+  await page.goto('/basket');
   await page.getByLabel('חיפוש מוצר').fill('חלב');
   const row = page.locator('ul.list li', { hasText: 'חלב טרי 3%' }).filter({ has: page.getByRole('button', { name: 'הוספה' }) }).first();
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: 'הוספה' }).click();
-  await page.getByRole('link', { name: /המשך למיקום והעדפות/ }).click();
-  await page.getByRole('button', { name: /השתמשו במיקום שלי/ }).click();
+  await page.getByRole('link', { name: 'העדפות' }).click();
+  await page.getByRole('button', { name: /השתמש במיקום שלי/ }).click();
   await expect(page.getByText(/מיקום נבחר/)).toBeVisible();
 }
 

@@ -28,11 +28,11 @@ async function addProduct(page: Page, query: string, name: string) {
   await row.getByRole('button', { name: 'הוספה' }).click();
 }
 async function firstComparison(page: Page) {
-  await page.goto('/');
+  await page.goto('/basket');
   await addProduct(page, 'חלב', 'חלב טרי 3%');
   await addProduct(page, 'יוגורט', 'יוגורט טבעי');
-  await page.getByRole('link', { name: /המשך למיקום והעדפות/ }).click();
-  await page.getByRole('button', { name: /השתמשו במיקום שלי/ }).click();
+  await page.getByRole('link', { name: 'העדפות' }).click();
+  await page.getByRole('button', { name: /השתמש במיקום שלי/ }).click();
   await expect(page.getByText(/מיקום נבחר/)).toBeVisible();
   await page.getByRole('button', { name: 'השוואת חנויות' }).click();
   await expect(page.getByTestId('option-card').first()).toBeVisible();
@@ -120,7 +120,7 @@ test.describe('ranking modes', () => {
     const { context, page, sent } = await geoPage(browser);
     await firstComparison(page);
     const before = sent.length;
-    await page.getByRole('link', { name: 'מיקום' }).click();
+    await page.getByRole('link', { name: 'העדפות' }).click();
     await expect(page.getByRole('button', { name: 'לתוצאות' })).toBeVisible(); // "compare" was for the first run only
     await expect(page.getByTestId('auto-refresh-note')).toBeVisible();
     await page.getByLabel('רדיוס חיפוש בק״מ').fill('12');

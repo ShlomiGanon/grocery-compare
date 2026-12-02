@@ -29,7 +29,7 @@ const basketCard = (page: Page) => page.locator('.card', { has: page.getByRole('
 const basketRow = (page: Page, name: string) => basketCard(page).locator('li', { hasText: name });
 
 async function buildBasket(page: Page) {
-  await page.goto('/');
+  await page.goto('/basket');
   await expect(page.getByRole('heading', { name: 'בנו את הסל' })).toBeVisible();
   await addProduct(page, 'חלב', 'חלב טרי 3%');
   await addProduct(page, 'יוגורט', 'יוגורט טבעי');
@@ -38,7 +38,7 @@ async function buildBasket(page: Page) {
 }
 
 async function goToLocation(page: Page) {
-  await page.getByRole('link', { name: /המשך למיקום והעדפות/ }).click();
+  await page.getByRole('link', { name: 'העדפות' }).click();
   await expect(page).toHaveURL(/\/location/);
 }
 
@@ -55,7 +55,7 @@ async function mockGeocode(page: Page, lat: number, lng: number, label: string) 
 async function pickAddress(page: Page, typed: string, label: string) {
   await page.getByPlaceholder('או הזינו כתובת / עיר').fill(typed);
   await page.getByRole('button', { name: 'חיפוש', exact: true }).click();
-  await page.getByRole('button', { name: label, exact: true }).click();
+  // a single match is taken at once (no list to pick from)
   await expect(page.getByText(`מיקום נבחר: ${label}`)).toBeVisible();
 }
 
@@ -80,7 +80,7 @@ test.describe('basket builder', () => {
   });
 
   test('search by barcode', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/basket');
     await page.getByLabel('חיפוש מוצר').fill('7290000100011');
     await expect(page.locator('ul.list li', { hasText: 'חלב טרי 3%' })).toBeVisible();
   });
@@ -92,7 +92,7 @@ test.describe('compare flow', () => {
     await buildBasket(page);
     await goToLocation(page);
 
-    await page.getByRole('button', { name: /השתמשו במיקום שלי/ }).click();
+    await page.getByRole('button', { name: /השתמש במיקום שלי/ }).click();
     await expect(page.getByText('מיקום נבחר: המיקום הנוכחי שלי')).toBeVisible();
 
     const club = page.getByLabel(/מועדון שופרסל/);
@@ -100,7 +100,7 @@ test.describe('compare flow', () => {
     await expect(club).toBeChecked();
 
     await page.getByRole('button', { name: 'השוואת חנויות' }).click();
-    await expect(page).toHaveURL(/\/results/);
+    await expect(page).toHaveURL(/:\d+\/(\?.*)?$/);
 
     const cards = page.getByTestId('option-card');
     await expect(cards.first()).toBeVisible();
@@ -136,13 +136,13 @@ test.describe('compare flow', () => {
 
   test('promos and savings are shown on the store detail', async ({ browser }) => {
     const { context, page } = await geoPage(browser);
-    await page.goto('/');
+    await page.goto('/basket');
     // small dairy items trigger the "3 for X" mix-and-match promos (and 25% yogurt) in the mock data
     await addProduct(page, 'קוטג', "קוטג'");
     await addProduct(page, 'יוגורט', 'יוגורט טבעי');
     await addProduct(page, 'שמנת', 'שמנת מתוקה');
     await goToLocation(page);
-    await page.getByRole('button', { name: /השתמשו במיקום שלי/ }).click();
+    await page.getByRole('button', { name: /השתמש במיקום שלי/ }).click();
     await expect(page.getByText('מיקום נבחר')).toBeVisible();
     await page.getByLabel('רדיוס חיפוש בק״מ').fill('30');
     await page.getByRole('button', { name: 'השוואת חנויות' }).click();

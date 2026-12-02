@@ -23,19 +23,19 @@ test('real PriceIL data: search, basket, location, compare, store detail; no pro
   const page = await context.newPage();
   await page.route('**/tile.openstreetmap.org/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.alloc(0) }));
 
-  await page.goto('/');
+  await page.goto('/basket');
   await addProduct(page, 'ביצים L', 'ביצים L');
   await addProduct(page, 'לחם אחיד פרוס', 'לחם אחיד פרוס');
   await addProduct(page, 'קפה נמס עלית', 'קפה נמס 200 גרם עלית');
   await expect(page.getByRole('heading', { name: 'הסל שלי (3)' })).toBeVisible();
 
-  await page.getByRole('link', { name: /המשך למיקום והעדפות/ }).click();
+  await page.getByRole('link', { name: 'העדפות' }).click();
   await expect(page.getByTestId('no-clubs-note')).toBeVisible(); // no club list: explained, not faked
-  await page.getByRole('button', { name: /השתמשו במיקום שלי/ }).click();
+  await page.getByRole('button', { name: /השתמש במיקום שלי/ }).click();
   await expect(page.getByText(/מיקום נבחר/)).toBeVisible();
   await page.getByRole('button', { name: /השוואת חנויות/ }).click();
 
-  await expect(page).toHaveURL(/\/results/, { timeout: 120_000 });
+  await expect(page).toHaveURL(/:\d+\/(\?.*)?$/, { timeout: 120_000 });
   await expect(page.getByTestId('no-promos-note')).toBeVisible({ timeout: 120_000 });
   await expect(page.getByTestId('no-promos-note')).toContainText('אינם כוללים מבצעים');
   const cards = page.getByTestId('option-card');

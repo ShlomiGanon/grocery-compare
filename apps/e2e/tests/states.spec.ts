@@ -19,11 +19,11 @@ async function addProduct(page: Page, query: string, nameFragment: string) {
   await row.getByRole('button', { name: 'הוספה' }).click();
 }
 async function toResults(page: Page) {
-  await page.goto('/');
+  await page.goto('/basket');
   await addProduct(page, 'חלב', 'חלב טרי 3%');
   await addProduct(page, 'יוגורט', 'יוגורט טבעי');
-  await page.getByRole('link', { name: /המשך למיקום והעדפות/ }).click();
-  await page.getByRole('button', { name: /השתמשו במיקום שלי/ }).click();
+  await page.getByRole('link', { name: 'העדפות' }).click();
+  await page.getByRole('button', { name: /השתמש במיקום שלי/ }).click();
   await expect(page.getByText(/מיקום נבחר/)).toBeVisible();
   await page.getByRole('button', { name: 'השוואת חנויות' }).click();
 }
@@ -54,7 +54,7 @@ test.describe('compare states', () => {
     });
     await toResults(page);
     await expect(page.getByTestId('not-found-nearby')).toContainText('חלב טרי 3%');
-    await page.goto('/');
+    await page.goto('/basket');
     await expect(page.getByTestId('not-found-badge')).toHaveCount(1);
     await context.close();
   });
@@ -113,12 +113,12 @@ test.describe('compare states', () => {
   test('Ashkelon with the mock provider (no demo stores there): the demo-mode message with the covered cities and the nearest store, not a bare "no stores"', async ({ browser }) => {
     const { context, page } = await geoPage(browser);
     await page.route('**/v1/geocode**', (r) => r.fulfill({ json: { items: [{ label: 'אשקלון, נפת אשקלון, מחוז הדרום, ישראל', location: { lat: 31.665, lng: 34.565 } }] } }));
-    await page.goto('/');
+    await page.goto('/basket');
     await addProduct(page, 'חלב', 'חלב טרי 3%');
-    await page.getByRole('link', { name: /המשך למיקום והעדפות/ }).click();
+    await page.getByRole('link', { name: 'העדפות' }).click();
     await page.getByPlaceholder('או הזינו כתובת / עיר').fill('אשקלון');
-    await page.getByRole('button', { name: 'חיפוש', exact: true }).click();
-    await page.getByRole('button', { name: /אשקלון, נפת אשקלון/ }).click();
+    await page.getByRole('button', { name: 'חיפוש', exact: true }).click(); // a single match is taken at once
+    await expect(page.getByText(/מיקום נבחר: אשקלון/)).toBeVisible();
     await page.getByRole('button', { name: 'השוואת חנויות' }).click();
     const card = page.getByTestId('no-stores-demo');
     await expect(card).toBeVisible();

@@ -13,6 +13,9 @@ import type {
   SavedBasketInput,
   UserPreferences,
   SettingsResponse,
+  MeResponse,
+  AreaPrepareResponse,
+  SampleBasketResponse,
 } from './types';
 
 export class ApiError extends Error {
@@ -247,8 +250,14 @@ export function createApiClient(opts: ApiClientOptions) {
       await opts.tokens.set(r.token);
       return r;
     },
+    me: () => authed<MeResponse>('GET', '/me'),
+    /** the user set a location: its area name, and the area's prices queued in the background (pre-warm) */
+    prepareArea: (a: { location: { lat: number; lng: number }; radiusKm: number; productIds: string[] }) => authed<AreaPrepareResponse>('POST', '/areas/prepare', a),
+    sampleBasket: () => authed<SampleBasketResponse>('GET', '/baskets/sample'),
     async login(c: Credentials) {
-      const r = await raw<AuthTokenResponse>('POST', '/auth/login', c);
+      // the anonymous token of this device (if any) goes along: the server merges its preferences and baskets into the account
+      const current = await opts.tokens.get();
+      const r = await raw<AuthTokenResponse>('POST', '/auth/login', c, current);
       await opts.tokens.set(r.token);
       return r;
     },

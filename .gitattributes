@@ -1,0 +1,13 @@
+# Line endings: the repository stores LF (every text file in history is LF). Checked-out files are LF too, on every OS,
+# so an editor or script that writes CRLF on Windows never shows up as a whole-file change.
+* text=auto eol=lf
+# Windows batch files need CRLF on disk (cmd.exe misreads labels in LF-only files); still stored as LF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.db binary
+*.sqlite binary

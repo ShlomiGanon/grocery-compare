@@ -24,6 +24,45 @@ export interface AccountRepository {
   deleteBasket(ownerId: string, id: string): Promise<boolean>;
   getPreferences(ownerId: string): Promise<UserPreferences>;
   setPreferences(ownerId: string, prefs: UserPreferences): Promise<UserPreferences>;
+  /**
+   * Login from a device that had an anonymous account: its preferences and baskets move into the account logged into, and the
+   * anonymous account is deleted (see mergePreferences / the basket rules below). No-op when `fromId` is not anonymous.
+   */
+  mergeAnonymousInto(fromId: string, intoId: string): Promise<{ baskets: number; preferences: boolean }>;
+}
+
+/** a preference value that counts as "not set" when merging: missing, null or an empty list */
+const isGap = (v: unknown) => v === undefined || v === null || (Array.isArray(v) && v.length === 0);
+const sameLocation = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lng - b.lng) < 1e-4;
+
+/**
+ * Merge rules for login (anonymous → account), on the stored JSON, field by field:
+ *  - the account never saved preferences: the anonymous ones are taken as they are;
+ *  - otherwise the account's value wins, and the anonymous value fills only a gap (missing, null, empty list);
+ *  - recent locations are joined: the account's first, then the anonymous ones not already there, at most 3.
+ * Returns the merged object and whether anything came from the anonymous side.
+ */
+export function mergePreferences(account: Record<string, unknown>, anon: Record<string, unknown>): { merged: Record<string, unknown>; changed: boolean } {
+  if (!anon.savedAt && Object.keys(anon).length === 0) return { merged: account, changed: false };
+  if (!account.savedAt) return { merged: { ...account, ...anon }, changed: Object.keys(anon).length > 0 };
+  const merged: Record<string, unknown> = { ...account };
+  let changed = false;
+  for (const [k, v] of Object.entries(anon)) {
+    if (k === 'savedAt' || k === 'recentLocations') continue;
+    if (isGap(merged[k]) && !isGap(v)) {
+      merged[k] = v;
+      changed = true;
+    }
+  }
+  const mine = (account.recentLocations as Array<{ lat: number; lng: number }> | undefined) ?? [];
+  const theirs = (anon.recentLocations as Array<{ lat: number; lng: number }> | undefined) ?? [];
+  const joined = [...mine];
+  for (const l of theirs) if (joined.length < 3 && !joined.some((m) => sameLocation(m, l))) joined.push(l);
+  if (joined.length !== mine.length) {
+    merged.recentLocations = joined;
+    changed = true;
+  }
+  return { merged, changed };
 }
 
 export class EmailTakenError extends Error {}
@@ -95,12 +134,60 @@ export class KyselyAccountRepository implements AccountRepository {
     return r.numDeletedRows > 0n;
   }
 
-  async getPreferences(ownerId: string) {
+  private async rawPreferences(ownerId: string): Promise<Record<string, unknown>> {
     const r = await this.db.selectFrom('users').select('preferences').where('id', '=', ownerId).executeTakeFirst();
-    return UserPreferencesSchema.parse(r ? JSON.parse(r.preferences) : {});
+    try {
+      return r ? (JSON.parse(r.preferences) as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  }
+  async getPreferences(ownerId: string) {
+    // a stored value that no longer passes the schema (an older version's data) falls back to the defaults field by field
+    const raw = await this.rawPreferences(ownerId);
+    const ok = UserPreferencesSchema.safeParse(raw);
+    if (ok.success) return ok.data;
+    const fields = Object.fromEntries(Object.entries(raw).filter(([k, v]) => UserPreferencesSchema.safeParse({ [k]: v }).success));
+    return UserPreferencesSchema.parse(fields);
   }
   async setPreferences(ownerId: string, p: UserPreferences) {
-    await this.db.updateTable('users').set({ preferences: JSON.stringify(p) }).where('id', '=', ownerId).execute();
-    return p;
+    const saved = { ...p, savedAt: new Date().toISOString() };
+    await this.db.updateTable('users').set({ preferences: JSON.stringify(saved) }).where('id', '=', ownerId).execute();
+    return saved;
+  }
+
+  async mergeAnonymousInto(fromId: string, intoId: string) {
+    if (fromId === intoId) return { baskets: 0, preferences: false };
+    return this.db.transaction().execute(async (trx) => {
+      const from = await trx.selectFrom('users').selectAll().where('id', '=', fromId).executeTakeFirst();
+      if (!from || from.is_anonymous !== 1) return { baskets: 0, preferences: false };
+      const into = await trx.selectFrom('users').select('preferences').where('id', '=', intoId).executeTakeFirstOrThrow();
+      const parse = (t: string) => {
+        try {
+          return JSON.parse(t) as Record<string, unknown>;
+        } catch {
+          return {};
+        }
+      };
+      const { merged, changed } = mergePreferences(parse(into.preferences), parse(from.preferences));
+      if (changed) await trx.updateTable('users').set({ preferences: JSON.stringify(merged) }).where('id', '=', intoId).execute();
+
+      // baskets: every anonymous basket moves over. One with the same name and the same items as an account basket is a duplicate
+      // and is dropped; one with the same name and other items keeps both, the moved one renamed "<name> (2)" (then 3, ...).
+      const mine = await trx.selectFrom('baskets').selectAll().where('owner_id', '=', intoId).execute();
+      const names = new Set(mine.map((b) => b.name));
+      let moved = 0;
+      for (const b of await trx.selectFrom('baskets').selectAll().where('owner_id', '=', fromId).orderBy('updated_at').execute()) {
+        if (mine.some((m) => m.name === b.name && m.items === b.items)) continue;
+        let name = b.name;
+        for (let n = 2; names.has(name); n++) name = `${b.name.slice(0, 94)} (${n})`;
+        names.add(name);
+        await trx.updateTable('baskets').set({ owner_id: intoId, name }).where('id', '=', b.id).execute();
+        moved++;
+      }
+      await trx.deleteFrom('baskets').where('owner_id', '=', fromId).execute();
+      await trx.deleteFrom('users').where('id', '=', fromId).execute();
+      return { baskets: moved, preferences: changed };
+    });
   }
 }

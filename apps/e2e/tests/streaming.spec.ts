@@ -21,13 +21,13 @@ async function geoPage(browser: Browser) {
   return { context, page, errors };
 }
 async function toResults(page: Page) {
-  await page.goto('/');
+  await page.goto('/basket');
   for (const [q, name] of [['חלב', 'חלב טרי 3%'], ['יוגורט', 'יוגורט טבעי']]) {
     await page.getByLabel('חיפוש מוצר').fill(q);
     await page.locator('ul.list li', { hasText: name }).filter({ has: page.getByRole('button', { name: 'הוספה' }) }).first().getByRole('button', { name: 'הוספה' }).click();
   }
-  await page.getByRole('link', { name: /המשך למיקום והעדפות/ }).click();
-  await page.getByRole('button', { name: /השתמשו במיקום שלי/ }).click();
+  await page.getByRole('link', { name: 'העדפות' }).click();
+  await page.getByRole('button', { name: /השתמש במיקום שלי/ }).click();
   await expect(page.getByText(/מיקום נבחר/)).toBeVisible();
   await page.getByRole('button', { name: 'השוואת חנויות' }).click();
 }
