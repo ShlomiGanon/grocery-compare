@@ -65,14 +65,15 @@ test.describe('basket builder', () => {
 
     const milk = basketRow(page, 'חלב טרי 3%');
     await milk.getByRole('button', { name: 'הוסף' }).click();
-    await expect(milk.locator('.num')).toHaveText('2');
+    // the quantity carries the word "כמות" for a screen reader (Phase 8)
+    await expect(milk.locator('.num')).toHaveText('כמות 2');
     await milk.getByRole('button', { name: 'הפחת' }).click();
-    await expect(milk.locator('.num')).toHaveText('1');
+    await expect(milk.locator('.num')).toHaveText('כמות 1');
 
     const tomatoes = basketRow(page, 'עגבניות');
     await expect(tomatoes.locator('.badge', { hasText: 'ק״ג' })).toBeVisible();
     await tomatoes.getByRole('button', { name: 'הוסף' }).click();
-    await expect(tomatoes.locator('.num')).toHaveText('1.5');
+    await expect(tomatoes.locator('.num')).toHaveText('כמות 1.5');
 
     await basketRow(page, 'יוגורט טבעי').getByRole('button', { name: 'הסר' }).click();
     await expect(page.getByRole('heading', { name: 'הסל שלי (2)' })).toBeVisible();
@@ -109,8 +110,8 @@ test.describe('compare flow', () => {
     expect(n).toBeLessThanOrEqual(5);
     for (let i = 0; i < n; i++) {
       const c = cards.nth(i);
-      await expect(c.locator('.rank')).toHaveText(String(i + 1));
-      await expect(c.locator('strong').first()).toBeVisible();
+      await expect(c.locator('.rank')).toHaveText(`מקום ${i + 1}`); // "מקום" is screen-reader text (Phase 8)
+      await expect(c.getByRole('heading', { level: 3 })).toBeVisible(); // the store's name is its heading (Phase 8)
       await expect(c.getByRole('link', { name: 'פירוט מוצר-מוצר' })).toHaveCount(1);
       await expect(c).not.toContainText('פיצול');
     }
