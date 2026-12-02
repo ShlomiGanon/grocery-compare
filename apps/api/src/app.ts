@@ -34,6 +34,11 @@ import {
   StoresNearResponseSchema,
   UserPreferencesSchema,
   SettingsResponseSchema,
+  MeResponseSchema,
+  AreaPrepareRequestSchema,
+  AreaPrepareResponseSchema,
+  SampleBasketResponseSchema,
+  type SampleBasketResponse,
   API_ERROR_CODES,
   type ApiErrorCode,
 } from '@grocery/shared';
@@ -50,6 +55,11 @@ import type { DistanceProvider, StoreRepository } from './repos/stores';
 import type { PriceFetcher } from './prices/fetcher';
 import type { PriceCacheRepository } from './prices/price-cache';
 import { ClubCatalog, type ClubRegistryFile } from './clubs/catalog';
+
+/** a new user's starter basket: one everyday product per search, the first match of each (GET /v1/baskets/sample) */
+export const SAMPLE_BASKET_QUERIES = ['חלב', 'לחם', 'ביצים', 'עגבניות'];
+/** the area name comes from stores at most this far away */
+const AREA_NAME_MAX_KM = 15;
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 async function hashPassword(pw: string) {
@@ -78,7 +88,9 @@ export interface AppDeps {
   /** data/clubs.json (real source): which chains the source supplies club prices for */
   clubRegistry?: ClubRegistryFile;
   /** background refresh state for /v1/status */
-  refresher?: { status(): Promise<Record<string, unknown>> };
+  refresher?: { status(): Promise<Record<string, unknown>>; prewarm?(area: { lat: number; lng: number; radiusKm: number; productIds: string[] }): Promise<number> };
+  /** product searches whose first match makes up a new user's starter basket (GET /v1/baskets/sample) */
+  sampleBasketQueries?: string[];
   now?: () => Date;
   /** capture log output (tests) */
   logStream?: Writable;
@@ -294,6 +306,40 @@ export async function buildApp(deps: AppDeps) {
         }
       });
 
+      /* ---- onboarding: area name + pre-warm, starter basket ---- */
+      r.post('/areas/prepare', { schema: { tags: ['location'], summary: 'The user set a location: the area name for the location bar, and its prices queued at background priority (pre-warm)', body: AreaPrepareRequestSchema, response: { 200: AreaPrepareResponseSchema } } }, async (req) => {
+        const { location, radiusKm, productIds } = req.body;
+        // the town most of the nearest stores are in (a store's city is what the source gives; demo and real data alike)
+        const near = (await deps.stores.near(location.lat, location.lng, AREA_NAME_MAX_KM, 5)).filter((s) => s.city);
+        const counts = new Map<string, number>();
+        for (const s of near) counts.set(s.city, (counts.get(s.city) ?? 0) + 1);
+        const area = near.length ? [...counts.entries()].sort((a, b) => b[1] - a[1] || near.findIndex((s) => s.city === a[0]) - near.findIndex((s) => s.city === b[0]))[0]![0] : null;
+        if (!deps.refresher?.prewarm) return { area, prewarm: { enabled: false, queued: 0 } };
+        let queued = 0;
+        try {
+          queued = await deps.refresher.prewarm({ lat: location.lat, lng: location.lng, radiusKm, productIds });
+        } catch (e) {
+          req.log.warn({ err: e instanceof Error ? e.message : String(e) }, 'area pre-warm failed');
+        }
+        return { area, prewarm: { enabled: true, queued } };
+      });
+
+      let sample: { at: number; value: SampleBasketResponse } | null = null;
+      r.get('/baskets/sample', { schema: { tags: ['baskets'], summary: 'A starter basket for a new user (everyday products the active price source carries)', response: { 200: SampleBasketResponseSchema } } }, async () => {
+        if (sample && sample.value.items.length && Date.now() - sample.at < 3_600_000) return sample.value;
+        const items: SampleBasketResponse['items'] = [];
+        for (const q of deps.sampleBasketQueries ?? SAMPLE_BASKET_QUERIES) {
+          try {
+            const p = (await deps.data.searchProducts(q, 5)).find((x) => !items.some((i) => i.productId === x.id));
+            if (p) items.push({ productId: p.id, nameHe: p.nameHe, qty: 1 });
+          } catch {
+            /* a search that fails leaves that product out */
+          }
+        }
+        sample = { at: Date.now(), value: { items } };
+        return sample.value;
+      });
+
       /* ---- auth ---- */
       r.post('/auth/anonymous', { schema: { tags: ['auth'], summary: 'Start an anonymous session', response: { 200: AuthTokenResponseSchema } } }, async () =>
         issue(await deps.accounts.createUser()));
@@ -314,12 +360,25 @@ export async function buildApp(deps: AppDeps) {
         }
       });
 
-      r.post('/auth/login', { schema: { tags: ['auth'], body: CredentialsSchema, response: { 200: AuthTokenResponseSchema, 401: ErrorResponseSchema } } }, async (req, reply) => {
+      r.post('/auth/login', { schema: { tags: ['auth'], summary: 'Log in; if a bearer token of an anonymous user is sent, its preferences and baskets are merged into the account (the account wins on conflict, the anonymous data fills gaps) and the anonymous account is removed', ...secured, body: CredentialsSchema, response: { 200: AuthTokenResponseSchema, 401: ErrorResponseSchema } } }, async (req, reply) => {
         const u = await deps.accounts.findByEmail(req.body.email);
         // always run a hash to keep timing similar for unknown emails
         const ok = await verifyPassword(req.body.password, u?.passwordHash ?? `${'0'.repeat(32)}:${'0'.repeat(64)}`);
         if (!u || !ok) return reply.status(401).send({ error: { code: 'INVALID_CREDENTIALS', message: 'Wrong email or password' } });
-        return issue(u);
+        let anonymousId: string | null = null;
+        try {
+          await req.jwtVerify();
+          anonymousId = uid(req);
+        } catch { /* no/invalid token: nothing to merge */ }
+        if (!anonymousId || anonymousId === u.id) return issue(u);
+        const merged = await deps.accounts.mergeAnonymousInto(anonymousId, u.id);
+        return { ...issue(u), merged };
+      });
+
+      r.get('/me', { preHandler: auth, schema: { tags: ['me'], summary: 'The account the token belongs to', ...secured, response: { 200: MeResponseSchema, ...errs } } }, async (req, reply) => {
+        const u = await deps.accounts.getUser(uid(req));
+        if (!u) return reply.status(401).send({ error: { code: 'UNAUTHORIZED', message: 'Unknown account' } });
+        return { id: u.id, email: u.email, isAnonymous: u.isAnonymous };
       });
 
       // Hook for Google (OIDC) sign-in: verify the ID token, upsert by (auth_provider='google', auth_subject), then issue().

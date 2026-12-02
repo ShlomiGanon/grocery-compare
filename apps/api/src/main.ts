@@ -90,7 +90,7 @@ async function main() {
   const app = await buildApp({
     env, data, stores, distance: straightLineDistance, accounts, geocoder, prices,
     clubRegistry: loadClubRegistry(resolve(env.CLUBS_FILE), log),
-    refresher: refresher ? { status: async () => ({ ...(await refresher.status()), queuedRequests: priceIlClient?.queued ?? 0 }) } : undefined,
+    refresher: refresher ? { status: async () => ({ ...(await refresher.status()), queuedRequests: priceIlClient?.queued ?? 0 }), prewarm: (area) => refresher.prewarm(area) } : undefined,
     storeSync: basket ? { status: () => holder.sync?.status() ?? { ready: false, storeCount: 0, geocoding: null }, prioritize: (ids) => holder.sync?.prioritize(ids) } : undefined,
   });
   appLog = app.log;

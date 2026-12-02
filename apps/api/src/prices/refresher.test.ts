@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { envelope } from '../providers/priceil/fake-priceil';
 import { appFor, NOW, PT, searchProduct, setup } from '../providers/priceil/priceil-test-helpers';
-import { PriceRefresher } from './refresher';
+import { buildApp } from '../app';
+import { NominatimGeocoder } from '../geocode/geocoder';
+import { straightLineDistance } from '../repos/stores';
+import { PREWARM_PRIORITY, PriceRefresher } from './refresher';
 
 const GROUPS: Record<number, string> = { 101: 'שמן קנולה', 102: 'סוכר לבן' };
 const handlers = (fail: Set<string> = new Set()) => [
@@ -91,5 +94,43 @@ describe('background price refresh', () => {
     const first = (await s.prices.cache.takeDue(1, NOW))[0];
     expect(first.priority).toBeLessThan(10);
     await app.close();
+  });
+
+  it('pre-warm: setting a location queues that area at once — the basket first, then the popular products; nearest stores first', async () => {
+    const { s, app, refresher, oil, sugar } = await world();
+    const n = await refresher.prewarm({ ...PT, radiusKm: 3, productIds: [sugar.id] });
+    expect(n).toBe(6); // 3 stores × (the user's basket, then the popular basket's oil)
+    const jobs = await s.prices.cache.takeDue(50, NOW);
+    expect(jobs.map((j) => `${j.storeId}:${j.productIds.join()}`)).toEqual([`1:${sugar.id}`, `2:${sugar.id}`, `3:${sugar.id}`, `1:${oil.id}`, `2:${oil.id}`, `3:${oil.id}`]);
+    // background priority: behind a comparison's own jobs (0-2), ahead of everything the planner queues (>= 10)
+    for (const j of jobs) expect(j.priority).toBeGreaterThanOrEqual(PREWARM_PRIORITY);
+    for (const j of jobs) expect(j.priority).toBeLessThan(10);
+    // the same area again within 10 minutes queues nothing
+    expect(await refresher.prewarm({ ...PT, radiusKm: 3, productIds: [sugar.id] })).toBe(0);
+    await app.close();
+  });
+
+  it('pre-warm: fresh prices are not queued again, and a planned job is raised to pre-warm priority', async () => {
+    const { s, app, refresher, oil } = await world();
+    await s.prices.cache.logCompare([oil.id], PT.lat, PT.lng, 3, days(20));
+    await refresher.plan();
+    await s.prices.cache.write([{ storeId: '1', productId: oil.id, price: 9, matchKind: 'exact', itemCode: null, itemName: null, fetchedAt: new Date(NOW.getTime() - 3_600_000) }]);
+    await refresher.prewarm({ ...PT, radiusKm: 3, productIds: [oil.id] });
+    const jobs = await s.prices.cache.takeDue(50, NOW);
+    expect(jobs.filter((j) => j.priority < 10).map((j) => j.storeId)).toEqual(['2', '3']);
+    await app.close();
+  });
+
+  it('POST /v1/areas/prepare: area name from the nearest stores, pre-warm queued (real source)', async () => {
+    const { s, app, refresher, sugar } = await world();
+    await app.close();
+    const api = await buildApp({ env: s.env, data: s.data, stores: s.stores, distance: straightLineDistance, accounts: s.accounts, geocoder: new NominatimGeocoder('http://127.0.0.1:1'), now: () => NOW, prices: s.prices, refresher: { status: () => refresher.status(), prewarm: (a) => refresher.prewarm(a) } });
+    const r = await api.inject({ method: 'POST', url: '/v1/areas/prepare', payload: { location: PT, radiusKm: 3, productIds: [sugar.id] } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ area: 'פתח תקוה', prewarm: { enabled: true, queued: 6 } });
+    // far from every store: no area name
+    const far = await api.inject({ method: 'POST', url: '/v1/areas/prepare', payload: { location: { lat: 29.55, lng: 34.95 }, radiusKm: 3 } });
+    expect(far.json()).toEqual({ area: null, prewarm: { enabled: true, queued: 0 } });
+    await api.close();
   });
 });
