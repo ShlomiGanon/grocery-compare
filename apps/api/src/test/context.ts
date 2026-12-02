@@ -31,6 +31,10 @@ export interface TestContextOptions {
   storeSync?: { status(): { ready: boolean; storeCount: number; geocoding: { done: number; total: number } | null }; prioritize(ids: string[]): void };
   /** starter basket configuration (GET /v1/baskets/sample) */
   sampleBasket?: { barcodes: string[]; queries?: string[] };
+  /** address lookup (default: a geocoder that cannot be reached) */
+  geocoder?: import('../geocode/geocoder').Geocoder;
+  /** background refresh hooks (/v1/status, POST /v1/areas/prepare) */
+  refresher?: import('../app').AppDeps['refresher'];
 }
 
 /** Full app on a fresh SQLite database with the mock provider. */
@@ -48,7 +52,8 @@ export async function createTestContext(opts: TestContextOptions = {}) {
   const data = new PriceDataService(provider, registry, new LruCache(), { prices: 60, promos: 60, products: 60 });
   const app = await buildApp({
     env, data, stores, distance: straightLineDistance, accounts,
-    geocoder: new NominatimGeocoder('http://127.0.0.1:1'), now: () => NOW, logStream: opts.logStream, storeSync: opts.storeSync, sampleBasket: opts.sampleBasket,
+    geocoder: opts.geocoder ?? new NominatimGeocoder('http://127.0.0.1:1'), now: () => NOW, logStream: opts.logStream, storeSync: opts.storeSync, sampleBasket: opts.sampleBasket,
+    refresher: opts.refresher,
   });
   const close = async () => {
     await app.close();

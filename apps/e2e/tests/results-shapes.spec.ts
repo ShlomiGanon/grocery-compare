@@ -97,6 +97,33 @@ test.describe('results page never crashes on an unexpected result', () => {
     await context.close();
   });
 
+  test('a saved result is shown again with no re-check only while it is byte for byte the one that was checked; a damaged one is checked and dropped (Phase 9)', async ({ browser }) => {
+    const { context, page, errors } = await geoPage(browser);
+    await toResults(page);
+    await expect(page.getByTestId('option-card').first()).toBeVisible();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('gc_state_v1')!));
+    expect(saved.lastFingerprint).toMatch(/^[0-9a-z]+\.[0-9a-z]+$/);
+    // untouched: shown at once, and (recent) not compared again
+    let compares = 0;
+    page.on('request', (r) => /\/v1\/(baskets\/compare|compare\/stream)/.test(r.url()) && compares++);
+    await page.reload();
+    await expect(page.getByTestId('option-card').first()).toBeVisible();
+    await page.waitForTimeout(600);
+    expect(compares).toBe(0);
+    // damaged after it was saved (same version, same fingerprint field): checked in full, fails the schema, never rendered
+    await page.route(/\/v1\/(baskets\/compare|compare\/stream)/, (r) => r.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'x' } } }));
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('gc_state_v1')!);
+      s.last.options = 'damaged';
+      localStorage.setItem('gc_state_v1', JSON.stringify(s));
+    });
+    await page.reload();
+    await expect(page.getByTestId('result-mismatch')).toBeVisible();
+    await expect(page.getByTestId('option-card')).toHaveCount(0);
+    expect(errors.filter((e) => !/500/.test(e))).toEqual([]);
+    await context.close();
+  });
+
   test('a malformed compare response (meta fields missing) shows the mismatch error and retry, and is logged in English', async ({ browser }) => {
     const { context, page, errors } = await geoPage(browser);
     const logs: string[] = [];
