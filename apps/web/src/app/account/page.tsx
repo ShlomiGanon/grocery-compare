@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ChevronRight, LogOut, UserRound } from 'lucide-react';
 import { LargeTitle } from '@/components/AppBar';
 import { RecentLocations } from '@/components/Settings';
+import { Segmented } from '@/components/Segmented';
 import { useAppState } from '@/lib/state';
 import { errorText } from '@/lib/errors';
 import type { MeResponse, RankingMode } from '@/lib/types';
@@ -116,17 +117,11 @@ export default function AccountPage() {
       <h2 className="section-header">העדפות</h2>
       <div className="card" data-testid="account-preferences">
         <p style={{ margin: '0 0 8px', font: 'var(--text-subheadline)' }} id="acct-mode">סדר התוצאות</p>
-        <div className="segmented" role="radiogroup" aria-labelledby="acct-mode" data-testid="account-ranking">
-          {MODES.map((m) => (
-            <button key={m.id} type="button" role="radio" aria-checked={rankingMode === m.id} onClick={() => update({ rankingMode: m.id })}>
-              {m.label}
-            </button>
-          ))}
-        </div>
+        <Segmented options={MODES} value={rankingMode} onChange={(m) => update({ rankingMode: m })} labelledBy="acct-mode" testId="account-ranking" />
         <p style={{ margin: '16px 0 0', font: 'var(--text-subheadline)' }}>
           טווח חיפוש: <span className="num" data-testid="account-radius">{radiusKm}</span> ק״מ
         </p>
-        <input type="range" min={1} max={30} step={1} value={radiusKm} onChange={(e) => update({ radiusKm: Number(e.target.value) })} aria-label="רדיוס חיפוש בק״מ" />
+        <input type="range" min={1} max={30} step={1} value={radiusKm} onChange={(e) => update({ radiusKm: Number(e.target.value) })} aria-label="רדיוס חיפוש בק״מ" aria-valuetext={`${radiusKm} ק״מ`} />
         <label className="check-row" style={{ borderTop: '0.5px solid var(--separator)', marginTop: 8 }}>
           <input type="checkbox" checked={includeUnlocated} onChange={(e) => update({ includeUnlocated: e.target.checked })} />
           לכלול סניפים שמיקומם לא ידוע

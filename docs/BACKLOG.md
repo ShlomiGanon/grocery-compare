@@ -20,3 +20,4 @@ Out-of-scope items noted during the improvement phases. Each entry: date, origin
 | 2026-12-01 | Phase 4 | **For Phase 6:** stores with missing items (the partial group) get a grey / hollow map pin, so they can be shown on the map without looking like a recommendation (today the map shows full-basket stores only). |
 | 2026-12-02 | Phase 6 | Chain logos: revisit with written permission or legal advice; sources and terms in docs/BRAND_ASSETS.md. |
 | 2026-12-02 | Phase 6 | results-open / re-rank render cost on slow phones (~38–44 fps): consider list virtualization or deferring the map — Phase 9 candidate |
+| 2026-12-02 | Phase 7 | p95 page-load regression on demo data, results (`/`) 180 → 264 ms and store detail 244 → 288 ms (v0.6.0 → v0.7.0, README Performance v0.7.0); medians within noise — Phase 9: investigate together with the render-cost item above |

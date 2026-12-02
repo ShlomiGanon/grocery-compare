@@ -63,7 +63,7 @@ test.describe('ranking modes', () => {
     const line = page.getByTestId('option-card').first().getByTestId('comparison-line');
     await expect(line).toContainText('הזול ביותר');
     expect(await line.evaluate((el) => getComputedStyle(el).fontVariantNumeric)).toContain('tabular-nums');
-    await expect(page.getByTestId('option-card').nth(1).getByTestId('comparison-line')).toHaveText(/^\+₪[\d.]+ מהזול ביותר · /);
+    await expect(page.getByTestId('option-card').nth(1).getByTestId('comparison-line')).toHaveText(/^\+[\d.]+\s₪שקלים מהזול ביותר · /); // Intl he-IL (a no-break space before ₪); "שקלים" is screen-reader text (Phase 8)
     await context.close();
   });
 

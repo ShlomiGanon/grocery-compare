@@ -6,7 +6,8 @@ import { LargeTitle } from '@/components/AppBar';
 import { ChainIcon, Total } from '@/components/StoreRow';
 import { chainStyle } from '@/lib/chain-style';
 import { useParams } from 'next/navigation';
-import { dateTime, km, money, sizeText, storeAddress, useAppState } from '@/lib/state';
+import { dateTime, km, sizeText, storeAddress, useAppState } from '@/lib/state';
+import { Money, Speakable } from '@/components/Money';
 
 export default function StoreDetailPage() {
   const { index } = useParams<{ index: string }>();
@@ -72,20 +73,20 @@ export default function StoreDetailPage() {
           הסכום כאן הוא רק עבור המוצרים הזמינים, ולכן הוא אינו סכום של סל מלא.
         </div>
       )}
-      <p className="comparison-line tabular">{option.comparisonLine}</p>
+      <p className="comparison-line tabular"><Speakable text={option.comparisonLine} /></p>
 
       <div className="card">
         <table className="kv">
           <tbody>
-            <tr><td>{last.meta.promotionsIncluded === false ? 'סכום המוצרים' : 'סכום לפני מבצעים'}</td><td className="num">{money(option.subtotal)}</td></tr>
-            {last.meta.promotionsIncluded !== false && <tr><td>חיסכון מבצעים</td><td className="num">{money(option.savings)}</td></tr>}
+            <tr><td>{last.meta.promotionsIncluded === false ? 'סכום המוצרים' : 'סכום לפני מבצעים'}</td><td><Money value={option.subtotal} /></td></tr>
+            {last.meta.promotionsIncluded !== false && <tr><td>חיסכון מבצעים</td><td><Money value={option.savings} /></td></tr>}
             {option.clubSavings > 0 && (
-              <tr><td>מתוכו חיסכון מועדון</td><td className="num">{money(option.clubSavings)}</td></tr>
+              <tr><td>מתוכו חיסכון מועדון</td><td><Money value={option.clubSavings} /></td></tr>
             )}
-            <tr><td><strong>{option.complete ? 'סה״כ לתשלום' : 'סכום חלקי לתשלום'}</strong></td><td className="num"><Total value={option.finalTotal} /></td></tr>
+            <tr><td><strong>{option.complete ? 'סה״כ לתשלום' : 'סכום חלקי לתשלום'}</strong></td><td><Total value={option.finalTotal} /></td></tr>
           </tbody>
         </table>
-        <p style={{ marginBottom: 0, marginTop: 8, font: 'var(--text-subheadline)' }}>{option.explanation}</p>
+        <p style={{ marginBottom: 0, marginTop: 8, font: 'var(--text-subheadline)' }}><Speakable text={option.explanation} /></p>
       </div>
 
       {option.appliedPromos.length > 0 && (
@@ -98,7 +99,7 @@ export default function StoreDetailPage() {
                   {p.label} {p.clubOnly && <span className="badge club">מועדון</span>}{' '}
                   {p.scope === 'basket' && <span className="badge">על כל הסל</span>}
                 </span>
-                <span className="num">−{money(p.savings)}</span>
+                <Money value={-p.savings} />
               </li>
             ))}
           </ul>
@@ -118,24 +119,30 @@ export default function StoreDetailPage() {
                   {it.match?.sizeStatus === 'different' && <span className="badge warn" data-testid="size-different">גודל שונה מהמבוקש</span>}
                   {it.priceSource === 'chain' && <span className="badge warn" data-testid="price-source-chain">מחיר מסניף אחר ברשת · זמינות בסניף לא מאומתת</span>}
                 </strong>
-                <span className="num">
-                  {it.finalTotal !== it.regularTotal && <span className="strike">{money(it.regularTotal)} </span>}
-                  {money(it.finalTotal)}
+                <span>
+                  {/* the struck price is said as "מחיר קודם", not only shown crossed out (never a visual-only meaning) */}
+                  {it.finalTotal !== it.regularTotal && (
+                    <>
+                      <span className="sr-only">מחיר קודם </span>
+                      <Money value={it.regularTotal} className="strike" /> <span className="sr-only">מחיר אחרי הנחה </span>
+                    </>
+                  )}
+                  <Money value={it.finalTotal} />
                 </span>
               </div>
               {it.match && (
                 <div className="muted" data-testid="matched-item">
                   המוצר שנמצא בחנות: <strong>{it.match.name}</strong>
-                  {it.match.size ? ` (${sizeText(it.match.size)})` : ' (גודל לא ידוע)'} · מחיר מדף {money(it.match.listedPrice)}
+                  {it.match.size ? ` (${sizeText(it.match.size)})` : ' (גודל לא ידוע)'} · מחיר מדף <Money value={it.match.listedPrice} />
                   {it.match.sizeStatus === 'different' && (
-                    <> — המחיר מנורמל לפי מחיר ליחידה ל-{sizeText(it.match.requestedSize)} שביקשתם: {money(it.unitPrice)}</>
+                    <> — המחיר מנורמל לפי מחיר ליחידה ל-{sizeText(it.match.requestedSize)} שביקשתם: <Money value={it.unitPrice} /></>
                   )}
                   {it.match.sizeStatus === 'incomparable' && <> — לא ניתן להשוות גודל (יחידות מידה שונות), המחיר לא נורמל</>}
                   {it.match.sizeStatus === 'unknown' && <> — לא ניתן לאמת את הגודל</>}
                 </div>
               )}
               <div className="muted">
-                {it.qty} × {money(it.unitPrice)}
+                <span className="num">{it.qty}</span> <span aria-hidden="true">×</span><span className="sr-only">כפול</span> <Money value={it.unitPrice} />
                 {' · '}
                 עודכן {dateTime(it.priceUpdatedAt)}
                 {it.isStale && (
@@ -147,7 +154,7 @@ export default function StoreDetailPage() {
               {it.appliedPromos.map((p) => (
                 <div key={p.promoId} className="muted">
                   <Tag className="icon" aria-hidden="true" style={{ width: 14, height: 14, verticalAlign: '-2px' }} /> {p.label}{' '}
-                  {p.clubOnly && <span className="badge club">מועדון</span>} (−{money(p.savings)})
+                  {p.clubOnly && <span className="badge club">מועדון</span>} (<Money value={-p.savings} />)
                 </div>
               ))}
             </li>

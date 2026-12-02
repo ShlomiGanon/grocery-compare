@@ -87,7 +87,7 @@ export default function SearchAndBasketPage() {
   return (
     <>
       <LargeTitle text="בנו את הסל">בנו את הסל</LargeTitle>
-      {msg && <div className={`notice ${msg.kind}`}>{msg.text}</div>}
+      {msg && <div className={`notice ${msg.kind}`} role={msg.kind === 'err' ? 'alert' : 'status'}>{msg.text}</div>}
 
       <div className="card">
         <input
@@ -116,8 +116,10 @@ export default function SearchAndBasketPage() {
                         .join(' · ')}
                     </div>
                   </div>
+                  {/* the visible word first, then the product for a screen reader (WCAG 2.5.3: the name contains the label) */}
                   <button className="small" disabled={inBasket} onClick={() => addProduct(p)}>
                     {inBasket ? 'בסל' : 'הוספה'}
+                    <span className="sr-only"> {inBasket ? `: ${p.nameHe}` : `${p.nameHe} לסל`}</span>
                   </button>
                 </li>
               );
@@ -140,9 +142,10 @@ export default function SearchAndBasketPage() {
                     <span className="badge warn" data-testid="not-found-badge" title="לא נמצא באף חנות בטווח בהשוואה האחרונה">לא נמצא בסביבה</span>
                   )}
                 </div>
-                <div className="qty">
+                <div className="qty" role="group" aria-label={`כמות ${l.nameHe}`}>
                   <button aria-label={`הפחת ${l.nameHe}`} onClick={() => changeQty(l.productId, -1)}><Minus className="icon" aria-hidden="true" /></button>
-                  <span className="num">{l.qty}</span>
+                  {/* the new quantity is spoken after a tap on − / + */}
+                  <span className="num" aria-live="polite" aria-atomic="true"><span className="sr-only">כמות </span>{l.qty}</span>
                   <button aria-label={`הוסף ${l.nameHe}`} onClick={() => changeQty(l.productId, 1)}><Plus className="icon" aria-hidden="true" /></button>
                 </div>
                 <button className="icon-btn plain" onClick={() => removeLine(l.productId)} aria-label={`הסר ${l.nameHe}`}><X className="icon" aria-hidden="true" /></button>
@@ -180,9 +183,11 @@ export default function SearchAndBasketPage() {
                     setBasket(b.items.map((i) => ({ productId: i.productId, nameHe: i.nameHe, qty: i.qty })))
                   }
                 >
-                  טעינה
+                  טעינה<span className="sr-only"> הסל {b.name}</span>
                 </button>
-                <button className="small" onClick={() => remove(b.id)}>מחיקה</button>
+                <button className="small" onClick={() => remove(b.id)}>
+                  מחיקה<span className="sr-only"> הסל {b.name}</span>
+                </button>
               </li>
             ))}
           </ul>

@@ -217,7 +217,8 @@ test.describe('account and preferences', () => {
     await expect(two.page.getByTestId('results')).toBeVisible();
     // the anonymous basket survived the login
     await two.page.goto('/basket');
-    await expect(two.page.getByText('סל מהמכשיר השני')).toBeVisible();
+    // the saved basket's row (its load / delete buttons also carry the name, as screen-reader text)
+    await expect(two.page.getByText('סל מהמכשיר השני (1 פריטים)')).toBeVisible();
     await two.context.close();
   });
 

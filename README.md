@@ -13,7 +13,14 @@ Screenshots of every page before the improvements: [docs/screenshots/v0](docs/sc
 
 ## Status
 
-Current version: **v0.7.0 (Phase 7)**: the home page is the comparison. A returning user with a saved location sees results with
+Current version: **v0.8.0 (Phase 8)**: accessibility beyond what axe sees. Every touch target takes a tap in 44 px on a 390 px
+phone; prices are read as "… שקלים" and every number goes through `Intl.NumberFormat('he-IL')`; the results are lists with a
+heading per store, in screen order; the map is hidden from the keyboard and screen reader behind a one-line summary; sheets trap
+focus, close with Escape and return focus; the auto-refresh is announced; the whole compare flow works with the keyboard alone;
+200 % text and a 320 px screen do not scroll sideways. axe, targets, focus rings and the keyboard journey run in CI
+(Accessibility, below). The NVDA pass is still to be run by a person (checklist in docs/ACCESSIBILITY.md).
+
+v0.7.0 (Phase 7): the home page is the comparison. A returning user with a saved location sees results with
 no tap; a new user gets one card with two equal ways to give a location (the device location, asked for only on that tap, or an
 address) and a sample basket, and the comparison starts as soon as a location exists. The bar names the area with a one-tap
 "שינוי", and the last 3 places are kept. Preferences are saved on the server and follow the account to other devices; logging in
@@ -186,6 +193,7 @@ The home page is the comparison (Phase 7).
 ```bash
 pnpm test               # all unit and integration tests (no network needed)
 pnpm typecheck          # TypeScript checks for every package
+pnpm lint               # eslint-plugin-jsx-a11y (strict) + react-hooks on the web app
 pnpm test:e2e           # browser end-to-end tests (first time: pnpm --filter @grocery/e2e exec playwright install chromium)
 pnpm build              # production build
 ```
@@ -197,6 +205,8 @@ Browser checks (not part of `pnpm test`; they need a demo API and a web build ru
 
 ```bash
 node apps/e2e/scripts/axe.mjs --web <web url>       # axe-core on every page, light and dark, sheets open
+node apps/e2e/scripts/targets.mjs --web <web url>   # touch targets: a tap in a 44 px circle on every control, every state
+node apps/e2e/scripts/sr-tree.mjs --web <web url>   # what a screen reader is given: tab stops, live region, accessibility trees
 node apps/e2e/scripts/visual.mjs --web <web url>    # the docs/screenshots/v0.6 captures
 node apps/e2e/scripts/fps.mjs --web <web url>       # animation frame rate on a 4x CPU-throttled phone viewport
 cd apps/e2e && TAPS_WEB=<web url> npx playwright test --config scripts/taps.config.ts   # taps per journey (README, Journeys)
@@ -529,6 +539,7 @@ route 122–129 kB (+149 kB Leaflet on Results).
 | Timeouts / partial results | Working | answers as soon as every store resolved; 8 s per PriceIL request, 15 s ceiling per comparison, failing stores retried in the background; client waits budget + 5 s; partial-results banner; skeleton loaders |
 | Price cache + background refresh | Working (real prices) | per (store, product) in SQLite, 6 h stale-while-revalidate; refresh by user value (compared baskets, then data/popular-baskets.json) |
 | Streaming results | Working (real prices) | GET /v1/compare/stream; stores appear as they arrive, stable order, re-sort on request or when done |
+| Accessibility | Working (NVDA pass open) | 44 px targets, screen-reader names and order, keyboard-only flow, focus rings, live updates, 200 % text; checked in CI (Accessibility, below) |
 | Mobile app | Not implemented | plan in `apps/mobile/README.md` |
 
 ## Design system
@@ -562,21 +573,53 @@ permission or legal advice (backlog).
 
 **Screenshots** of the results list and the settings sheet, light and dark, mobile and desktop: [docs/screenshots/v0.6](docs/screenshots/v0.6/README.md).
 
-## Accessibility status
+## Accessibility
 
-- **axe-core 4.10.2, v0.6.0** (WCAG 2.0/2.1/2.2 A + AA and best practices, mobile viewport, demo data, `apps/e2e/scripts/axe.mjs`):
-  0 violations on every page in light and dark mode, including `/results` with the location sheet and the clubs sheet open.
-  v0.5.0 with the same script: `/results` had `link-in-text-block` (the map attribution link) in both modes and, depending on where
-  the pins fall, `target-size` on overlapping map pins; both are gone (the attribution keeps its own colours; partial-store pins are
-  drawn only, not tappable).
-- **Phase 6 fixes of earlier manual findings:** every touch target is at least 44×44 px (navigation links, basket +/−/✕, a 44 px
-  hit area around the smaller pills); the basket +/−/✕ labels include the product name; the address and basket-name inputs have
-  labels; a skip link leads past the navigation; grey badges and input fields use the contrast-checked tokens; text sizes are in
-  `rem`. Still open: the map's own controls add keyboard stops before the first result.
-- **Earlier (v0.0.0):** `/results` 1 serious (`link-in-text-block`, contrast 2.55:1); the manual findings above.
-- **v0.0.0 manual findings** (most fixed in Phase 6, above): touch targets below 44×44 px; basket +/−/✕ labels without the product
-  name; unlabelled inputs; 9 map keyboard stops and no skip link; grey badges 4.42:1 and input borders 1.25:1; font sizes in px.
-- Details: section 6 of [docs/SYSTEM_DISCOVERY_REPORT.md](docs/SYSTEM_DISCOVERY_REPORT.md).
+Phase 8 (v0.8.0). Full write-up, findings and the screen-reader checklist: [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md).
+
+**axe-core 4.10 per route** (WCAG 2.0/2.1/2.2 A + AA and best practices, 390 px, demo data; `tests/accessibility.spec.ts` in CI):
+
+| Route / state | Light | Dark |
+|---|---|---|
+| / (new user: onboarding) | 0 | 0 |
+| /basket | 0 | 0 |
+| /basket (search results) | 0 | 0 |
+| /location | 0 | 0 |
+| / (results) | 0 | 0 |
+| / (results, score details open) | 0 | 0 |
+| / + location sheet | 0 | 0 |
+| / + clubs sheet | 0 | 0 |
+| /store/0 | 0 | 0 |
+| /account (signed out) | 0 | 0 |
+| /account (signed in) | 0 | 0 |
+
+22 scans, 0 violations. Touch targets: 0 below 44 px on all 11 states (`scripts/targets.mjs`).
+
+**Manual checklist** (all automated in `tests/accessibility.spec.ts` unless marked):
+
+- [x] Every interactive element takes a tap in a 44 px circle (hit-tested) on every screen and sheet state at 390 px.
+- [x] Basket controls name the product ("הוסף חלב 3%", "הפחת …", "הסר …"); a quantity change is spoken.
+- [x] Prices are read with the currency ("12.90 שקלים"); numbers and distances via `Intl.NumberFormat('he-IL')`.
+- [x] Results: a list per group, a heading per store; rank, name, address, total, "הכי זול", comparison line in screen order.
+- [x] Sheets are dialogs named by their title; focus in, Tab trapped, Escape closes, focus returns to the opener.
+- [x] The auto-refresh is announced ("מעדכנים את התוצאות…", then the outcome) in one polite live region.
+- [x] Skip links reach the content and the results; the map has no tab stops and is replaced by a text summary.
+- [x] A visible 2 px focus ring at ≥ 3:1 on every control, light and dark.
+- [x] Contrast ≥ 4.5:1 text (axe) and ≥ 3:1 for rings, the selected segment's edge and text-field edges, both modes.
+- [x] Never colour alone: "הכי זול" (text + icon), partial (text), selected segment (edge + weight), old price (words), stale price (text).
+- [x] Directional icons mirror in RTL (chevrons; `.icon.dir`).
+- [x] 200 % text at 390 px and a 320 px screen: no sideways scroll, no clipped labels.
+- [x] New user → results → a store → back, with Tab / Enter / Escape only.
+- [x] eslint-plugin-jsx-a11y (strict) passes.
+- [ ] **NVDA pass over both journeys: not run** (blocked on this machine; to be done by a person with the checklist in
+  docs/ACCESSIBILITY.md). What NVDA is given was recorded with `scripts/sr-tree.mjs` instead.
+
+**Known limits:** the NVDA, VoiceOver and TalkBack passes are open; the map offers no keyboard zoom or pan (the list carries the same
+information); the sheet's drag-to-close has no keyboard twin besides Escape and the close button; numbers inside the server's prose
+other than prices keep the server's formatting.
+
+**Earlier:** v0.6.0/v0.7.0 had 0 axe violations on 16 scans; v0.5.0 had `link-in-text-block` on the map attribution and
+`target-size` on overlapping pins; v0.0.0 findings in section 6 of [docs/SYSTEM_DISCOVERY_REPORT.md](docs/SYSTEM_DISCOVERY_REPORT.md).
 
 ## API
 
@@ -610,4 +653,5 @@ Errors use `{ "error": { "code", "message" } }` with a stable code; the list and
 | 2026-12-01 | 4 | feature/04-ranking-ux | v0.4.0 | Ranking modes cheapest (default) / nearest / balanced with a deterministic order; a comparison line per store (vs. the cheapest total and the nearest store); stores with missing items listed after every full basket, marked, with a partial total (SHOW_PARTIAL_STORES); auto-refresh after the first comparison (400 ms debounce, one request per burst, newer cancels older, old results dimmed). Requests per action unchanged (1 compare; same price-source requests in every mode, tested); real-data timings measured during a PriceIL outage (re-measured healthy in Phase 5) |
 | 2026-12-01 | 5 | feature/05 (design brief) | v0.5.0 | Design brief docs/DESIGN_BRIEF.md from Apple's HIG (spacing, type scale, colour tokens with contrast checks, components, motion, touch targets; HIG values cited, motion numbers marked as project choices); README Design system section. v0.3.0 and v0.4.0 real-data timings re-measured with PriceIL healthy (cold cache, partial at the 15 s budget on the free plan). No application code changes |
 | 2026-12-02 | 7 | feature/07-onboarding-account | v0.7.0 | Home = results: a saved location compares with no tap (a result younger than 15 min is shown as it is); a new user gets one card with two equal options (device location, asked only on the tap; address) and a sample basket of curated staples, and the comparison starts as soon as a location exists. Location bar with the area name (from the nearest stores) and a one-tap "שינוי" (location sheet); last 3 places. Preferences (ranking mode, radius, last/recent places and the rest) read from the server on startup and after login, written 800 ms after a change. Login merges the anonymous account (account wins on conflict, anonymous fills gaps, recent places joined, baskets kept; tested). Account page: email, editable preferences, logout as a destructive row. Area pre-warm queued at background priority when a location is set; no measurable effect on a first comparison on the free plan. Taps: new user 5 → 1 (+ browser prompt), returning 1 → 0. Demo timings within noise, requests per action unchanged; axe 0 violations including the onboarding card. `.gitattributes` (LF) |
+| 2026-12-02 | 8 | feature/08-accessibility | v0.8.0 | Accessibility beyond axe. Touch targets hit-tested on every screen and sheet state at 390 px: 0 below 44 px (checkbox rows edge to edge, 44 px map zoom, pins drawn not tapped, attribution link in a 44 px row). Prices via `Intl.NumberFormat('he-IL')` and read as "שקלים"; results as lists with a heading per store in screen order; map `aria-hidden` with no tab stops and a text summary; attribution 16.8:1; sheets trap focus and return it; one polite live region for the auto-refresh; focus kept after onboarding; skip link to the results; segmented control with arrow keys and a 3:1 edge; text fields with a 3:1 edge; names carry the product/store; the nav wraps at 200 % text. axe 0 on 22 scans; jsx-a11y (strict) in CI; `tests/accessibility.spec.ts` (axe per state, targets, rings, sheets, live region, colour, 200 %/320 px, keyboard-only journey). NVDA pass not run (blocked on this machine; checklist in docs/ACCESSIBILITY.md) |
 | 2026-12-02 | 6 | feature/06-visual-identity | v0.6.0 | Chain registry data/chains.json (37 chains by id; names, aliases, major flag, two brand colours per chain, all pairs ≥ 4.5:1) and matchChain(), tested over every chain and store name in grocery.db. docs/BRAND_ASSETS.md: official logo sources and terms of the major chains; none grants permission, so no logo is used (generic cart icon; backlog). Every screen restyled per docs/DESIGN_BRIEF.md in light and dark: large-title navigation bar, grouped inset lists, segmented control, location and clubs bottom sheets, pill buttons, store rows with the chain's two-colour stripe and tint, "הכי זול" as text with a check icon, hollow grey map pins for partial stores. CSS-first motion (no animation library) with reduced-motion fallbacks. axe 0 violations on every page (v0.5.0: 1–2 on /results); 60 fps when scrolling, re-ranking smoother than v0.5.0 but below 60 fps on a 4× throttled phone; page loads within noise except the /location LCP (+32 ms, a later LCP element; content on screen sooner). First-load JS +10 kB on /results |

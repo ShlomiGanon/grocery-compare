@@ -9,6 +9,7 @@
     "test": "pnpm -r test",
     "test:e2e": "pnpm --filter @grocery/e2e test",
     "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm --filter @grocery/web lint",
     "build": "pnpm -r build",
     "db:setup": "pnpm --filter @grocery/api db:setup",
     "measure": "pnpm --filter @grocery/e2e measure"

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ABORTED, createApiClient, type ApiClient, type TokenStore } from './api-client';
 import { errorCode, errorText } from './errors';
 import type { CompareRequestInput, CompareResponse, RankingMode, UserPreferences } from './types';
+import { num } from './format';
 
 /** bump whenever the compare response format or its meaning changes: results saved by another version are discarded, not rendered */
 export const RESULT_VERSION = 8; // 8: ranking modes, partial-basket stores (complete, missingItems), comparisonLine; 7: meta.clubs (club data per chain); 6: partial + pending (time budget); 5: unlocatedOptions + meta.unlocatedStores / borrowedPriceRatio
@@ -391,17 +392,16 @@ export function useAppState(): Ctx {
 }
 
 // Display-only formatting helpers (no calculations on prices).
-export const money = (n: number) => `₪${n.toFixed(2)}`;
+export { money, km } from './format';
 /** pack size for display: 0.75 kg -> 750 גרם, 0.5 l -> 500 מ״ל */
 export function sizeText(s: { value: number; unit: 'kg' | 'l' | 'unit' } | null | undefined): string {
   if (!s) return '';
-  const n = (v: number) => String(Math.round(v * 100) / 100);
+  const n = num;
   if (s.unit === 'kg') return s.value < 1 ? `${n(s.value * 1000)} גרם` : `${n(s.value)} ק״ג`;
   if (s.unit === 'l') return s.value < 1 ? `${n(s.value * 1000)} מ״ל` : `${n(s.value)} ליטר`;
   return `${n(s.value)} יח׳`;
 }
 
-export const km = (n: number) => `${n.toFixed(1)} ק״מ`;
 /** "street, city" for display; the city is not repeated when the source's address already ends with it ("בעלי המלאכה 3 , נתיבות") */
 export const storeAddress = (s: { address?: string | null; city: string }) => {
   const a = (s.address ?? '').replace(/[\s,]+$/, '').trim();
