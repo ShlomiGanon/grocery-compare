@@ -10,7 +10,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { arg, buildState, launch, newContext } from './ui-setup.mjs';
+import { arg, basketPath, buildState, launch, newContext } from './ui-setup.mjs';
 
 const WEB = arg('web', 'http://localhost:3000').replace(/\/$/, '');
 const JSON_OUT = arg('json', null);
@@ -25,8 +25,10 @@ async function scan(page) {
   }, TAGS);
 }
 
+// v0.7: the home page is the results and the basket is /basket; '/results' redirects to '/'
+const BASKET = await basketPath(WEB);
 const PAGES = [
-  { name: '/', path: '/' },
+  { name: `${BASKET} (basket)`, path: BASKET },
   { name: '/location', path: '/location' },
   { name: '/results', path: '/results', ready: '[data-testid=option-card]' },
   { name: '/results + location sheet', path: '/results', ready: '[data-testid=option-card]', sheet: 'open-location-sheet' },
@@ -38,6 +40,15 @@ const PAGES = [
 const browser = await launch();
 const out = {};
 for (const scheme of ['light', 'dark']) {
+  // a new user's home page (v0.7: the onboarding card with the sample basket), before any state exists
+  if (BASKET === '/basket') {
+    const fresh = await newContext(browser, { size: 'mobile', scheme, reducedMotion: 'reduce' });
+    const p0 = await fresh.newPage();
+    await p0.goto(WEB + '/', { waitUntil: 'load' });
+    await p0.waitForSelector('[data-testid=onboarding-basket]', { timeout: 15_000 });
+    out[`${scheme} / (new user: onboarding)`] = await scan(p0);
+    await fresh.close();
+  }
   const ctx = await newContext(browser, { size: 'mobile', scheme, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   await buildState(page, WEB);

@@ -49,12 +49,17 @@ async function addFirst(page, q) {
   await btn.click();
 }
 
-/** basket of three demo products, location by GPS, first comparison; ends on /results with the results on screen */
+/** the basket builder: /basket from v0.7 (the home page is the results), / before */
+export async function basketPath(web) {
+  return (await fetch(web + '/basket')).ok ? '/basket' : '/';
+}
+
+/** basket of three demo products, location by GPS, first comparison; ends on the results with the results on screen */
 export async function buildState(page, web) {
-  await page.goto(web + '/');
+  await page.goto(web + (await basketPath(web)));
   for (const q of ['חלב', 'לחם', 'ביצים']) await addFirst(page, q);
   await page.goto(web + '/location');
-  await page.getByRole('button', { name: /השתמשו במיקום שלי/ }).click();
+  await page.getByRole('button', { name: /השתמש(ו)? במיקום שלי/ }).click();
   await page.getByText(/המיקום הנוכחי שלי/).first().waitFor();
   await page.getByRole('button', { name: 'השוואת חנויות' }).click();
   await page.waitForSelector('[data-testid=progress]', { state: 'detached', timeout: 60_000 });

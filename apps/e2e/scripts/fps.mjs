@@ -48,7 +48,7 @@ const SCENARIOS = {
     await page.goto(WEB + '/location');
     await page.waitForLoadState('load');
     await startRecording(page);
-    await page.getByRole('link', { name: 'תוצאות' }).click();
+    await page.getByRole('link', { name: /^(תוצאות|השוואה)$/ }).click();
     await page.waitForSelector('[data-testid=option-card]');
     await page.waitForTimeout(900);
   },

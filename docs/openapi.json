@@ -2060,6 +2060,158 @@
         }
       }
     },
+    "/v1/areas/prepare": {
+      "post": {
+        "summary": "The user set a location: the area name for the location bar, and its prices queued at background priority (pre-warm)",
+        "tags": [
+          "location"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "location": {
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "lng": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lng"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "radiusKm": {
+                    "type": "number",
+                    "minimum": 0.5,
+                    "maximum": 50,
+                    "default": 5
+                  },
+                  "productIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 100
+                    },
+                    "maxItems": 100,
+                    "default": []
+                  }
+                },
+                "required": [
+                  "location"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "area": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "prewarm": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "queued": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "queued"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "area",
+                    "prewarm"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/baskets/sample": {
+      "get": {
+        "summary": "A starter basket for a new user (everyday products the active price source carries)",
+        "tags": [
+          "baskets"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "qty": {
+                            "type": "number",
+                            "exclusiveMinimum": true,
+                            "minimum": 0,
+                            "maximum": 1000
+                          },
+                          "nameHe": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "qty",
+                          "nameHe"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/auth/anonymous": {
       "post": {
         "summary": "Start an anonymous session",
@@ -2096,6 +2248,22 @@
                         "id",
                         "email",
                         "isAnonymous"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "merged": {
+                      "type": "object",
+                      "properties": {
+                        "baskets": {
+                          "type": "integer"
+                        },
+                        "preferences": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "baskets",
+                        "preferences"
                       ],
                       "additionalProperties": false
                     }
@@ -2182,6 +2350,22 @@
                         "isAnonymous"
                       ],
                       "additionalProperties": false
+                    },
+                    "merged": {
+                      "type": "object",
+                      "properties": {
+                        "baskets": {
+                          "type": "integer"
+                        },
+                        "preferences": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "baskets",
+                        "preferences"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -2231,6 +2415,7 @@
     },
     "/v1/auth/login": {
       "post": {
+        "summary": "Log in; if a bearer token of an anonymous user is sent, its preferences and baskets are merged into the account (the account wins on conflict, the anonymous data fills gaps) and the anonymous account is removed",
         "tags": [
           "auth"
         ],
@@ -2261,6 +2446,11 @@
             }
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",
@@ -2293,11 +2483,137 @@
                         "isAnonymous"
                       ],
                       "additionalProperties": false
+                    },
+                    "merged": {
+                      "type": "object",
+                      "properties": {
+                        "baskets": {
+                          "type": "integer"
+                        },
+                        "preferences": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "baskets",
+                        "preferences"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "token",
                     "user"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "summary": "The account the token belongs to",
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string",
+                      "format": "email",
+                      "nullable": true
+                    },
+                    "isAnonymous": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "email",
+                    "isAnonymous"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
                   ],
                   "additionalProperties": false
                 }
@@ -3328,6 +3644,80 @@
                       "minimum": 0.5,
                       "maximum": 50,
                       "default": 5
+                    },
+                    "lastLocation": {
+                      "type": "object",
+                      "properties": {
+                        "lat": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "lng": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        },
+                        "area": {
+                          "type": "string",
+                          "maxLength": 100,
+                          "nullable": true,
+                          "default": null
+                        }
+                      },
+                      "required": [
+                        "lat",
+                        "lng",
+                        "label"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "default": null
+                    },
+                    "recentLocations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "lat": {
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
+                          },
+                          "lng": {
+                            "type": "number",
+                            "minimum": -180,
+                            "maximum": 180
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "area": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "nullable": true,
+                            "default": null
+                          }
+                        },
+                        "required": [
+                          "lat",
+                          "lng",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 3,
+                      "default": []
+                    },
+                    "savedAt": {
+                      "type": "string"
                     }
                   },
                   "additionalProperties": false
@@ -3452,6 +3842,80 @@
                     "minimum": 0.5,
                     "maximum": 50,
                     "default": 5
+                  },
+                  "lastLocation": {
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "lng": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "area": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "nullable": true,
+                        "default": null
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lng",
+                      "label"
+                    ],
+                    "additionalProperties": false,
+                    "nullable": true,
+                    "default": null
+                  },
+                  "recentLocations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "lat": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "lng": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        },
+                        "area": {
+                          "type": "string",
+                          "maxLength": 100,
+                          "nullable": true,
+                          "default": null
+                        }
+                      },
+                      "required": [
+                        "lat",
+                        "lng",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 3,
+                    "default": []
+                  },
+                  "savedAt": {
+                    "type": "string"
                   }
                 },
                 "additionalProperties": false
@@ -3510,6 +3974,80 @@
                       "minimum": 0.5,
                       "maximum": 50,
                       "default": 5
+                    },
+                    "lastLocation": {
+                      "type": "object",
+                      "properties": {
+                        "lat": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "lng": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        },
+                        "area": {
+                          "type": "string",
+                          "maxLength": 100,
+                          "nullable": true,
+                          "default": null
+                        }
+                      },
+                      "required": [
+                        "lat",
+                        "lng",
+                        "label"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "default": null
+                    },
+                    "recentLocations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "lat": {
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
+                          },
+                          "lng": {
+                            "type": "number",
+                            "minimum": -180,
+                            "maximum": 180
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "area": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "nullable": true,
+                            "default": null
+                          }
+                        },
+                        "required": [
+                          "lat",
+                          "lng",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 3,
+                      "default": []
+                    },
+                    "savedAt": {
+                      "type": "string"
                     }
                   },
                   "additionalProperties": false
