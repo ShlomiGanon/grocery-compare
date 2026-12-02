@@ -339,7 +339,8 @@ export async function buildApp(deps: AppDeps) {
         };
         for (const code of deps.sampleBasket?.barcodes ?? []) {
           try {
-            add((await deps.data.searchProducts(code, 3)).find((x) => x.gtin === code));
+            // a barcode search answers with that product; PriceIL groups barcodes, so its products carry no single gtin (null)
+            add((await deps.data.searchProducts(code, 3)).find((x) => x.gtin === code || x.gtin === null));
           } catch {
             /* a lookup that fails leaves that product out */
           }
