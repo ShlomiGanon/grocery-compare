@@ -6,8 +6,9 @@
   "scripts": {
     "dev:api": "pnpm --filter @grocery/api dev",
     "dev:web": "pnpm --filter @grocery/web dev",
-    "test": "pnpm -r test",
-    "test:e2e": "pnpm --filter @grocery/e2e test",
+    "test": "pnpm -r --filter \"!@grocery/e2e\" test",
+    "e2e": "pnpm --filter @grocery/e2e test",
+    "test:e2e": "pnpm e2e",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm --filter @grocery/web lint",
     "build": "pnpm -r build",
