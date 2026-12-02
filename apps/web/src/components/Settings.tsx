@@ -1,18 +1,27 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { LocateFixed, MapPin, Search } from 'lucide-react';
-import { useAppState } from '@/lib/state';
+import { Check, History, LocateFixed, MapPin, Search } from 'lucide-react';
+import { placeName, useAppState, type UserLocation } from '@/lib/state';
 import { errorText } from '@/lib/errors';
 import type { ClubsResponse, GeocodeResult } from '@/lib/types';
 
-/** where the user is (GPS or an address) and the search radius; used on /location and in the results page's location sheet */
-export function LocationSettings() {
-  const { api, location, radiusKm, update } = useAppState();
+/**
+ * The two ways to say where the user is: the device location or an address. The browser's location prompt is shown ONLY from
+ * `useMyLocation`, i.e. when the user taps that button, never on page load (HIG Privacy: ask in context, when the feature is used).
+ */
+export function useLocationPicker(onChosen?: () => void) {
+  const { api, setLocation } = useAppState();
   const [address, setAddress] = useState('');
   const [options, setOptions] = useState<GeocodeResult[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function choose(loc: UserLocation) {
+    setLocation(loc);
+    setOptions([]);
+    onChosen?.();
+  }
 
   function useMyLocation() {
     setError(null);
@@ -23,8 +32,8 @@ export function LocationSettings() {
     setBusy(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        update({ location: { lat: pos.coords.latitude, lng: pos.coords.longitude, label: 'המיקום הנוכחי שלי' } });
         setBusy(false);
+        choose({ lat: pos.coords.latitude, lng: pos.coords.longitude, label: 'המיקום הנוכחי שלי' });
       },
       () => {
         setBusy(false);
@@ -40,7 +49,9 @@ export function LocationSettings() {
     setError(null);
     try {
       const r = await api.geocode(address.trim());
-      setOptions(r.items);
+      // a single match is taken at once (one tap less); several are offered as a list
+      if (r.items.length === 1) choose({ lat: r.items[0]!.location.lat, lng: r.items[0]!.location.lng, label: r.items[0]!.label });
+      else setOptions(r.items);
       if (r.items.length === 0) setError('לא נמצאה כתובת. נסו לנסח אחרת (רחוב, עיר).');
     } catch (e) {
       setError(errorText(e));
@@ -49,51 +60,130 @@ export function LocationSettings() {
     }
   }
 
+  return { address, setAddress, options, busy, error, useMyLocation, searchAddress, choose };
+}
+
+/** the address field, its matches and errors (shared by the onboarding card and the location settings) */
+function AddressField({ picker, placeholder }: { picker: ReturnType<typeof useLocationPicker>; placeholder: string }) {
+  const { address, setAddress, options, busy, error, searchAddress, choose } = picker;
+  return (
+    <>
+      <form
+        className="row"
+        style={{ flexWrap: 'nowrap' }}
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void searchAddress();
+        }}
+      >
+        <input type="text" placeholder={placeholder} aria-label="כתובת או עיר" value={address} onChange={(e) => setAddress(e.target.value)} style={{ flex: 1 }} enterKeyHint="search" />
+        <button type="submit" disabled={busy}>
+          <Search className="icon" aria-hidden="true" />
+          חיפוש
+        </button>
+      </form>
+      {options.length > 0 && (
+        <ul className="list inset rows" style={{ marginTop: 8 }} aria-label="כתובות שנמצאו">
+          {options.map((o, i) => (
+            <li key={i}>
+              <button type="button" className="row-btn" onClick={() => choose({ lat: o.location.lat, lng: o.location.lng, label: o.label })}>
+                <MapPin className="icon" aria-hidden="true" style={{ color: 'var(--secondary-label)' }} />
+                <span className="grow">{o.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <div className="notice err" role="alert" style={{ marginTop: 8, marginBottom: 0 }}>{error}</div>}
+    </>
+  );
+}
+
+/**
+ * Home for a user with no location yet: one card, two equal ways in (device location / address). Nothing is asked on load; the
+ * comparison starts as soon as a location exists (the page does that).
+ */
+export function OnboardingCard() {
+  const { radiusKm, basket, sampleBasket } = useAppState();
+  const picker = useLocationPicker();
+  return (
+    <section className="card onboarding" aria-labelledby="onboarding-title" data-testid="onboarding">
+      <h2 id="onboarding-title">איפה לחפש חנויות?</h2>
+      <p className="muted">נשווה את מחיר הסל בחנויות במרחק של עד <span className="num">{radiusKm}</span> ק״מ. המיקום משמש רק לחיפוש החנויות הקרובות.</p>
+      <div className="onboarding-options">
+        <button type="button" className="block" onClick={picker.useMyLocation} disabled={picker.busy} data-testid="use-my-location">
+          <LocateFixed className="icon" aria-hidden="true" />
+          השתמש במיקום שלי
+        </button>
+        <div className="or" aria-hidden="true">או</div>
+        <AddressField picker={picker} placeholder="הזינו כתובת או עיר" />
+      </div>
+      {basket.length > 0 && (
+        <p className="muted" style={{ marginTop: 12, marginBottom: 0 }} data-testid="onboarding-basket">
+          {sampleBasket ? 'סל לדוגמה' : 'הסל שלכם'}: {basket.map((l) => l.nameHe).join(', ')}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** the last places (newest first); the chosen one shows a checkmark, a tap on another switches to it */
+export function RecentLocations({ onChosen }: { onChosen?: () => void }) {
+  const { location, recentLocations, setLocation } = useAppState();
+  if (recentLocations.length === 0) return null;
+  const current = (l: UserLocation) => !!location && Math.abs(l.lat - location.lat) < 1e-4 && Math.abs(l.lng - location.lng) < 1e-4;
+  return (
+    <>
+      <h3 className="section-header">מיקומים אחרונים</h3>
+      <div className="card" style={{ paddingBlock: 0 }}>
+        <ul className="list inset rows" data-testid="recent-locations">
+          {recentLocations.map((l) => (
+            <li key={`${l.lat},${l.lng}`}>
+              <button
+                type="button"
+                className="row-btn"
+                aria-current={current(l) ? 'true' : undefined}
+                onClick={() => {
+                  if (!current(l)) setLocation(l);
+                  onChosen?.();
+                }}
+              >
+                <History className="icon" aria-hidden="true" style={{ color: 'var(--secondary-label)' }} />
+                <span className="grow">
+                  {placeName(l)}
+                  {l.area && l.label !== l.area && <span className="row-sub">{l.label}</span>}
+                </span>
+                {current(l) && <Check className="icon" aria-label="נבחר" style={{ color: 'var(--tint)' }} />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+}
+
+/** where the user is (GPS or an address), recent places and the search radius; on /location and in the location sheet */
+export function LocationSettings({ onChosen }: { onChosen?: () => void } = {}) {
+  const { location, radiusKm, update } = useAppState();
+  const picker = useLocationPicker(onChosen);
+
   return (
     <>
       <div className="card">
         <h2>איפה אתם?</h2>
-        <button onClick={useMyLocation} disabled={busy} className="block">
+        <button onClick={picker.useMyLocation} disabled={picker.busy} className="block">
           <LocateFixed className="icon" aria-hidden="true" />
-          השתמשו במיקום שלי
+          השתמש במיקום שלי
         </button>
-        <div className="row" style={{ marginTop: 12, flexWrap: 'nowrap' }}>
-          <input
-            type="text"
-            placeholder="או הזינו כתובת / עיר"
-            aria-label="כתובת או עיר"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && searchAddress()}
-            style={{ flex: 1 }}
-          />
-          <button onClick={searchAddress} disabled={busy}>
-            <Search className="icon" aria-hidden="true" />
-            חיפוש
-          </button>
+        <div style={{ marginTop: 12 }}>
+          <AddressField picker={picker} placeholder="או הזינו כתובת / עיר" />
         </div>
-        {options.length > 0 && (
-          <ul className="list inset" style={{ marginTop: 8 }}>
-            {options.map((o, i) => (
-              <li key={i}>
-                <button
-                  className="plain"
-                  style={{ width: '100%', justifyContent: 'flex-start', paddingInline: 0, fontWeight: 400, color: 'var(--label)' }}
-                  onClick={() => {
-                    update({ location: { lat: o.location.lat, lng: o.location.lng, label: o.label } });
-                    setOptions([]);
-                  }}
-                >
-                  <MapPin className="icon" aria-hidden="true" style={{ color: 'var(--secondary-label)' }} />
-                  {o.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {error && <div className="notice err" style={{ marginTop: 8, marginBottom: 0 }}>{error}</div>}
         {location && <p className="notice info" style={{ marginTop: 12, marginBottom: 0 }}>מיקום נבחר: {location.label}</p>}
       </div>
+
+      <RecentLocations onChosen={onChosen} />
 
       <div className="card">
         <h2>טווח חיפוש: <span className="num">{radiusKm}</span> ק״מ</h2>

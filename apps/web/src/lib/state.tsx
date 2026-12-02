@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ABORTED, createApiClient, type ApiClient, type TokenStore } from './api-client';
 import { errorCode, errorText } from './errors';
-import type { CompareRequestInput, CompareResponse, RankingMode } from './types';
+import type { CompareRequestInput, CompareResponse, RankingMode, UserPreferences } from './types';
 
 /** bump whenever the compare response format or its meaning changes: results saved by another version are discarded, not rendered */
 export const RESULT_VERSION = 8; // 8: ranking modes, partial-basket stores (complete, missingItems), comparisonLine; 7: meta.clubs (club data per chain); 6: partial + pending (time budget); 5: unlocatedOptions + meta.unlocatedStores / borrowedPriceRatio
@@ -19,7 +19,14 @@ export interface UserLocation {
   lat: number;
   lng: number;
   label: string;
+  /** the town of the nearest stores (from the server); null/absent until known */
+  area?: string | null;
 }
+/** how many recent locations are kept */
+export const RECENT_LOCATIONS = 3;
+const sameLocation = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lng - b.lng) < 1e-4;
+/** the short name of a location for the location bar: the area when known, otherwise the label up to its first comma */
+export const placeName = (l: UserLocation) => l.area || l.label.split(',')[0]!.trim();
 interface Persisted {
   basket: BasketLine[];
   location: UserLocation | null;
@@ -30,8 +37,12 @@ interface Persisted {
   includeUnlocated: boolean;
   /** the user's borrowed-price ratio; null = the server's default (range and default come from GET /v1/settings) */
   borrowedPriceRatio: number | null;
-  /** how the results are ordered (kept on this device for now) */
+  /** how the results are ordered */
   rankingMode: RankingMode;
+  /** the last RECENT_LOCATIONS places, newest first */
+  recentLocations: UserLocation[];
+  /** the basket is the starter basket the app filled in for a new user (not chosen by them) */
+  sampleBasket?: boolean;
   last: CompareResponse | null;
   /** the request `last` answers (its JSON): an identical request is never sent again by the auto-refresh */
   lastRequestKey?: string | null;
@@ -39,7 +50,24 @@ interface Persisted {
   lastVersion?: number;
 }
 
-const DEFAULTS: Persisted = { basket: [], location: null, radiusKm: 5, clubs: [], distanceWeight: 0.5, includeUnlocated: false, borrowedPriceRatio: null, rankingMode: 'cheapest', last: null, lastRequestKey: null, lastVersion: RESULT_VERSION };
+const DEFAULTS: Persisted = { basket: [], location: null, radiusKm: 5, clubs: [], distanceWeight: 0.5, includeUnlocated: false, borrowedPriceRatio: null, rankingMode: 'cheapest', recentLocations: [], sampleBasket: false, last: null, lastRequestKey: null, lastVersion: RESULT_VERSION };
+
+/** the preferences kept on the server (GET/PUT /v1/me/preferences), from the state */
+export function preferencesOf(s: Persisted): UserPreferences {
+  const loc = (l: UserLocation) => ({ lat: l.lat, lng: l.lng, label: l.label.slice(0, 300), area: l.area ?? null });
+  return {
+    clubs: [...s.clubs].sort(),
+    rankingMode: s.rankingMode,
+    distanceWeight: s.distanceWeight,
+    includeUnlocated: s.includeUnlocated,
+    radiusKm: s.radiusKm,
+    ...(s.borrowedPriceRatio !== null ? { borrowedPriceRatio: s.borrowedPriceRatio } : {}),
+    lastLocation: s.location ? loc(s.location) : null,
+    recentLocations: s.recentLocations.slice(0, RECENT_LOCATIONS).map(loc),
+  };
+}
+/** how long preference changes must stay unchanged before they are written to the server */
+export const PREFS_SAVE_MS = 800;
 const KEY = 'gc_state_v1';
 const TOKEN_KEY = 'gc_token';
 
@@ -103,6 +131,12 @@ interface Ctx extends Persisted {
   changeQty: (productId: string, dir: 1 | -1) => void;
   removeLine: (productId: string) => void;
   setBasket: (lines: BasketLine[]) => void;
+  /** choose where to compare from: becomes the newest recent location; the server resolves its area and pre-warms its prices */
+  setLocation: (loc: UserLocation) => void;
+  /** the server's preferences were read (or could not be): until then nothing is written back */
+  prefsLoaded: boolean;
+  /** read the preferences from the server again (after login) and apply them */
+  reloadPreferences: () => Promise<void>;
   compare: CompareRun;
   /**
    * Runs the comparison for the current settings. An identical request already running is joined, not sent again; `force` runs
@@ -194,16 +228,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     if (patch.last) setLastStale(false); // a fresh valid result replaces the discarded one
     setState((s) => ({ ...s, ...patch, ...(patch.last ? { lastVersion: RESULT_VERSION } : {}) }));
   }, []);
-  const setBasket = useCallback((basket: BasketLine[]) => setState((s) => ({ ...s, basket })), []);
+  // any change the user makes to the basket makes it theirs (no longer the starter basket)
+  const setBasket = useCallback((basket: BasketLine[]) => setState((s) => ({ ...s, basket, sampleBasket: false })), []);
   const addProduct = useCallback((p: { id: string; nameHe: string; isWeighted: boolean }) => {
     setState((s) => {
       if (s.basket.some((l) => l.productId === p.id)) return s;
-      return { ...s, basket: [...s.basket, { productId: p.id, nameHe: p.nameHe, qty: 1, isWeighted: p.isWeighted }] };
+      return { ...s, sampleBasket: false, basket: [...s.basket, { productId: p.id, nameHe: p.nameHe, qty: 1, isWeighted: p.isWeighted }] };
     });
   }, []);
   const changeQty = useCallback((productId: string, dir: 1 | -1) => {
     setState((s) => ({
       ...s,
+      sampleBasket: false,
       basket: s.basket.flatMap((l) => {
         if (l.productId !== productId) return [l];
         const step = l.isWeighted ? 0.5 : 1;
@@ -213,7 +249,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
   const removeLine = useCallback(
-    (productId: string) => setState((s) => ({ ...s, basket: s.basket.filter((l) => l.productId !== productId) })),
+    (productId: string) => setState((s) => ({ ...s, sampleBasket: false, basket: s.basket.filter((l) => l.productId !== productId) })),
     [],
   );
 
@@ -246,9 +282,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         persist({ ...stateRef.current, last: res, lastRequestKey: key, lastVersion: RESULT_VERSION });
         setState((st) => ({ ...st, last: res, lastRequestKey: key, lastVersion: RESULT_VERSION }));
         setRun({ loading: false, live: null, error: null, mismatch: false });
-        // best-effort persistence of preferences (never blocks or fails the comparison)
-        const p = req.preferences!;
-        api.savePreferences({ clubs: p.clubs ?? [], rankingMode: p.rankingMode ?? 'cheapest', distanceWeight: p.distanceWeight ?? 0.5, radiusKm: req.radiusKm ?? 5, includeUnlocated: p.includeUnlocated ?? false, ...(p.borrowedPriceRatio !== undefined ? { borrowedPriceRatio: p.borrowedPriceRatio } : {}) }).catch(() => undefined);
       })
       .catch((e) => {
         if (!current() || errorCode(e) === ABORTED) return;
@@ -281,9 +314,72 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, [hydrated, compared, requestKey, state.lastRequestKey, runCompare]);
 
+  // ---- location: recent places, area name and pre-warm ----
+  const setLocation = useCallback((loc: UserLocation) => {
+    const s = stateRef.current;
+    const known = s.recentLocations.find((r) => sameLocation(r, loc));
+    const next: UserLocation = { ...loc, area: loc.area ?? known?.area ?? null };
+    setState((st) => ({ ...st, location: next, recentLocations: [next, ...st.recentLocations.filter((r) => !sameLocation(r, next))].slice(0, RECENT_LOCATIONS) }));
+    // one request: the area name for the bar, and the area's prices queued at background priority before the first comparison
+    api
+      .prepareArea({ location: { lat: next.lat, lng: next.lng }, radiusKm: s.radiusKm, productIds: s.basket.map((l) => l.productId) })
+      .then(({ area }) => {
+        if (!area || area === next.area) return;
+        const named = (l: UserLocation) => (sameLocation(l, next) ? { ...l, area } : l);
+        setState((st) => ({ ...st, location: st.location ? named(st.location) : st.location, recentLocations: st.recentLocations.map(named) }));
+      })
+      .catch(() => undefined); // best effort: the label stays, and a comparison fetches what it needs itself
+  }, []);
+
+  // ---- preferences on the server: read once on startup (and after login); every change is written after PREFS_SAVE_MS ----
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
+  /** the preferences JSON the server holds, as far as this tab knows: an unchanged state is never written back */
+  const serverPrefs = useRef<string | null>(null);
+  const reloadPreferences = useCallback(async () => {
+    try {
+      const p = await api.getPreferences();
+      // an account that never saved preferences has nothing to give: this device's settings are written to it instead
+      if (p.savedAt) {
+        const loc = (l: NonNullable<UserPreferences['lastLocation']>): UserLocation => ({ lat: l.lat, lng: l.lng, label: l.label, area: l.area });
+        const fromServer: Partial<Persisted> = {
+          clubs: p.clubs,
+          rankingMode: p.rankingMode,
+          distanceWeight: p.distanceWeight,
+          includeUnlocated: p.includeUnlocated,
+          radiusKm: p.radiusKm,
+          borrowedPriceRatio: p.borrowedPriceRatio ?? null,
+          ...(p.lastLocation ? { location: loc(p.lastLocation) } : {}),
+          ...(p.recentLocations.length ? { recentLocations: p.recentLocations.map(loc) } : {}),
+        };
+        serverPrefs.current = JSON.stringify(preferencesOf({ ...stateRef.current, ...fromServer }));
+        setState((s) => ({ ...s, ...fromServer }));
+      }
+    } catch {
+      /* offline or the server failed: this device's settings stay in use */
+    } finally {
+      setPrefsLoaded(true);
+    }
+  }, []);
+  useEffect(() => {
+    if (hydrated) void reloadPreferences();
+  }, [hydrated, reloadPreferences]);
+  const prefsJson = useMemo(() => JSON.stringify(preferencesOf(state)), [state]);
+  useEffect(() => {
+    if (!prefsLoaded || prefsJson === serverPrefs.current) return;
+    const t = setTimeout(() => {
+      api
+        .savePreferences(JSON.parse(prefsJson) as UserPreferences)
+        .then(() => {
+          serverPrefs.current = prefsJson;
+        })
+        .catch(() => undefined); // best effort: kept on this device, written with the next change
+    }, PREFS_SAVE_MS);
+    return () => clearTimeout(t);
+  }, [prefsLoaded, prefsJson]);
+
   const value = useMemo<Ctx>(
-    () => ({ ...state, hydrated, lastStale, api, update, addProduct, changeQty, removeLine, setBasket, compare: run, runCompare }),
-    [state, hydrated, lastStale, update, addProduct, changeQty, removeLine, setBasket, run, runCompare],
+    () => ({ ...state, hydrated, lastStale, api, update, addProduct, changeQty, removeLine, setBasket, setLocation, prefsLoaded, reloadPreferences, compare: run, runCompare }),
+    [state, hydrated, lastStale, update, addProduct, changeQty, removeLine, setBasket, setLocation, prefsLoaded, reloadPreferences, run, runCompare],
   );
   return <StateCtx.Provider value={value}>{children}</StateCtx.Provider>;
 }

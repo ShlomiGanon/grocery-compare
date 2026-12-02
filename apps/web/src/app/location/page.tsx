@@ -31,7 +31,7 @@ export default function LocationPage() {
 
   // the first comparison is started here; after that the results follow every change by themselves (auto-refresh)
   function compare() {
-    router.push(last ? '/results' : '/results?run=1');
+    router.push('/');
   }
 
   return (

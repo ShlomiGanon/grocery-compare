@@ -17,6 +17,10 @@ export type {
   ClubsResponse,
   ChainClub,
   RankingMode,
+  MeResponse,
+  AreaPrepareResponse,
+  SampleBasketResponse,
+  SavedLocation,
 } from '@grocery/shared';
 
 import type { Club, GeocodeResult, Product } from '@grocery/shared';
