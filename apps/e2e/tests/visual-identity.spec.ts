@@ -11,14 +11,14 @@ async function resultsPage(browser: Browser, opts: { colorScheme?: 'light' | 'da
   const context = await browser.newContext({ geolocation: TLV, permissions: ['geolocation'], locale: 'he-IL', ...opts });
   const page = await context.newPage();
   await page.route('**/tile.openstreetmap.org/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG_1PX }));
-  await page.goto('/');
+  await page.goto('/basket');
   for (const [q, name] of [['חלב', 'חלב טרי 3%'], ['יוגורט', 'יוגורט טבעי']]) {
     await page.getByLabel('חיפוש מוצר').fill(q);
     const row = page.locator('ul.list li', { hasText: name }).filter({ has: page.getByRole('button', { name: 'הוספה' }) }).first();
     await row.getByRole('button', { name: 'הוספה' }).click();
   }
-  await page.getByRole('link', { name: /המשך למיקום והעדפות/ }).click();
-  await page.getByRole('button', { name: /השתמשו במיקום שלי/ }).click();
+  await page.getByRole('link', { name: 'העדפות' }).click();
+  await page.getByRole('button', { name: /השתמש במיקום שלי/ }).click();
   await expect(page.getByText(/מיקום נבחר/)).toBeVisible();
   await page.getByRole('button', { name: 'השוואת חנויות' }).click();
   await expect(page.getByTestId('results')).toBeVisible();
@@ -96,7 +96,7 @@ test.describe('visual identity', () => {
     const sheet = page.getByTestId('location-sheet');
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole('heading', { name: 'מיקום וטווח' })).toBeVisible();
-    await expect(sheet.getByRole('button', { name: /השתמשו במיקום שלי/ })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: /השתמש במיקום שלי/ })).toBeVisible();
     await expect(sheet.getByRole('slider', { name: 'רדיוס חיפוש בק״מ' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
@@ -125,7 +125,7 @@ test.describe('visual identity', () => {
     const { context, page } = await resultsPage(browser, { colorScheme: 'dark' });
     expect(await cssVar(page, 'body', '--system-background')).toBe('#000000');
     expect(await page.locator('body').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 0, 0)');
-    for (const [path, title] of [['/', 'בנו את הסל'], ['/location', 'מיקום והעדפות'], ['/results', 'תוצאות'], ['/account', 'חשבון']]) {
+    for (const [path, title] of [['/basket', 'בנו את הסל'], ['/location', 'מיקום והעדפות'], ['/', 'השוואת סל'], ['/account', 'חשבון']]) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1, name: title })).toHaveClass(/large-title/);
     }

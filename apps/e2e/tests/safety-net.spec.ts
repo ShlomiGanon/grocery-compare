@@ -22,11 +22,11 @@ async function addProduct(page: Page, query: string, nameFragment: string) {
   await row.getByRole('button', { name: 'הוספה' }).click();
 }
 async function toResults(page: Page) {
-  await page.goto('/');
+  await page.goto('/basket');
   await addProduct(page, 'חלב', 'חלב טרי 3%');
   await addProduct(page, 'יוגורט', 'יוגורט טבעי');
-  await page.getByRole('link', { name: /המשך למיקום והעדפות/ }).click();
-  await page.getByRole('button', { name: /השתמשו במיקום שלי/ }).click();
+  await page.getByRole('link', { name: 'העדפות' }).click();
+  await page.getByRole('button', { name: /השתמש במיקום שלי/ }).click();
   await expect(page.getByText(/מיקום נבחר/)).toBeVisible();
   await page.getByRole('button', { name: 'השוואת חנויות' }).click();
 }
@@ -111,7 +111,7 @@ test.describe('safety net: time budget, partial results, Hebrew errors', () => {
   test('search, address lookup and account errors are Hebrew too', async ({ browser }) => {
     const { context, page } = await geoPage(browser);
     await page.route('**/v1/products/search**', (route) => route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: { code: 'PROVIDER_UNAVAILABLE', message: 'The price source is unavailable' } }) }));
-    await page.goto('/');
+    await page.goto('/basket');
     await page.getByLabel('חיפוש מוצר').fill('חלב');
     await expect(page.locator('.notice.err')).toContainText('מקור המחירים אינו זמין כרגע');
 

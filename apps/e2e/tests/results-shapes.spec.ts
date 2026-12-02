@@ -23,11 +23,11 @@ async function addProduct(page: Page, query: string, nameFragment: string) {
   await row.getByRole('button', { name: 'הוספה' }).click();
 }
 async function toResults(page: Page) {
-  await page.goto('/');
+  await page.goto('/basket');
   await addProduct(page, 'חלב', 'חלב טרי 3%');
   await addProduct(page, 'יוגורט', 'יוגורט טבעי');
-  await page.getByRole('link', { name: /המשך למיקום והעדפות/ }).click();
-  await page.getByRole('button', { name: /השתמשו במיקום שלי/ }).click();
+  await page.getByRole('link', { name: 'העדפות' }).click();
+  await page.getByRole('button', { name: /השתמש במיקום שלי/ }).click();
   await expect(page.getByText(/מיקום נבחר/)).toBeVisible();
   await page.getByRole('button', { name: 'השוואת חנויות' }).click();
 }
@@ -63,33 +63,37 @@ async function seedState(page: Page, last: unknown) {
 }
 
 test.describe('results page never crashes on an unexpected result', () => {
-  test('a result saved by an older version of the app (no notFoundNearby / fullBasket): a Hebrew error with a retry button, no crash', async ({ browser }) => {
+  test('a result saved by an older version of the app (no notFoundNearby / fullBasket): discarded, never rendered; a fresh comparison runs by itself', async ({ browser }) => {
     const { context, page, errors } = await geoPage(browser);
     await seedState(page, STALE_RESULT);
-    await page.goto('/results');
-    await expect(page.getByTestId('result-mismatch')).toBeVisible();
-    await expect(page.getByTestId('result-mismatch')).toContainText('גרסה');
-    await expect(page.getByRole('button', { name: 'נסו שוב' })).toBeVisible();
+    const compare = page.waitForRequest((r) => /\/v1\/(baskets\/compare|compare\/stream)/.test(r.url()));
+    await page.goto('/');
+    await compare; // the saved location and basket are there: home compares again with no tap (Phase 7)
+    await expect(page.getByTestId('results')).toBeVisible();
+    await expect(page.getByTestId('result-mismatch')).toHaveCount(0);
     expect(errors).toEqual([]);
     await context.close();
   });
 
-  test('retrying after a stale saved result runs a fresh comparison and shows real results', async ({ browser }) => {
+  test('a stale saved result with the comparison failing: a Hebrew error with a retry button; retrying shows real results', async ({ browser }) => {
     const { context, page, errors } = await geoPage(browser);
     await toResults(page); // builds a real basket + location in the app state
     await expect(page.getByTestId('option-card').first()).toBeVisible();
-    // replace the saved result with a stale one, as if the app had been upgraded
+    // replace the saved result with a stale one, as if the app had been upgraded; the fresh comparison fails once
     await page.evaluate((l) => {
       const s = JSON.parse(localStorage.getItem('gc_state_v1')!);
       s.last = l;
       localStorage.setItem('gc_state_v1', JSON.stringify(s));
     }, STALE_RESULT);
+    let fail = true;
+    await page.route(/\/v1\/(baskets\/compare|compare\/stream)/, (r) => (fail ? ((fail = false), r.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'x' } } })) : r.continue()));
     await page.reload();
-    await expect(page.getByTestId('result-mismatch')).toBeVisible();
-    await page.getByRole('button', { name: 'נסו שוב' }).click();
+    await expect(page.getByRole('button', { name: 'נסו שוב' }).first()).toBeVisible();
+    await expect(page.getByTestId('option-card')).toHaveCount(0); // the stale result is never rendered
+    await page.getByRole('button', { name: 'נסו שוב' }).first().click();
     await expect(page.getByTestId('option-card').first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('result-mismatch')).toHaveCount(0);
-    expect(errors).toEqual([]);
+    expect(errors.filter((e) => !/500/.test(e))).toEqual([]);
     await context.close();
   });
 
