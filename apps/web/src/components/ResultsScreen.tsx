@@ -211,7 +211,9 @@ export default function ResultsScreen() {
   useEffect(() => {
     if (!loading) {
       setElapsed(0);
-      setOrder([]);
+      // keep the same (empty) array when there is nothing to clear: a new [] is a state change, and it re-rendered the whole
+      // results once more right after they opened (Phase 9, render cost)
+      setOrder((o) => (o.length ? [] : o));
       return;
     }
     const t0 = Date.now();

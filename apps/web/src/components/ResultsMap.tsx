@@ -31,12 +31,24 @@ export default function ResultsMap({ user, options, partial = [] }: Props) {
   const latest = useRef({ options, partial });
   latest.current = { options, partial };
 
-  // the map itself: once per user position, started when the browser is idle so it does not compete with the list's entrance
+  // the map itself: once per user position, started only after the list's entrance has finished and the browser is idle. Phase 9:
+  // with only an idle callback (600 ms timeout) Leaflet's first evaluation (~650 ms on a 4x-slowed phone) landed in the middle of the
+  // list's entrance; the map's box is reserved, so starting it later moves nothing on the page.
   useEffect(() => {
     let disposed = false;
     const idle = (cb: () => void) =>
       typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(cb, { timeout: 600 }) : setTimeout(cb, 300);
-    idle(async () => {
+    const entrance = () =>
+      Promise.race([
+        Promise.all(
+          document.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName === 'enter').map((a) => a.finished.catch(() => undefined)),
+        ),
+        new Promise((r) => setTimeout(r, 1500)),
+      ]);
+    // two frames: the list of this render is painted and its entrance animations have started
+    const afterPaint = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    void afterPaint().then(entrance).then(() => !disposed && idle(start));
+    async function start() {
       const L = (await import('leaflet')).default;
       if (disposed || !el.current) return;
       const map = L.map(el.current, { keyboard: false }).setView([user.lat, user.lng], 13);
@@ -49,7 +61,7 @@ export default function ResultsMap({ user, options, partial = [] }: Props) {
       L.marker([user.lat, user.lng], { icon: pin(L, 'me', '●'), interactive: false, keyboard: false }).addTo(map);
       lib.current = { L, map, layer: L.layerGroup().addTo(map) };
       draw();
-    });
+    }
     return () => {
       disposed = true;
       lib.current?.map.remove();
