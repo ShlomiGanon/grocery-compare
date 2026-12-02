@@ -266,6 +266,10 @@ async function compareOnLocation(page, change) {
 }
 
 async function measureUi({ productQuery, place }) {
+  // v0.7 moved the basket to /basket and made the home page the results; older UIs: basket on /, results on /results
+  const v07 = (await fetch(WEB + '/basket')).ok;
+  const BASKET = v07 ? '/basket' : '/';
+  const RESULTS = v07 ? '/' : '/results';
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'he-IL', geolocation: { latitude: place[0], longitude: place[1] }, permissions: ['geolocation'] });
   await ctx.addInitScript(lcpInit);
@@ -276,7 +280,7 @@ async function measureUi({ productQuery, place }) {
   // basket: add / remove (local actions)
   const add = [];
   const remove = [];
-  await page.goto(WEB + '/');
+  await page.goto(WEB + BASKET);
   await search(page, productQuery);
   await page.waitForSelector('ul.list li button:has-text("הוספה")');
   for (let i = 0; i < RUNS; i++) {
@@ -305,7 +309,7 @@ async function measureUi({ productQuery, place }) {
   await page.goto(WEB + '/location');
   for (let i = 0; i < RUNS; i++) {
     const t = performance.now();
-    await page.click('button:has-text("השתמשו במיקום שלי")');
+    await page.click('button:has-text("במיקום שלי")');
     await page.waitForSelector('text=מיקום נבחר');
     loc.push(performance.now() - t);
   }
@@ -345,7 +349,7 @@ async function measureUi({ productQuery, place }) {
 
   // compare again from the results page ("רענון"): same area, so the source answers from cache
   const refresh = [];
-  await page.goto(WEB + '/results');
+  await page.goto(WEB + RESULTS);
   for (let i = 0; i < RUNS; i++) refresh.push(await timedCompare(page, () => page.click('button:has-text("רענון")')));
   const fc = perAction(refresh);
   record('UI: compare again, cached (tap "רענון" → results shown)', refresh.map((r) => r.ms), `warmed (${warmNote}); ${countsNote(fc)}`, fc);
@@ -360,7 +364,7 @@ async function measureUi({ productQuery, place }) {
   record('UI: switch ranking mode → re-ranked results (no tap)', modes.map((r) => r.ms), mc ? `includes the 400 ms debounce; ${countsNote(mc)}` : 'n/a: no ranking modes before v0.4.0', mc);
 
   // page loads (largest contentful paint), with the state built above in localStorage
-  for (const [route, label] of [['/', 'basket'], ['/location', 'location'], ['/results', 'results (saved result)'], ['/store/0', 'store detail'], ['/account', 'account']]) {
+  for (const [route, label] of [[BASKET, 'basket'], ['/location', 'location'], [RESULTS, 'results (saved result)'], ['/store/0', 'store detail'], ['/account', 'account']]) {
     const lcp = [];
     for (let i = 0; i < RUNS; i++) {
       await page.goto(WEB + route, { waitUntil: 'load' });
