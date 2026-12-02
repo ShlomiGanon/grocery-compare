@@ -98,6 +98,8 @@ secondary label, system background, separator, tint). Values are the project's; 
 | `--warning` | partial basket, missing items | `#A34700` | `#FFB340` |
 | `--destructive` | errors, remove | `#C4271C` | `#FF6961` |
 | `--club` | loyalty-club prices | `#5925DC` | `#B9A6FF` |
+| `--segment-edge` | 1 px inner edge of the selected segment, so the selection is not shown by a 1.2:1 fill alone (added in Phase 8) | `#5E5E63` | `#AEAEB2` |
+| `--field-edge` | 1 px inner edge of text fields, so a field is visible against the card and the page (added in Phase 8) | `#808086` | `#8E8E93` |
 
 **Contrast** (WCAG 2 ratios, computed 2026-12-01; the HIG asks for at least **4.5:1** for text up to 17 pt, and for checking
 both light and dark appearances; HIG Accessibility, Color):
@@ -114,6 +116,17 @@ both light and dark appearances; HIG Accessibility, Color):
 | `--tint-on-fill` on `--tertiary-fill` (light `#E5E5EA`; dark `#2C2C2E`, `#3A3A3C` inside a sheet) | 5.24 | 6.36 / 5.18 |
 | `--label` on `--segment-selected` | 21.00 | 5.99 |
 | `--label` / `--secondary-label` / `--tint` on `--elevated-secondary` (cards in a sheet) | same as on `--secondary-background` | 13.94 / 6.30 / 6.36 |
+
+**Non-text contrast** (WCAG 2.1 1.4.11, at least **3:1** for the parts of a control needed to see it and its state; Phase 8):
+
+| Pair | Light | Dark |
+|---|---|---|
+| focus ring `--tint` on the page / a card / a card in a sheet | 4.83 / 5.39 / 5.39 | 9.58 / 7.76 / 6.36 |
+| `--segment-edge` on the track (`--tertiary-fill`; dark in a sheet `#3A3A3C`) | 5.14 | 6.30 / 5.13 |
+| `--field-edge` on a card / the page (dark: also a card in a sheet) | 3.93 / 3.52 | 5.22 / 6.44 / 4.27 |
+| map attribution text `#1D1D1F` / link `#0B5CAD` on opaque white (the tiles are light in both modes) | 16.83 / 6.67 | same |
+
+The e2e suite (tests/accessibility.spec.ts) checks these pairs and every focus ring in both modes.
 
 - Every text pair is ≥ 4.5:1. A new token or a changed value must be re-checked in both modes before it is used for text.
 - Dark mode follows `prefers-color-scheme: dark` (HIG Dark Mode: respect the system appearance). Tokens are redefined in that
@@ -167,7 +180,7 @@ CSS custom properties for the values above:
 |---|---|---|
 | Touch target | **≥ 44×44 px** for every tappable element (padding or a pseudo-element may extend the hit area beyond the visible control) | HIG Accessibility: default control size 44×44 pt on iOS; HIG Buttons: hit target at least 44×44 pt |
 | Absolute floor | 28×28 px, only for secondary controls inside a larger tappable row, never for a primary action | HIG Accessibility: minimum control size 28×28 pt on iOS |
-| Focus | a visible focus ring (2 px `--tint` outline, 2 px offset) on every interactive element | Project (keyboard access) |
+| Focus | a visible focus ring (2 px `--tint` outline, 2 px offset; −2 px, inside the control, where a card, sheet or map clips) on every interactive element | Project (keyboard access) |
 | Semantics | native elements first (`<button>`, `<a>`, `<dialog>`, `<ul>`); every icon-only control has an accessible name | Project |
 | Checks | axe has no new violations; both colour schemes checked | Project |
 
