@@ -83,12 +83,15 @@ async function main() {
   const priceCache = new PriceCacheRepository(handle.db);
   const prices = isBasketProvider(provider) ? { cache: priceCache, fetcher: new PriceFetcher({ source: provider, registry, cache: priceCache, batchSize: env.PRICEIL_BATCH_SIZE, log }) } : undefined;
   // background refresh of the cache: compared baskets first, then the popular baskets (started once the server listens)
+  const popular = loadPopularBaskets(resolve(env.POPULAR_BASKETS_FILE), log);
   const refresher =
     prices && isBasketProvider(provider) && env.REFRESH_ENABLED
-      ? new PriceRefresher({ cache: priceCache, fetcher: prices.fetcher, stores, registry, sourceName: provider.name, config: env, popular: loadPopularBaskets(resolve(env.POPULAR_BASKETS_FILE), log), log })
+      ? new PriceRefresher({ cache: priceCache, fetcher: prices.fetcher, stores, registry, sourceName: provider.name, config: env, popular, log })
       : null;
   const app = await buildApp({
     env, data, stores, distance: straightLineDistance, accounts, geocoder, prices,
+    // the new user's starter basket: the first popular basket's staples (curated barcodes)
+    sampleBasket: { barcodes: popular[0]?.barcodes ?? [] },
     clubRegistry: loadClubRegistry(resolve(env.CLUBS_FILE), log),
     refresher: refresher ? { status: async () => ({ ...(await refresher.status()), queuedRequests: priceIlClient?.queued ?? 0 }), prewarm: (area) => refresher.prewarm(area) } : undefined,
     storeSync: basket ? { status: () => holder.sync?.status() ?? { ready: false, storeCount: 0, geocoding: null }, prioritize: (ids) => holder.sync?.prioritize(ids) } : undefined,

@@ -29,6 +29,8 @@ export interface TestContextOptions {
   logStream?: import('node:stream').Writable;
   /** store sync state (to test the "loading store data" state) */
   storeSync?: { status(): { ready: boolean; storeCount: number; geocoding: { done: number; total: number } | null }; prioritize(ids: string[]): void };
+  /** starter basket configuration (GET /v1/baskets/sample) */
+  sampleBasket?: { barcodes: string[]; queries?: string[] };
 }
 
 /** Full app on a fresh SQLite database with the mock provider. */
@@ -46,7 +48,7 @@ export async function createTestContext(opts: TestContextOptions = {}) {
   const data = new PriceDataService(provider, registry, new LruCache(), { prices: 60, promos: 60, products: 60 });
   const app = await buildApp({
     env, data, stores, distance: straightLineDistance, accounts,
-    geocoder: new NominatimGeocoder('http://127.0.0.1:1'), now: () => NOW, logStream: opts.logStream, storeSync: opts.storeSync,
+    geocoder: new NominatimGeocoder('http://127.0.0.1:1'), now: () => NOW, logStream: opts.logStream, storeSync: opts.storeSync, sampleBasket: opts.sampleBasket,
   });
   const close = async () => {
     await app.close();

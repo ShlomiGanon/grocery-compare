@@ -56,8 +56,14 @@ import type { PriceFetcher } from './prices/fetcher';
 import type { PriceCacheRepository } from './prices/price-cache';
 import { ClubCatalog, type ClubRegistryFile } from './clubs/catalog';
 
-/** a new user's starter basket: one everyday product per search, the first match of each (GET /v1/baskets/sample) */
+/**
+ * A new user's starter basket (GET /v1/baskets/sample). Staple products by barcode come first (the popular baskets' list: chosen by
+ * hand, so never a "bread box" for "bread"); when the source knows fewer than SAMPLE_MIN of them (demo data has its own barcodes),
+ * the first match of each of these searches fills the basket.
+ */
 export const SAMPLE_BASKET_QUERIES = ['חלב', 'לחם', 'ביצים', 'עגבניות'];
+const SAMPLE_MIN = 3;
+const SAMPLE_MAX = 5;
 /** the area name comes from stores at most this far away */
 const AREA_NAME_MAX_KM = 15;
 
@@ -89,8 +95,8 @@ export interface AppDeps {
   clubRegistry?: ClubRegistryFile;
   /** background refresh state for /v1/status */
   refresher?: { status(): Promise<Record<string, unknown>>; prewarm?(area: { lat: number; lng: number; radiusKm: number; productIds: string[] }): Promise<number> };
-  /** product searches whose first match makes up a new user's starter basket (GET /v1/baskets/sample) */
-  sampleBasketQueries?: string[];
+  /** a new user's starter basket (GET /v1/baskets/sample): staple barcodes first (data/popular-baskets.json), searches as a fallback */
+  sampleBasket?: { barcodes: string[]; queries?: string[] };
   now?: () => Date;
   /** capture log output (tests) */
   logStream?: Writable;
@@ -328,12 +334,24 @@ export async function buildApp(deps: AppDeps) {
       r.get('/baskets/sample', { schema: { tags: ['baskets'], summary: 'A starter basket for a new user (everyday products the active price source carries)', response: { 200: SampleBasketResponseSchema } } }, async () => {
         if (sample && sample.value.items.length && Date.now() - sample.at < 3_600_000) return sample.value;
         const items: SampleBasketResponse['items'] = [];
-        for (const q of deps.sampleBasketQueries ?? SAMPLE_BASKET_QUERIES) {
+        const add = (p: { id: string; nameHe: string } | undefined) => {
+          if (p && items.length < SAMPLE_MAX && !items.some((i) => i.productId === p.id)) items.push({ productId: p.id, nameHe: p.nameHe, qty: 1 });
+        };
+        for (const code of deps.sampleBasket?.barcodes ?? []) {
           try {
-            const p = (await deps.data.searchProducts(q, 5)).find((x) => !items.some((i) => i.productId === x.id));
-            if (p) items.push({ productId: p.id, nameHe: p.nameHe, qty: 1 });
+            add((await deps.data.searchProducts(code, 3)).find((x) => x.gtin === code));
           } catch {
-            /* a search that fails leaves that product out */
+            /* a lookup that fails leaves that product out */
+          }
+        }
+        if (items.length < SAMPLE_MIN) {
+          items.length = 0;
+          for (const q of deps.sampleBasket?.queries ?? SAMPLE_BASKET_QUERIES) {
+            try {
+              add((await deps.data.searchProducts(q, 5))[0]);
+            } catch {
+              /* a search that fails leaves that product out */
+            }
           }
         }
         sample = { at: Date.now(), value: { items } };

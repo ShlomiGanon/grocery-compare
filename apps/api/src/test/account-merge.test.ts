@@ -102,7 +102,7 @@ describe('login merges the anonymous account', () => {
   it('anonymous baskets survive: moved over, exact duplicates dropped, same name with other items renamed', async () => {
     const c = await ctx();
     const acct = await register(c);
-    const post = (t: string, b: unknown) => c.app.inject({ method: 'POST', url: '/v1/baskets', headers: bearer(t), payload: b });
+    const post = (t: string, b: Record<string, unknown>) => c.app.inject({ method: 'POST', url: '/v1/baskets', headers: bearer(t), payload: b });
     await post(acct, { name: 'שבועי', items: [item('a')] });
     await post(acct, { name: 'שישי', items: [item('b')] });
     const anon = await anonymous(c);
@@ -158,6 +158,22 @@ describe('onboarding endpoints (demo data)', () => {
     expect(items.length).toBeGreaterThanOrEqual(3);
     expect(new Set(items.map((i) => i.productId)).size).toBe(items.length);
     for (const i of items) expect(i.qty).toBe(1);
+  });
+
+  it('GET /v1/baskets/sample: the curated staples by barcode come first, in their order; unknown barcodes are skipped', async () => {
+    // demo barcodes: eggs, bread, milk, plus one the source does not carry
+    const c = await createTestContext({ sampleBasket: { barcodes: ['7290000100073', '7290000200017', '0000000000000', '7290000100011'] } });
+    open.push(c);
+    const items = (await c.app.inject({ method: 'GET', url: '/v1/baskets/sample' })).json().items as Array<{ nameHe: string }>;
+    expect(items.map((i) => i.nameHe)).toEqual([expect.stringContaining('ביצים'), expect.stringContaining('לחם'), expect.stringContaining('חלב')]);
+  });
+
+  it('GET /v1/baskets/sample: fewer than 3 known staples → the search fallback fills the basket', async () => {
+    const c = await createTestContext({ sampleBasket: { barcodes: ['7290000100073', '0000000000000'], queries: ['חלב', 'לחם', 'במבה'] } });
+    open.push(c);
+    const items = (await c.app.inject({ method: 'GET', url: '/v1/baskets/sample' })).json().items as Array<{ nameHe: string }>;
+    expect(items).toHaveLength(3);
+    expect(items[2]!.nameHe).toContain('במבה');
   });
 
   it('POST /v1/areas/prepare: area name; no pre-warm with demo data (nothing to fetch)', async () => {
