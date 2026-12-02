@@ -22,6 +22,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      # accessibility lint (eslint-plugin-jsx-a11y, strict) and the hooks rules on the web app
+      - run: pnpm --filter @grocery/web lint
       # unit + SQLite repository/FTS/geo/API integration suites. They use real SQLite (":memory:" or temp files) and are never skipped.
       - run: pnpm test
       # optional Redis cache path, against a real Redis
@@ -58,6 +60,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @grocery/e2e exec playwright install --with-deps chromium
+      # includes tests/accessibility.spec.ts: axe on every route and sheet state (light + dark), 44 px targets, focus rings,
+      # keyboard-only journey, 200 % text / 320 px reflow
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
