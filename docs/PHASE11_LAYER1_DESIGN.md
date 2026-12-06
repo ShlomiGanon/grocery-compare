@@ -53,8 +53,9 @@ Design rules:
   *simple* single-unit promotion and club price to the price row as a read shortcut for Layer 2's index. The promotion tables stay the
   authority.
 - Times are ISO-8601 UTC text, as in the existing tables. Prices are `REAL` shekels, as in `price_cache`. For weighted items the
-  price is per 100 g, the convention `price_cache` already uses. The adapters convert each chain's unit (to verify per chain at
-  implementation).
+  price is per 100 g, the convention `price_cache` already uses. Checked on the four sample files: a weighted item's `ItemPrice` is
+  per kilogram in every chain, whatever `UnitOfMeasure` says. Victory labels one weighted item "גרם 100" with `ItemPrice` 52 and
+  `UnitOfMeasurePrice` 5200, which only reads as ₪52/kg. So the parser divides by 10.
 
 ```ts
 // apps/api/src/db/drizzle/prices.ts
@@ -283,9 +284,20 @@ thresholds are config values, and the defaults below are proposals from the spik
 | C5 | Promotion coverage | chain | targets with a current PromoFull (Phase 10) | ≥ 90 % | warning only (`/v1/status`) |
 | C6 | Agreement with PriceIL | chain | on a fixed sample of 50 (store, barcode) pairs that PriceIL prices as exact: median abs. difference, share within 5 % | median ≤ 2 % and ≥ 80 % within 5 % | chain stays on PriceIL; **gate for the first switch only** |
 
-**C6 needs PriceIL calls.** About 50 products a chain, so 5 requests, are inside the quota. They are run only on a schedule the owner
-approves: once before a chain first switches to files, then on request. Until C6 has passed for a chain, the chain cannot leave
-PriceIL, whatever the other checks say.
+**C6 needs PriceIL calls.** About 50 products a chain, so 5 requests, are inside the quota. It is never scheduled: it runs only when
+the owner says so (decision 3, section 12). Until C6 has passed for a chain, the chain cannot leave PriceIL, whatever the other checks
+say.
+
+**F1 on the spike files** (the shared parser, 2026-12-06):
+
+| Chain | Valid |
+|---|---|
+| Shufersal | 100 % |
+| Rami Levy | 100 % |
+| Carrefour | 99.86 % (10 internal codes under 4 digits) |
+| Victory | 99.94 % (2 short codes, and a ₪5,750 phone over the ₪5,000 cap) |
+
+Internal codes (`ItemType` 0) of 4 digits or more are valid records, marked as internal: 11, 187, 0 and 508 items.
 
 **Hysteresis.** A chain falls back to PriceIL on the first failing chain check, and goes back to files after **2** consecutive daily
 passes with every check green. The owner can pin a chain to either source (`chain_source.pinned`). Every transition is logged, and
