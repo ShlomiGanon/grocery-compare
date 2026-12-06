@@ -384,7 +384,8 @@ The most important ones:
 ### Planned: chain files as the regular-price source (Phase 11, not active yet)
 
 Approved design: [docs/PHASE11_LAYER1_DESIGN.md](docs/PHASE11_LAYER1_DESIGN.md); the indexing that follows it:
-[docs/PHASE11_LAYER2_DESIGN.md](docs/PHASE11_LAYER2_DESIGN.md). For Shufersal, Rami Levy, Carrefour and Victory, each
+[docs/PHASE11_LAYER2_DESIGN.md](docs/PHASE11_LAYER2_DESIGN.md), and the fast engine over it:
+[docs/PHASE11_LAYER3_DESIGN.md](docs/PHASE11_LAYER3_DESIGN.md). For Shufersal, Rami Levy, Carrefour and Victory, each
 branch's own price file will replace PriceIL as the regular-price source, once a chain passes the checks below. PriceIL stays the
 source for every other chain and the fallback for a chain that fails. Off by default (`PRICE_FILES_MODE=off`). The thresholds are
 reviewed again after the shadow run.
