@@ -1,6 +1,6 @@
 # Status — read this first
 
-Last updated: 2026-12-06, after merging `fix/chains-test-demo-db`.
+Last updated: 2026-12-06, after merging `fix/setup-restricted-network`.
 
 This file is the hand-over point between machines and sessions. Agents: start at [../AGENTS.md](../AGENTS.md). Every merge into `main` updates it in the same branch (the
 hygiene check warns when a branch does not touch it). Decisions and their reasons: [DECISIONS.md](DECISIONS.md). The full plan:
@@ -18,7 +18,7 @@ hygiene check warns when a branch does not touch it). Decisions and their reason
 
 | Branch | Base | HEAD | Purpose | State | Next action |
 |---|---|---|---|---|---|
-| `main` | — | merge of `fix/chains-test-demo-db` | always runnable | hosted CI on GitHub | — |
+| `main` | — | merge of `fix/setup-restricted-network` | always runnable | hosted CI on GitHub | — |
 | `feature/10-transparency-promos` | v1.0.0 line | `759b1d6` | Phase 10 (v1.1.0) | code done; 3-day run on machine A, day 1 passed | day-2 and day-3 checks, then finish Phase 10 (below) — machine A only |
 | `spike/11-transparency-prices` | feature/10 | `effd5ac` | PriceFull evaluation (partial go) | done | after v1.1.0: cherry-pick the eval doc (plus the day-2/3 rows) into `feature/11-layer1`, delete the branch |
 | `feature/11-layer1` | `0af6847` | `67f3bfe` | Phase 11 Layer 1 prep: Drizzle schema, price record, fitness checks (25 tests) | prep verified, not merged | after v1.1.0: rebase onto `main`, implement Layer 1 per its design note, stop before `PRICE_FILES_MODE=on` / C6 |
@@ -82,6 +82,11 @@ guard.
 
 ## Known issues
 
+- Machine B (2026-12-06): `winget install` hangs there (restricted network) and the account has no elevation. Node.js 26.14.0 LTS,
+  pnpm 12.18.0 and gitleaks 8.30.1 were installed per-user, and `scripts/setup-windows.bat` now does the same by itself: winget with
+  a hard timeout, per-user routes when winget is unusable or the run is not elevated, each item's route in the test list
+  ([SETUP.md](SETUP.md#restricted-networks-and-non-admin-accounts), D-33). Node.js 25 and newer ship no corepack, so pnpm comes
+  from npm.
 - Fixed 2026-12-06: the chain-registry checks over `apps/api/data/grocery.db` failed on every machine set up by
   `scripts/setup-windows.bat`, because the script puts the demo database (55 stores of 6 chains) at that path. They now run only on a
   database that went through a real store sync (a `stores_synced_at` marker) and are skipped on the demo database.
