@@ -8,7 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { RedisCache } from '../cache/cache';
+import { RedisCache, versionedKey } from '../cache/cache';
 import { PriceDataService } from '../cache/price-data';
 import { KyselyProductRegistry } from '../catalog/kysely-registry';
 import { freshDb } from '../test/context';
@@ -36,7 +36,7 @@ describe.skipIf(!url)('Redis cache (real server)', () => {
   it('getMany/setMany round-trip, missing keys are null, TTL expires', async () => {
     await cache.setMany([[`k1:${run}`, 'a'], [`k2:${run}`, 'b']], 1);
     expect(await cache.getMany([`k1:${run}`, `nope:${run}`, `k2:${run}`])).toEqual(['a', null, 'b']);
-    expect(await admin.ttl(`k1:${run}`)).toBeGreaterThan(0);
+    expect(await admin.ttl(versionedKey(`k1:${run}`))).toBeGreaterThan(0); // stored under the schema-versioned key
     await sleep(1300);
     expect(await cache.getMany([`k1:${run}`, `k2:${run}`])).toEqual([null, null]);
     expect(await cache.getMany([])).toEqual([]);
