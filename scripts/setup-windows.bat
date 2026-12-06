@@ -574,8 +574,14 @@ set "S_5=FAIL"
 set "V_5=not found"
 set "H_5=R installs it; or by hand from github.com/gitleaks/gitleaks/releases, on PATH"
 where.exe gitleaks >nul 2>&1 && goto :CHECK_5_VERSION
-if exist "%WINGET_LINKS%\gitleaks.exe" set "PATH=%PATH%;%WINGET_LINKS%"
-if not exist "%WINGET_LINKS%\gitleaks.exe" if exist "%GL_DIR%\gitleaks.exe" set "PATH=%PATH%;%GL_DIR%"
+REM Installed in an earlier run or by winget just now, but not on this terminal's PATH yet: winget puts a
+REM portable package in a Links folder when it can make links, otherwise in its Packages folder (and adds
+REM that to the user PATH, which only new terminals see); the zip fallback uses %GL_DIR%.
+set "GL_FOUND="
+if exist "%WINGET_LINKS%\gitleaks.exe" set "GL_FOUND=%WINGET_LINKS%"
+for /d %%D in ("%LOCALAPPDATA%\Microsoft\WinGet\Packages\Gitleaks.Gitleaks_*") do if exist "%%~fD\gitleaks.exe" set "GL_FOUND=%%~fD"
+if not defined GL_FOUND if exist "%GL_DIR%\gitleaks.exe" set "GL_FOUND=%GL_DIR%"
+if defined GL_FOUND set "PATH=%PATH%;%GL_FOUND%"
 where.exe gitleaks >nul 2>&1 || exit /b 0
 :CHECK_5_VERSION
 gitleaks version > "%TMPF%" 2>nul
