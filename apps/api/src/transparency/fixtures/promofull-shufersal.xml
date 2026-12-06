@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shufersal PromoFull: snippets of real promotions (2026-12-06, store 1), barcodes replaced; published gzip, UTF-8 with BOM -->
+<root>
+  <ChainId>7290027600007</ChainId>
+  <SubChainId>001</SubChainId>
+  <StoreId>001</StoreId>
+  <BikoretNo>7</BikoretNo>
+  <DllVerNo>8.0.1.3</DllVerNo>
+  <Promotions Count="6">
+    <Promotion>
+      <PromotionUpdateTime>2026-11-30T10:30:00.000</PromotionUpdateTime>
+      <AllowMultipleDiscounts>1</AllowMultipleDiscounts>
+      <PromotionID>900101</PromotionID>
+      <PromotionDescription>קטיף 2 ב19.90 מלפפון בייבי אורגני 200 גר</PromotionDescription>
+      <PromotionStartDateTime>2026-12-01T00:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2026-12-14T23:59:00.000</PromotionEndDateTime>
+      <PromotionStartHour></PromotionStartHour>
+      <PromotionEndHour></PromotionEndHour>
+      <PromotionDays></PromotionDays>
+      <RedemptionLimit>0</RedemptionLimit>
+      <MinNoOfItemOffered>10</MinNoOfItemOffered>
+      <ClubID>0 - כלל הלקוחות</ClubID>
+      <IsGiftItem></IsGiftItem>
+      <AdditionalIsCoupon>0</AdditionalIsCoupon>
+      <AdditionalRestrictions></AdditionalRestrictions>
+      <Remarks></Remarks>
+      <Groups>
+        <Group>
+          <GroupID>1</GroupID>
+          <MinPurchaseAmount></MinPurchaseAmount>
+          <DiscountType>1</DiscountType>
+          <PromotionItems Count="1">
+            <PromotionItem><ItemCode>7290000000101</ItemCode><ItemType>1</ItemType><RewardType>1</RewardType><MinQty>2.00</MinQty><MaxQty></MaxQty><DiscountRate>28</DiscountRate><DiscountedPrice>19.90</DiscountedPrice><DiscountedPricePerMida>9.95</DiscountedPricePerMida><bIsWeighted>0</bIsWeighted></PromotionItem>
+          </PromotionItems>
+        </Group>
+      </Groups>
+    </Promotion>
+    <Promotion>
+      <AllowMultipleDiscounts>1</AllowMultipleDiscounts>
+      <PromotionID>900102</PromotionID>
+      <PromotionDescription>22.90 גבינה בולגרית/מעודנת 5% שומן</PromotionDescription>
+      <PromotionStartDateTime>2026-12-01T00:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2026-12-20T23:59:00.000</PromotionEndDateTime>
+      <PromotionStartHour></PromotionStartHour>
+      <PromotionEndHour></PromotionEndHour>
+      <RedemptionLimit>3</RedemptionLimit>
+      <ClubID>0 - כלל הלקוחות</ClubID>
+      <AdditionalIsCoupon>0</AdditionalIsCoupon>
+      <Groups><Group><GroupID>1</GroupID><MinPurchaseAmount></MinPurchaseAmount><DiscountType></DiscountType>
+        <PromotionItems Count="2">
+          <PromotionItem><ItemCode>7290000000102</ItemCode><ItemType>1</ItemType><RewardType>3</RewardType><MinQty>1.00</MinQty><MaxQty></MaxQty><DiscountRate>23</DiscountRate><DiscountedPrice>22.90</DiscountedPrice><bIsWeighted>0</bIsWeighted></PromotionItem>
+          <PromotionItem><ItemCode>7290000000103</ItemCode><ItemType>1</ItemType><RewardType>3</RewardType><MinQty>1.00</MinQty><MaxQty></MaxQty><DiscountRate>23</DiscountRate><DiscountedPrice>22.90</DiscountedPrice><bIsWeighted>0</bIsWeighted></PromotionItem>
+        </PromotionItems></Group></Groups>
+    </Promotion>
+    <Promotion>
+      <PromotionID>900103</PromotionID>
+      <PromotionDescription>מבצע 3 ב-20 חטיפים</PromotionDescription>
+      <PromotionStartDateTime>2026-12-01T00:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2026-12-31T23:59:00.000</PromotionEndDateTime>
+      <ClubID>0 - כלל הלקוחות</ClubID>
+      <AdditionalIsCoupon>0</AdditionalIsCoupon>
+      <Groups><Group><GroupID>1</GroupID><MinPurchaseAmount>100.00</MinPurchaseAmount><DiscountType>0</DiscountType>
+        <PromotionItems Count="2">
+          <PromotionItem><ItemCode>7290000000104</ItemCode><RewardType>10</RewardType><MinQty>3.00</MinQty><DiscountRate>30</DiscountRate><DiscountedPrice>20.00</DiscountedPrice><bIsWeighted>0</bIsWeighted></PromotionItem>
+          <PromotionItem><ItemCode>7290000000105</ItemCode><RewardType>10</RewardType><MinQty>3.00</MinQty><DiscountRate>30</DiscountRate><DiscountedPrice>20.00</DiscountedPrice><bIsWeighted>0</bIsWeighted></PromotionItem>
+        </PromotionItems></Group></Groups>
+    </Promotion>
+    <Promotion>
+      <PromotionID>900104</PromotionID>
+      <PromotionDescription>קופון דבש לחיץ 500 גרם - מתנה</PromotionDescription>
+      <PromotionStartDateTime>2014-07-16T00:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2031-01-01T02:59:00.000</PromotionEndDateTime>
+      <RedemptionLimit>1</RedemptionLimit>
+      <ClubID>0 - כלל הלקוחות</ClubID>
+      <AdditionalIsCoupon>1</AdditionalIsCoupon>
+      <Groups><Group><GroupID>1</GroupID><DiscountType>0</DiscountType>
+        <PromotionItems Count="1"><PromotionItem><ItemCode>7290000000106</ItemCode><RewardType>2</RewardType><MinQty>1.00</MinQty><DiscountRate>100</DiscountRate><DiscountedPrice>0.00</DiscountedPrice><bIsWeighted>0</bIsWeighted></PromotionItem></PromotionItems></Group></Groups>
+    </Promotion>
+    <Promotion>
+      <PromotionID>900105</PromotionID>
+      <PromotionDescription>קטיף 2 ק"ג ב-15 עגבניות</PromotionDescription>
+      <PromotionStartDateTime>2026-12-01T00:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2026-12-31T23:59:00.000</PromotionEndDateTime>
+      <ClubID>0 - כלל הלקוחות</ClubID>
+      <AdditionalIsCoupon>0</AdditionalIsCoupon>
+      <Groups><Group><GroupID>1</GroupID>
+        <PromotionItems Count="1"><PromotionItem><ItemCode>7290000000107</ItemCode><RewardType>1</RewardType><MinQty>0.30</MinQty><DiscountRate>20</DiscountRate><DiscountedPrice>15.00</DiscountedPrice><bIsWeighted>1</bIsWeighted></PromotionItem></PromotionItems></Group></Groups>
+    </Promotion>
+    <Promotion>
+      <PromotionID>900106</PromotionID>
+      <PromotionDescription>SBOX מבצע כרטיס אשראי דיל שלי יוניברס</PromotionDescription>
+      <PromotionStartDateTime>2026-12-01T00:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2026-12-31T23:59:00.000</PromotionEndDateTime>
+      <ClubID>2 - מועדון אשראי של הקמעונאי</ClubID>
+      <AdditionalIsCoupon>0</AdditionalIsCoupon>
+      <Groups><Group><GroupID>1</GroupID>
+        <PromotionItems Count="1"><PromotionItem><ItemCode>7290000000108</ItemCode><RewardType>12</RewardType><MinQty>1</MinQty><DiscountRate></DiscountRate><DiscountedPrice></DiscountedPrice><bIsWeighted>0</bIsWeighted></PromotionItem></PromotionItems></Group></Groups>
+    </Promotion>
+  </Promotions>
+</root>
