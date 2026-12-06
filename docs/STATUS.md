@@ -1,6 +1,6 @@
 # Status — read this first
 
-Last updated: 2026-12-06, after merging `fix/setup-restricted-network`.
+Last updated: 2026-12-06, after merging `design/11-layer2`.
 
 This file is the hand-over point between machines and sessions. Agents: start at [../AGENTS.md](../AGENTS.md). Every merge into `main` updates it in the same branch (the
 hygiene check warns when a branch does not touch it). Decisions and their reasons: [DECISIONS.md](DECISIONS.md). The full plan:
@@ -10,7 +10,7 @@ hygiene check warns when a branch does not touch it). Decisions and their reason
 
 | | |
 |---|---|
-| Released | **v1.0.2** on `main` (tag at `bda59ad`); later merges on `main`: the mobile plan, the Phase 11 Layer 1 design note, the local-CI smoke-port fix, the hand-over docs, the fixes from the first hosted CI run |
+| Released | **v1.0.2** on `main` (tag at `bda59ad`); later merges on `main`: the mobile plan, the Phase 11 Layer 1 and Layer 2 design notes, the local-CI smoke-port fix, the hand-over docs, the fixes from the first hosted CI run |
 | In progress | **v1.1.0** (Phase 10, promotions and club prices from the chains' price-transparency files), branch `feature/10-transparency-promos`, waiting for its 3-day unattended run |
 | Next | v1.2.0 (Phase 11, fast source-independent comparison, three layers), v1.3.0 (Phase 12, Expo app) |
 
@@ -18,12 +18,11 @@ hygiene check warns when a branch does not touch it). Decisions and their reason
 
 | Branch | Base | HEAD | Purpose | State | Next action |
 |---|---|---|---|---|---|
-| `main` | — | merge of `fix/setup-restricted-network` | always runnable | hosted CI on GitHub | — |
+| `main` | — | merge of `design/11-layer2` | always runnable | hosted CI on GitHub | — |
 | `feature/10-transparency-promos` | v1.0.0 line | `759b1d6` | Phase 10 (v1.1.0) | code done; 3-day run on machine A, day 1 passed | day-2 and day-3 checks, then finish Phase 10 (below) — machine A only |
 | `spike/11-transparency-prices` | feature/10 | `effd5ac` | PriceFull evaluation (partial go) | done | after v1.1.0: cherry-pick the eval doc (plus the day-2/3 rows) into `feature/11-layer1`, delete the branch |
 | `feature/11-layer1` | `0af6847` | `67f3bfe` | Phase 11 Layer 1 prep: Drizzle schema, price record, fitness checks (25 tests) | prep verified, not merged | after v1.1.0: rebase onto `main`, implement Layer 1 per its design note, stop before `PRICE_FILES_MODE=on` / C6 |
-| `design/11-layer2` | `3d105b8` | `662a12c` | Layer 2 design note (mapping and indexing) | written; its local CI run was stopped for memory | run lint + typecheck + test, merge `--no-ff` |
-| `design/11-layer3` | old Layer 2 commit | `8e04877` | Layer 3 design note (fast engine) | written | after Layer 2 merges: rebase onto `main`, check, merge |
+| `design/11-layer3` | old Layer 2 commit | `8e04877` | Layer 3 design note (fast engine) | written; Layer 2 is merged | rebase onto `main` (drops its copy of the Layer 2 commit), check, merge |
 | `feature/12-mobile-expo` | `3d105b8` | `f7c687f` | Phase 12: shared client package `@grocery/client` | **not yet installed, typechecked or tested** | `pnpm install`, typecheck, `pnpm --filter @grocery/client test`, web e2e; then the Expo scaffold |
 
 Worktrees are per machine and not in git: recreate them on the new machine with `git worktree add ../gc-<name> <branch>` as needed.
@@ -53,7 +52,7 @@ on the free PriceIL plan (20 requests a minute) the first store sync and geocodi
 
 ## Queue (in order)
 
-1. Machine B: merge `design/11-layer2`, then rebase and merge `design/11-layer3`.
+1. Machine B: rebase and merge `design/11-layer3` (Layer 2 merged 2026-12-06).
 2. Machine B: Phase 12 on `feature/12-mobile-expo` — verify `@grocery/client`, then the Expo SDK 58 scaffold (three tabs השוואה / סל /
    חשבון, location and clubs as sheets, the 0-tap and 1-tap journeys, RTL, [DESIGN_BRIEF.md](DESIGN_BRIEF.md)); no tag until v1.3.0's
    criteria are met ([MOBILE_PLAN.md](MOBILE_PLAN.md)).
@@ -102,6 +101,6 @@ guard.
 |---|---|---|---|
 | 0–9 | v0.0.0 – v1.0.2 | done | [WORK_PLAN.md](WORK_PLAN.md#phase-0--git-repository-gitignore-readme-branch-main-tag-v000) |
 | 10 Promotions from transparency files | v1.1.0 | 3-day run | [Phase 10](WORK_PLAN.md#phase-10--club-and-promotion-prices-from-the-price-transparency-files-branch-feature10-transparency-promos-tag-v110) |
-| 11 Fast, source-independent comparison | v1.2.0 | Layer 1 prep, Layer 2/3 notes | [Revision 4](WORK_PLAN.md#revision-4-2026-12-06--phase-11-redefined-phase-12-added), [Layer 1](PHASE11_LAYER1_DESIGN.md) |
+| 11 Fast, source-independent comparison | v1.2.0 | Layer 1 prep, Layer 2 note merged, Layer 3 note | [Revision 4](WORK_PLAN.md#revision-4-2026-12-06--phase-11-redefined-phase-12-added), [Layer 1](PHASE11_LAYER1_DESIGN.md) |
 | 12 Expo app | v1.3.0 | client package started | [Revision 4](WORK_PLAN.md#revision-4-2026-12-06--phase-11-redefined-phase-12-added), [MOBILE_PLAN.md](MOBILE_PLAN.md) |
 | Repository rules, GitHub, two machines | — | this hand-over | [Revision 5](WORK_PLAN.md#revision-5-2026-12-06--repository-rules-github-two-machines) |
