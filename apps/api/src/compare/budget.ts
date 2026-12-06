@@ -5,6 +5,8 @@
  */
 export class Budget {
   private readonly deadline: number;
+  /** set when a race timed out: a timer may fire a fraction of a millisecond before the clock reaches the deadline */
+  private spent = false;
   constructor(
     ms: number,
     private now: () => number = () => performance.now(),
@@ -13,7 +15,7 @@ export class Budget {
   }
 
   remaining(): number {
-    return Math.max(0, this.deadline - this.now());
+    return this.spent ? 0 : Math.max(0, this.deadline - this.now());
   }
 
   expired(): boolean {
@@ -29,7 +31,10 @@ export class Budget {
     if (left <= 0) return { done: false };
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<{ done: false }>((resolve) => {
-      timer = setTimeout(() => resolve({ done: false }), left);
+      timer = setTimeout(() => {
+        this.spent = true;
+        resolve({ done: false });
+      }, left);
     });
     try {
       const r = await Promise.race([settled, timeout]);
