@@ -239,6 +239,7 @@ export function ClubSettings({ inSheet = false }: { inSheet?: boolean } = {}) {
     if (valid.length !== clubs.length) update({ clubs: valid });
   }, [clubsInfo, clubs, update]);
   const chainsWithoutData = clubsInfo?.chains.filter((c) => !c.clubData) ?? [];
+  const chainOf = (chainId: string) => clubsInfo?.chains.find((c) => c.chainId === chainId);
   const toggleClub = (id: string) => update({ clubs: clubs.includes(id) ? clubs.filter((c) => c !== id) : [...clubs, id] });
 
   return (
@@ -259,14 +260,18 @@ export function ClubSettings({ inSheet = false }: { inSheet?: boolean } = {}) {
               נתוני דמו: המועדונים והמבצעים כאן הם נתוני הדגמה, לא מחירים אמיתיים.
             </p>
           )}
-          <p className="muted">מחירי מועדון יחושבו רק עבור מועדונים שסימנתם.</p>
+          <p className="muted">מחיר מועדון נכלל רק כשהרשת מפרסמת אותו, ורק עבור מועדונים שסימנתם.</p>
           <ul className="list inset">
             {clubsInfo.items.map((c) => (
               <li key={c.id}>
                 <label className="check-row">
-                  <input type="checkbox" checked={clubs.includes(c.id)} onChange={() => toggleClub(c.id)} />
+                  <input type="checkbox" checked={clubs.includes(c.id)} onChange={() => toggleClub(c.id)} aria-describedby={`club-state-${c.id}`} />
                   {c.nameHe}
                 </label>
+                {/* what this chain's club data holds now, outside the label so the checkbox keeps a short name */}
+                <p className="muted" id={`club-state-${c.id}`} data-testid="club-state" style={{ margin: '0 0 8px' }}>
+                  {clubStateSentence(chainOf(c.chainId)?.clubDeals)}
+                </p>
               </li>
             ))}
           </ul>
@@ -286,4 +291,14 @@ export function ClubSettings({ inSheet = false }: { inSheet?: boolean } = {}) {
       )}
     </div>
   );
+}
+
+/** below this many club deals a chain's club is described as having few (the chains' files range from none to hundreds) */
+const FEW_CLUB_DEALS = 20;
+
+/** one sentence per state of a chain that has club data: deals available, few deals, or none in the source right now */
+export function clubStateSentence(clubDeals: number | undefined): string {
+  if (clubDeals === 0) return 'כרגע אין מבצעי מועדון במחירים שהרשת מפרסמת.';
+  if (clubDeals !== undefined && clubDeals < FEW_CLUB_DEALS) return `כרגע מעט מבצעי מועדון ברשת (${clubDeals}), ולכן ההשפעה על המחיר קטנה.`;
+  return 'מבצעי מועדון של הרשת נכללים במחירים.';
 }

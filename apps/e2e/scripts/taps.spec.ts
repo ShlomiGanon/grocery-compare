@@ -10,7 +10,8 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
  *   v0.7+: the home page is the results, with an onboarding card for a new user;
  *   older: the home page is the basket builder → location page → "השוואת חנויות".
  *
- *   npx playwright test --config scripts/taps.config.ts            (TAPS_WEB=http://localhost:3200 for another build)
+ *   npx playwright test --config scripts/taps.config.ts            (TAPS_WEB=http://localhost:3200 for another build;
+ *                                                                   TAPS_API=<url> to use a running API instead of its own demo API)
  */
 const TLV = { latitude: 32.0809, longitude: 34.7806 };
 const results: Array<{ journey: string; ui: string; taps: number; prompt: boolean }> = [];

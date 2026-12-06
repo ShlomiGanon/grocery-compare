@@ -3,6 +3,15 @@
 What changed in each release, newest first. One release per phase of the improvement plan; the measurements behind each line are
 in the README (Performance, Journeys, Accessibility) and the git history.
 
+## 1.0.2 — 2026-12-06 (backlog cleanup)
+
+- The taps script (`apps/e2e/scripts/taps.config.ts`) starts its own demo API on `DATABASE_PATH=:memory:` like the other
+  demo-data scripts, and stops it after the run; `TAPS_API=<url>` uses a running API instead.
+- The clubs screen describes each tickable club's chain in one sentence: its club deals are included, there are few, or there are
+  currently none, instead of a blanket promise of club prices. The "few" and "none" states follow an optional `clubDeals` count in
+  `GET /v1/clubs` (absent from the current sources, so a chain with club data reads as included); chains without club data keep
+  "אין נתוני מועדון לרשת זו".
+
 ## 1.0.1 — 2026-12-06 (database guard)
 
 - Demo mode never overwrites real data. The API refuses to start with `PRICE_PROVIDER=mock` on a database that holds real
