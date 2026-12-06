@@ -105,7 +105,7 @@ jobs:
           node -e "const p=require('./apps/api/package.json');require('fs').writeFileSync('/tmp/prod/package.json',JSON.stringify({name:'x',private:true,type:'module',dependencies:p.dependencies}))"
           (cd /tmp/prod && npm install --omit=dev --no-audit --no-fund)
           cd /tmp/prod
-          DATABASE_PATH=/tmp/prod/g.db PORT=4010 node dist/main.js &
+          DATABASE_PATH=:memory: PORT=4010 node dist/main.js &
           for i in $(seq 1 30); do curl -fs localhost:4010/v1/health && exit 0; sleep 1; done
           echo "API did not become healthy"; exit 1
 

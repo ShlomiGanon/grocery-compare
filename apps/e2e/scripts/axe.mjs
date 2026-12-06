@@ -5,15 +5,18 @@
  *
  *   node apps/e2e/scripts/axe.mjs [--web http://localhost:3000] [--json out.json]
  *
- * Needs a running API (PRICE_PROVIDER=mock) and web build, as for measure.mjs. The screens and sheet states are scripts/states.mjs
+ * Starts its own demo API on a throw-away database (DATABASE_PATH=:memory:) unless --api URL is given (demo-api.mjs);
+ * needs a web build, as for measure.mjs. The screens and sheet states are scripts/states.mjs
  * (from v0.8.0; the e2e suite tests/accessibility.spec.ts runs the same scan in CI).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { demoApi } from './demo-api.mjs';
 import { arg, basketPath, buildState, launch, newContext } from './ui-setup.mjs';
 import { STATES, openState } from './states.mjs';
 
 const WEB = arg('web', 'http://localhost:3000').replace(/\/$/, '');
+await demoApi({ web: WEB });
 const JSON_OUT = arg('json', null);
 const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];

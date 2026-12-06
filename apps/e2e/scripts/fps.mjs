@@ -10,12 +10,15 @@
  * --gpu runs Chromium's full headless mode with GPU rasterisation (closer to a phone); without it, the headless shell rasterises
  * on the throttled CPU, which overstates the cost of painting.
  *
- * Needs a running API (PRICE_PROVIDER=mock) and a production web build, as for measure.mjs.
+ * Starts its own demo API on a throw-away database (DATABASE_PATH=:memory:) unless --api URL is given (demo-api.mjs);
+ * needs a production web build, as for measure.mjs.
  */
 import { writeFileSync } from 'node:fs';
+import { demoApi } from './demo-api.mjs';
 import { arg, buildState, launch, newContext } from './ui-setup.mjs';
 
 const WEB = arg('web', 'http://localhost:3000').replace(/\/$/, '');
+await demoApi({ web: WEB });
 const CPU = Number(arg('cpu', '4'));
 const RUNS = Number(arg('runs', '3'));
 const JSON_OUT = arg('json', null);

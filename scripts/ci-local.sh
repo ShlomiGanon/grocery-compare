@@ -48,13 +48,13 @@ job_e2e() {
 }
 job_build() {
   pnpm build || return 1
-  # the production API bundle boots with plain node (runtime dependencies only) and answers /v1/health
+  # the production API bundle boots with plain node (runtime dependencies only) on a throw-away database and answers /v1/health
   local dir
   dir=$(mktemp -d)
   cp -r apps/api/dist apps/api/migrations "$dir/"
   node -e "const p=require('./apps/api/package.json');require('fs').writeFileSync(process.argv[1]+'/package.json',JSON.stringify({name:'x',private:true,type:'module',dependencies:p.dependencies}))" "$dir"
   (cd "$dir" && npm install --omit=dev --no-audit --no-fund >/dev/null) || return 1
-  (cd "$dir" && DATABASE_PATH="$dir/g.db" PORT=4010 node dist/main.js >"$dir/api.log" 2>&1 &)
+  (cd "$dir" && DATABASE_PATH=:memory: PORT=4010 node dist/main.js >"$dir/api.log" 2>&1 &)
   local ok=1
   for _ in $(seq 1 30); do
     if curl -fs localhost:4010/v1/health; then ok=0; break; fi
