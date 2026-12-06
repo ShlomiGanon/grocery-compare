@@ -1,5 +1,7 @@
 # Mobile app plan
 
+Current state of all work: [STATUS.md](STATUS.md).
+
 ## Decisions (owner, 2026-12-06)
 
 | # | Question (section 6) | Decision |

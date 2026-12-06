@@ -1,0 +1,53 @@
+# Secret scan configuration (gitleaks v8). Used by scripts/hygiene.sh, the pre-commit hook (scripts/git-hooks/pre-commit) and the
+# `secrets` job in .github/workflows/ci.yml. The repository is treated as public: see docs/CONTRIBUTING.md, "Sensitive data".
+title = "grocery-compare secret scan"
+
+[extend]
+# every built-in gitleaks rule (cloud keys, tokens, private keys, generic API keys, ...)
+useDefault = true
+
+# ---- project rules: the secrets this project actually uses (names from .env.example) ----
+[[rules]]
+id = "project-env-secret"
+description = "A non-empty value for one of the project's secret settings, written as NAME=value (.env files, shell, docker -e)"
+regex = '''(?i)(?:^|[\s'"])(JWT_SECRET|PRICEIL_API_KEY|GOOGLE_GEOCODING_API_KEY|GOOGLE_GEOCODING_KEY|REDIS_PASSWORD)=['"]?([^\s'"#$]{8,})'''
+secretGroup = 2
+keywords = ["jwt_secret", "priceil_api_key", "google_geocoding", "redis_password"]
+
+[[rules]]
+id = "redis-url-with-password"
+description = "A Redis URL with a password in it"
+regex = '''redis(s)?://[^:\s/]*:([^@\s]{6,})@'''
+secretGroup = 2
+keywords = ["redis://", "rediss://"]
+
+[[rules]]
+id = "bearer-token"
+description = "A literal bearer token"
+regex = '''(?i)\bbearer\s+([A-Za-z0-9._~+/=-]{24,})'''
+secretGroup = 1
+keywords = ["bearer"]
+
+# ---- allowlist: each entry says why it is not a secret ----
+[[allowlists]]
+description = "Placeholder values in the example environment files (documented as dev-only)"
+paths = ['''(^|/)\.env\.example$''']
+
+[[allowlists]]
+description = "Deliberately fake secrets in tests: each contains the word SECRET or is a known fixture value"
+condition = "AND"
+paths = ['''\.test\.(ts|tsx|mjs)$''', '''(^|/)src/test/''']
+regexes = ['''(?i)secret''', '''dev-only-change-me''', '''test-jwt''']
+
+[[allowlists]]
+description = "Documented placeholder and CI-only values, matched on the value itself"
+regexes = ['''^dev-only-change-me''', '''^ci-only-secret''', '''^(PASSWORD|CHANGE_ME|change-me|your-[a-z-]+)$''']
+
+[[allowlists]]
+description = "A code comment flagged by the generic rule (\"key of a street address\")"
+paths = ['''apps/api/src/geocode/address\.ts$''']
+regexes = ['''key of a street address''']
+
+[[allowlists]]
+description = "Rami Levy's published public portal account (user RamiLevi, empty password), allowed by the sensitive-data rule"
+regexes = ['''RamiLevi''']

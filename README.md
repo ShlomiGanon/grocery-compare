@@ -14,35 +14,22 @@ Screenshots of every page before the improvements: [docs/screenshots/v0](docs/sc
 
 ## Status
 
-Current version: **v1.0.2**: v1.0.1 plus a backlog cleanup (the taps script starts its own throw-away demo API; the clubs screen
-says per chain whether club deals are included, few or none). v1.0.1: a database guard (demo mode refuses a database with real
-data), a daily database backup and measurement scripts that start their own throw-away API ("Database backups", "Demo data never
-overwrites real data").
+Current version: **v1.0.2** (v1.0.0 was the release, Phase 9; v1.0.1 added the database guard and daily backups; v1.0.2 a backlog
+cleanup). In progress: **v1.1.0** (Phase 10), promotions and club prices from the chains' price-transparency files, in its 3-day
+unattended run. Next: Phase 11 (fast, source-independent comparison, v1.2.0) and Phase 12 (Expo app, v1.3.0). Branches, the work
+queue, the machines and what waits on the owner: **[docs/STATUS.md](docs/STATUS.md)**, updated with every merge. What changed in
+every release: [CHANGELOG.md](CHANGELOG.md) and the Phase log below.
 
-v1.0.0 (Phase 9) was the release. Pages that show a saved result no longer wait for the response validator, and
-the results open with one React render instead of two and load the map after the list; `/v1/health` reports the database, the price source's rate limit and queue, cache
-freshness and the last refresh, and every request is logged with its duration and error code; every endpoint has an integration
-test tied to [docs/API.md](docs/API.md); CI is split into lint, typecheck, tests, end-to-end with axe, build and Docker jobs, run locally
-by `scripts/ci-local.sh` until the repository has a GitHub remote. Measurements: Performance, v1.0.0. What changed in every release:
-[CHANGELOG.md](CHANGELOG.md).
+**Documentation:** [docs/README.md](docs/README.md) is the index and reading order (status, setup, contributing, plan, decisions,
+runbook, glossary). New machine: [docs/SETUP.md](docs/SETUP.md) (`scripts\setup-windows.bat`).
 
-v0.8.0 (Phase 8): accessibility beyond what axe sees. Every touch target takes a tap in 44 px on a 390 px
-phone; prices are read as "… שקלים" and every number goes through `Intl.NumberFormat('he-IL')`; the results are lists with a
-heading per store, in screen order; the map is hidden from the keyboard and screen reader behind a one-line summary; sheets trap
-focus, close with Escape and return focus; the auto-refresh is announced; the whole compare flow works with the keyboard alone;
-200 % text and a 320 px screen do not scroll sideways. axe, targets, focus rings and the keyboard journey run in CI
-(Accessibility, below). The NVDA pass is still to be run by a person (checklist in docs/ACCESSIBILITY.md).
+### Sensitive data
 
-v0.7.0 (Phase 7): the home page is the comparison. A returning user with a saved location sees results with
-no tap; a new user gets one card with two equal ways to give a location (the device location, asked for only on that tap, or an
-address) and a sample basket, and the comparison starts as soon as a location exists. The bar names the area with a one-tap
-"שינוי", and the last 3 places are kept. Preferences are saved on the server and follow the account to other devices; logging in
-merges the device's anonymous data into the account instead of dropping it. Setting a location pre-warms that area's prices.
-Since v0.6.0 the interface follows the design brief (Apple's Human Interface Guidelines translated to an RTL web app) in light and
-dark mode, with each chain's two brand colours (no chain logos, see Design system). Results can be ordered cheapest (default),
-nearest or balanced; stores that lack some items are listed after every full basket; a changed setting updates the results by
-itself. Loyalty clubs follow the data (Phase 3); real prices come from a price cache kept warm in the background (Phase 2). See the
-Phase log below.
+The repository is private and treated as public: no `.env` files, API keys or tokens, real databases or their backups, logs,
+session data, users' personal data or private portal credentials are ever committed. A tracked pre-commit hook
+(`bash scripts/install-hooks.sh`) blocks secrets and forbidden paths, `scripts/hygiene.sh` scans the whole history with gitleaks
+(`.gitleaks.toml`) before every merge and push, and the CI `secrets` job runs the same scan on GitHub. Rules and what to do if a
+secret slips in: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md#sensitive-data).
 
 ## Journeys
 
@@ -302,16 +289,17 @@ docs/screenshots  screenshots of every page, one folder per version (v0 = the fi
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` has six jobs: **lint** (jsx-a11y strict, react-hooks), **typecheck**, **test** (`pnpm test`, then the
+`.github/workflows/ci.yml` has these jobs: **lint** (jsx-a11y strict, react-hooks), **typecheck**, **test** (`pnpm test`, then the
 Redis cache tests against a Redis service), **e2e** (`pnpm e2e` on demo data, including axe on every route and sheet state),
 **build** (`pnpm build`, then the production API bundle boots with plain `node` on `DATABASE_PATH=:memory:` and answers `/v1/health`) and **docker** (both images
 build, the API container is healthy and keeps its data across a restart, `docker compose config` is valid).
 
-The repository has no GitHub remote yet (a decision of Phase 0), so **hosted CI starts when a GitHub remote is created and pushed
-to**. Until then `bash scripts/ci-local.sh` runs the lint, typecheck, test, e2e and build jobs locally, in that order and with the
-same commands, and prints a pass/fail summary (`bash scripts/ci-local.sh lint test` runs some of them). It skips what needs Docker:
-the Redis tests (run them with `REDIS_URL` set to a Redis of your own) and the docker job. For v1.0.0 (2026-12-06) every job
-passed: lint 12 s, typecheck 17 s, test 40 s, e2e 702 s, build 92 s.
+A seventh job, **secrets**, runs `scripts/hygiene.sh --ci` with a pinned gitleaks over the full history (trailers, forbidden
+paths, secret scan, LF). Hosted CI runs on every push to `main` and every pull request once the repository is on GitHub
+(decision D-26 in [docs/DECISIONS.md](docs/DECISIONS.md)). Locally, `bash scripts/ci-local.sh` runs the lint, typecheck, test, e2e
+and build jobs, in that order and with the same commands, and prints a pass/fail summary (`bash scripts/ci-local.sh lint test` runs
+some of them). It skips what needs Docker: the Redis tests (run them with `REDIS_URL` set to a Redis of your own) and the docker
+job. For v1.0.0 (2026-12-06) every job passed: lint 12 s, typecheck 17 s, test 40 s, e2e 702 s, build 92 s.
 Locally the build job's smoke test listens on its own port (`CI_SMOKE_PORT`, default 4099), refuses a busy port and stops only the
 API it started, so an API you run by hand (for example on 4010) is never touched.
 
@@ -731,7 +719,7 @@ route 122–129 kB (+149 kB Leaflet on Results).
 | Streaming results | Working (real prices) | GET /v1/compare/stream; stores appear as they arrive, stable order, re-sort on request or when done |
 | Accessibility | Working (NVDA pass open) | 44 px targets, screen-reader names and order, keyboard-only flow, focus rings, live updates, 200 % text; checked in CI (Accessibility, below) |
 | Health and request logs | Working | `GET /v1/health`: database, store data, rate limit, queue, cache freshness, last refresh (503 when the database is down); one log line per request with duration and error code (Health and logs) |
-| Continuous integration | Configured, local only | six jobs in `.github/workflows/ci.yml`; `scripts/ci-local.sh` runs them locally until a GitHub remote exists |
+| Continuous integration | Configured; hosted on GitHub once the repository is pushed | secrets, lint, typecheck, test, e2e, build, docker in `.github/workflows/ci.yml`; `scripts/ci-local.sh` runs five of them locally |
 | Mobile app | Not implemented (planned: Phase 12, Expo, after Phase 11) | options and decisions in `docs/MOBILE_PLAN.md` |
 
 ## Design system

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Commits are authored by the owner: no co-author or "generated with" trailers (docs/CONTRIBUTING.md).
+if grep -qiE '^co-authored-by:|generated with' "$1"; then
+  echo "commit-msg: remove the Co-Authored-By / \"Generated with\" line; commits carry the owner's authorship only."
+  exit 1
+fi

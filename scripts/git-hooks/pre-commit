@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Blocks a commit that adds a forbidden path or a secret (docs/CONTRIBUTING.md, "Sensitive data").
+# Installed by scripts/install-hooks.sh (git config core.hooksPath scripts/git-hooks). Bypassing it with --no-verify is not allowed.
+set -uo pipefail
+root=$(git rev-parse --show-toplevel)
+# shellcheck source=../lib-sensitive.sh
+. "$root/scripts/lib-sensitive.sh"
+
+status=0
+bad=$(git diff --cached --name-only --diff-filter=ACMR | forbidden_paths)
+if [ -n "$bad" ]; then
+  echo "pre-commit: these paths must never be committed (sensitive data or local configuration):"
+  echo "$bad" | sed 's/^/  /'
+  echo "  unstage them with: git restore --staged <path>"
+  status=1
+fi
+
+gl=$(find_gitleaks)
+if [ -n "$gl" ]; then
+  if ! "$gl" git --pre-commit --staged --redact --no-banner -c "$root/.gitleaks.toml" "$root" >/dev/null 2>&1; then
+    echo "pre-commit: the secret scan found a secret in the staged changes. Details (values redacted):"
+    "$gl" git --pre-commit --staged --redact --verbose --no-banner -c "$root/.gitleaks.toml" "$root" 2>&1 | sed 's/^/  /'
+    status=1
+  fi
+else
+  # fallback when gitleaks is missing: the obvious cases only, on added lines
+  added=$(git diff --cached -U0 --diff-filter=ACMR -- . ':(exclude).env.example' ':(exclude)**/.env.example' | grep -E '^\+[^+]' || true)
+  hits=$(printf '%s\n' "$added" | grep -nE -- '-----BEGIN [A-Z ]*PRIVATE KEY-----|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|xox[baprs]-[A-Za-z0-9-]{10,}|(JWT_SECRET|PRICEIL_API_KEY|GOOGLE_GEOCODING_API_KEY|GOOGLE_GEOCODING_KEY|REDIS_PASSWORD)=[^[:space:]$]{8,}' | grep -vE 'dev-only-change-me|ci-only-secret' || true)
+  if [ -n "$hits" ]; then
+    echo "pre-commit: possible secrets in the staged changes (basic scan; gitleaks is not installed):"
+    # values are redacted: the output shows where, never the secret itself
+    echo "$hits" | sed -E 's/(=|: *)[^[:space:]]{4,}/\1REDACTED/g; s/(PRIVATE KEY-----).*/\1 REDACTED/; s/(AKIA|gh[pousr]_|xox[baprs]-)[A-Za-z0-9-]+/\1REDACTED/g' | cut -c1-120 | sed 's/^/  /'
+    status=1
+  fi
+  echo "pre-commit: warning: only a basic secret scan ran; $GITLEAKS_HELP" >&2
+fi
+exit $status

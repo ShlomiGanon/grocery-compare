@@ -1,5 +1,7 @@
 # Backlog
 
+Current state of all work: [STATUS.md](STATUS.md).
+
 Work after v1.0.0. Each entry: date, origin, item. Items finished during the improvement phases are in [CHANGELOG.md](../CHANGELOG.md);
 limits of the data source that no code change removes (cold areas on the free PriceIL plan, warming speed, the price date shown) are
 in the README under "Data source and limits".
