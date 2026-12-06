@@ -23,7 +23,8 @@ Coding agents start at [../AGENTS.md](../AGENTS.md); agent setup on a new machin
 | [PRICEIL_NOTES.md](PRICEIL_NOTES.md) | the PriceIL API: behaviour and limits |
 | [CLUBS_DATA.md](CLUBS_DATA.md) | loyalty-club data per chain |
 | [DESIGN_BRIEF.md](DESIGN_BRIEF.md), [ACCESSIBILITY.md](ACCESSIBILITY.md), [BRAND_ASSETS.md](BRAND_ASSETS.md) | design rules, accessibility checklist, chain logos |
-| [PHASE11_LAYER1_DESIGN.md](PHASE11_LAYER1_DESIGN.md) | Phase 11 Layer 1 design (Layers 2 and 3 follow when merged) |
+| [PHASE11_LAYER1_DESIGN.md](PHASE11_LAYER1_DESIGN.md) | Phase 11 Layer 1 design (Layer 3 follows when merged) |
+| [PHASE11_LAYER2_DESIGN.md](PHASE11_LAYER2_DESIGN.md) | Phase 11 Layer 2 design: mapping and indexing (product registry, per-store price segments, coverage bitsets) |
 | [MOBILE_PLAN.md](MOBILE_PLAN.md) | Phase 12, the Expo app |
 | [BACKLOG.md](BACKLOG.md) | work after v1.0.0 |
 | [SYSTEM_DISCOVERY_REPORT.md](SYSTEM_DISCOVERY_REPORT.md), [history/](history/), [screenshots/](screenshots/) | the audit the plan started from, older records, screenshots |
