@@ -1,0 +1,103 @@
+<Root>
+  <ChainID>7290058140886</ChainID>
+  <SubChainID>001</SubChainID>
+  <StoreID>055</StoreID>
+  <BikoretNo>7</BikoretNo>
+  <Items>
+    <Item>
+      <PriceUpdateTime>2026-04-07T14:52:43.000</PriceUpdateTime>
+      <ItemCode>3014409005471</ItemCode>
+      <LastSaleDateTime>2026-11-27T12:08:15.000</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>פסטיס פרדו 1לי</ItemName>
+      <ManufactureName>לא ידוע</ManufactureName>
+      <ManufactureCountry>צרפת</ManufactureCountry>
+      <ManufactureItemDescription>פסטיס פרדו 1לי</ManufactureItemDescription>
+      <UnitQty>לא ידוע</UnitQty>
+      <Quantity>1.00</Quantity>
+      <UnitOfMeasure>ליטר</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>לא ידוע</QtyInPackage>
+      <ItemPrice>101.00</ItemPrice>
+      <UnitOfMeasurePrice>101.00</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus/>
+    </Item>
+    <Item>
+      <PriceUpdateTime>2026-04-01T11:28:43.000</PriceUpdateTime>
+      <ItemCode>7290002881278</ItemCode>
+      <LastSaleDateTime>2026-11-29T12:24:31.000</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>ליפתן חצאי אפרסקים ת</ItemName>
+      <ManufactureName>תומר</ManufactureName>
+      <ManufactureCountry>סרביה</ManufactureCountry>
+      <ManufactureItemDescription>ליפתן חצאי אפרסקים ת</ManufactureItemDescription>
+      <UnitQty>גרם</UnitQty>
+      <Quantity>470.00</Quantity>
+      <UnitOfMeasure>100 גרם</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>לא ידוע</QtyInPackage>
+      <ItemPrice>9.90</ItemPrice>
+      <UnitOfMeasurePrice>2.11</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus/>
+    </Item>
+    <Item>
+      <PriceUpdateTime>2026-04-07T14:52:49.000</PriceUpdateTime>
+      <ItemCode>5010677714006</ItemCode>
+      <LastSaleDateTime>2026-09-10T17:58:08.000</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>בומביי ספייר 700 מל</ItemName>
+      <ManufactureName>לא ידוע</ManufactureName>
+      <ManufactureCountry>אנגליה</ManufactureCountry>
+      <ManufactureItemDescription>בומביי ספייר 700 מל</ManufactureItemDescription>
+      <UnitQty>מיליליטר</UnitQty>
+      <Quantity>700.00</Quantity>
+      <UnitOfMeasure>100 מיליליטר</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>לא ידוע</QtyInPackage>
+      <ItemPrice>114.90</ItemPrice>
+      <UnitOfMeasurePrice>16.41</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus/>
+    </Item>
+    <Item>
+      <PriceUpdateTime>2025-12-08T07:52:53.000</PriceUpdateTime>
+      <ItemCode>7290002083863</ItemCode>
+      <LastSaleDateTime>2026-11-19T18:30:43.000</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>תבלין לקוסקוס</ItemName>
+      <ManufactureName>לא ידוע</ManufactureName>
+      <ManufactureCountry>לא ידוע</ManufactureCountry>
+      <ManufactureItemDescription>תבלין לקוסקוס</ManufactureItemDescription>
+      <UnitQty>קילוגרם</UnitQty>
+      <Quantity>1.00</Quantity>
+      <UnitOfMeasure>קילוגרם </UnitOfMeasure>
+      <bIsWeighted>1</bIsWeighted>
+      <QtyInPackage>לא ידוע</QtyInPackage>
+      <ItemPrice>90.00</ItemPrice>
+      <UnitOfMeasurePrice>90.00</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus/>
+    </Item>
+    <Item>
+      <PriceUpdateTime>2026-06-15T08:36:16.000</PriceUpdateTime>
+      <ItemCode>7290020657114</ItemCode>
+      <LastSaleDateTime>2026-09-11T11:56:42.000</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>תיק חוף - קנה קבל</ItemName>
+      <ManufactureName>לא ידוע</ManufactureName>
+      <ManufactureCountry>לא ידוע</ManufactureCountry>
+      <ManufactureItemDescription>תיק חוף - קנה קבל</ManufactureItemDescription>
+      <UnitQty>יחידות</UnitQty>
+      <Quantity>1.00</Quantity>
+      <UnitOfMeasure>יחידות  </UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>לא ידוע</QtyInPackage>
+      <ItemPrice>0.01</ItemPrice>
+      <UnitOfMeasurePrice>0.01</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus/>
+    </Item>
+  </Items>
+</Root>
