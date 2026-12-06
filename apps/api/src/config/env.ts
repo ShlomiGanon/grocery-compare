@@ -122,7 +122,7 @@ const EnvSchema = z.object({
   /** fetch the chains' PromoFull files once a day and apply their promotions on top of PriceIL's regular prices */
   TRANSPARENCY_ENABLED: bool.default('true'),
   /** chains to fetch: shufersal, rami_levy, carrefour, victory (comma-separated) */
-  TRANSPARENCY_CHAINS: z.string().default('shufersal,rami_levy,carrefour'),
+  TRANSPARENCY_CHAINS: z.string().default('shufersal,rami_levy,carrefour,victory'),
   /** the daily run starts after this Israel time (the chains publish PromoFull between 00:10 and 06:00) */
   TRANSPARENCY_RUN_AT: z.string().regex(/^\d{1,2}:\d{2}$/).default('06:30'),
   /** promotions from a file published longer ago than this are not applied (regular price, "not current") */

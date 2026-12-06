@@ -72,7 +72,14 @@
     {
       "chainId": "7290696200003",
       "nameHe": "ויקטורי",
-      "has_club_data": false
+      "has_club_data": true,
+      "promo_on_top": true,
+      "clubs": [
+        {
+          "code": "2",
+          "nameHe": "מועדון האשראי של ויקטורי"
+        }
+      ]
     },
     {
       "chainId": "7290873255550",

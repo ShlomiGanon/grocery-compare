@@ -28,6 +28,9 @@ All four follow the regulations' file scheme: `<Type><ChainId>-<SubChain>-<Store
 chains to publish them for free public use. None of the four portals has a page that restricts or forbids automated downloads,
 and none publishes a rate limit. Victory's portal links to two regulation documents, `Content/MatrixCatalogRegulations.pdf` and
 `NBCompetitionRegulations.aspx`. I could not extract the text of the PDF, so **the owner should read it before ingestion starts**.
+*Resolved 2026-12-06:* the owner read `MatrixCatalogRegulations.pdf` (the Nibit portal's site policy). It says the portal exists for
+downloading the price-transparency files under the food law and places no restriction on automated access, request frequency or
+use of the data; it has only standard liability disclaimers. Victory was approved and enabled the same day.
 Rami Levy's portal is a login form whose credentials the chain itself publishes as public access. Using them is the intended
 route, not a workaround.
 
@@ -224,7 +227,7 @@ promotions at once.
 | Shufersal | **Go** | Download right after listing (the links expire). Yuniverse/Deal branches need the manual override list. Only 1 club promotion, so it mostly adds regular promotions. |
 | Rami Levy | **Go** | Log in with the published public account. PromoFull time varies, so the daily run waits until 06:30. Club expressions with "AND payment means" are skipped. |
 | Carrefour | **Go** | The richest club data (92 club promotions). Treat `0=…` club expressions as club-only. Map one file store to both PriceIL rows. |
-| Victory | **Go, after the owner reads the portal's regulations PDF** | Key promotions by id + content hash. (The "time windows" counted here turned out to be repeated start/end date-times, §7.) Ignore the boilerplate restrictions. Label club `2` as Victory's credit club. |
+| Victory | **Go** (approved 2026-12-06 after the owner read the portal's regulations PDF; enabled from day 2 of the unattended run) | Key promotions by id + content hash. (The "time windows" counted here turned out to be repeated start/end date-times, §7.) Ignore the boilerplate restrictions. Label club `2` as Victory's credit club. |
 
 **Recommended cache granularity:**
 - promotion definitions **per chain**, deduplicated by content hash;
@@ -296,6 +299,8 @@ the regular price, never the sale price. The per-item guard below protects Rami 
 - **Correction, Victory time windows:** the spike counted 243 Victory promotions with an hour window. Reading the parsed records
   showed that Victory's `PromotionStartHour` / `PromotionEndHour` repeat the promotion's start and end date-time; they are not daily
   windows. The parser therefore treats them as whole-day, and 0 Victory promotions are skipped as time windows.
+- **Victory** was added to `TRANSPARENCY_CHAINS` on 2026-12-06 after the owner approved it (§1). The API was restarted with it after
+  that day's run; the run day is kept in the database, so Victory's first run is 2026-12-07 and the unattended days continue.
 - **Daily run:** after 06:30 Israel time, on the API's own timer; the branches inside the areas users compared in the last 30 days
   plus the popular baskets' areas; chains in parallel, one file at a time per chain; a file with the same checksum as last time is
   not parsed again; a failed chain is retried after an hour and keeps regular prices (`clubData` false) until a run succeeds.
@@ -369,6 +374,7 @@ non-member pays the regular or public-promotion price.
 | בדיקת מועדון: שופרסל | שופרסל 145 | 2/2 | 1 | 2 | ₪116.60 | ₪110.60 | ₪71.90 | ₪6.00 (5.1%) | ₪44.70 (38.3%) |
 | בדיקת מועדון: קרפור | קרפור 89 | 3/3 | 1 | 3 | ₪88.60 | ₪83.60 | ₪37.90 | ₪5.00 (5.6%) | ₪50.70 (57.2%) |
 | בדיקת מועדון: רמי לוי | רמי לוי 1 | 3/3 | 0 | 3 | ₪46.50 | ₪46.50 | ₪26.70 | ₪0.00 (0.0%) | ₪19.80 (42.6%) |
+| בדיקת מועדון: ויקטורי | ויקטורי 65 | 3/3 | 0 | 3 | ₪50.80 | ₪50.80 | ₪23.60 | ₪0.00 (0.0%) | ₪27.20 (53.5%) |
 
 **Findings.**
 - Public promotions are the bulk of the saving: 3.8–5.2 % per branch over the nine baskets, up to 13 % on one basket.
@@ -376,6 +382,9 @@ non-member pays the regular or public-promotion price.
   Rami Levy's branches carry 2–8 (pads, chocolate, soy sauce, cookies). Shufersal's supermarket branches published none on
   2026-12-06 (12 branches sampled); only its BE pharmacy branches carry credit-club prices, on cosmetics. Its code 1 there is a
   doctors' club whose file label is a charity food card, so it is not offered as a consumer club.
+- Victory, enabled after the first run: about 160–190 club promotions per branch (code 2, its credit club), on everyday groceries
+  (cakes, soup cups, tuna, pudding, cornflakes). It is in the targeted check above; it joins the representative table in the day-2
+  and day-3 measurements.
 - So with representative baskets only Carrefour shows a club saving today. The owner chose (2026-12-06) to keep the baskets as they
   are, report this, and show the club path per chain with the targeted check.
 
