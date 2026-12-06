@@ -272,6 +272,13 @@ be turned off without touching the others. "PriceIL ≈ regular" is also checked
 - the file's `ItemPrice` is not stored;
 - instead, a promotion is never applied when the result would be above PriceIL's price for that item.
 
-**Side finding:** at Rami Levy 733, PriceIL had no price for 13 of 16 promoted barcodes. For those products the comparison already
-treats the item as missing at that branch, so a promotion can't help there. This is a coverage gap in the regular-price source, not
-something Phase 10 can fix. It is noted for Phase 11, which evaluates the files as the regular-price source.
+**Correction (found while building the store mapping, step 2):** Rami Levy has two branches named "בן יהודה תל אביב": 733 at
+Ben Yehuda 23 (DB 489) and 737 at Ben Yehuda 174 (DB 493). The spike paired 733 with DB 493 because it matched by name alone, so the
+Rami Levy row above compares branch 733's file prices with branch 737's PriceIL prices. The two branches share the chain's prices
+for most items, which is why the 3 priced items still lined up with the regular price. But the 13 zeros say nothing about PriceIL's
+coverage at either branch: they may simply be items one branch sells and the other doesn't. The check is not repeated, because the
+PriceIL quota is frozen from step 1 on.
+
+The conclusion still stands on the other three chains (16 of 16 at the right branch). In 3 of 3 Rami Levy cases PriceIL showed
+the regular price, never the sale price. The per-item guard below protects Rami Levy whatever the case. The mapping
+(`data/transparency-stores.json`) now tells same-name branches apart by address.
