@@ -42,7 +42,13 @@ export const ClubSchema = z.object({
 });
 export type Club = z.infer<typeof ClubSchema>;
 /** whether the price source supplies a chain's loyalty-club prices (docs/CLUBS_DATA.md); without it a club never changes a price there */
-export const ChainClubSchema = z.object({ chainId: z.string(), chainName: z.string(), clubData: z.boolean() });
+export const ChainClubSchema = z.object({
+  chainId: z.string(),
+  chainName: z.string(),
+  clubData: z.boolean(),
+  /** club-only promotions the source holds for this chain now, when the source can count them (absent otherwise) */
+  clubDeals: z.number().int().min(0).optional(),
+});
 export type ChainClub = z.infer<typeof ChainClubSchema>;
 export const ClubsResponseSchema = z.object({
   /** the clubs a user can choose: only clubs of chains with club data */
