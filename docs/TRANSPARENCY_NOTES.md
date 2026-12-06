@@ -233,5 +233,45 @@ promotions at once.
 - each day's data replaces the previous day's, with no history kept;
 - the chain-store → DB-store map rebuilt daily from the Stores file, plus a manual override list.
 
-Before the UI shows any of it, check one thing: that PriceIL's shelf price for a promoted barcode is the regular price, not the
-sale price. Otherwise a discount would be counted twice.
+## 6. Double-discount check (Phase 10, step 0)
+
+**Question:** is PriceIL's shelf price for a promoted product the regular price, or does it already include the sale? If it
+already included the sale, applying the promotion would count the discount twice.
+
+**Method (2026-12-06, about 11:20):**
+- One branch per chain, the same branches as the spike: Shufersal 1 = DB 525, Rami Levy 733 = DB 493, Carrefour 89 = DB 1571,
+  Victory 65 = DB 1477.
+- Samples: barcodes from that day's PromoFull in promotions that are active now, public (ClubID 0), not coupon-only, with a fixed
+  sale price (RewardType 3), not weighted, and with the sale price below the regular price. They were spread across the file.
+- The regular price comes from the same branch's PriceFull of the same morning (`ItemPrice`).
+- The PriceIL price comes from `POST /basket/total` for that DB store, with no fallback prices.
+- 11 PriceIL calls in all: one probe and two sample rounds. One Victory call failed because PriceIL did not know one of the
+  barcodes, so I repeated it without that barcode.
+
+| Chain | Sampled | PriceIL = regular | PriceIL = sale price | Other | No PriceIL price at that store (0) |
+|---|---|---|---|---|---|
+| Shufersal | 8 | 6 | 0 | 0 | 2 |
+| Rami Levy | 16 | 2 | 0 | 1 (19.80 against regular 19.90, sale 17.90) | 13 |
+| Carrefour | 8 | 7 | 0 | 0 | 1 |
+| Victory | 8 (+1 unknown to PriceIL) | 3 | 0 | 0 | 5 |
+
+Some examples, as regular → sale price, with what PriceIL returned:
+
+| Chain | Product | Regular → sale | PriceIL |
+|---|---|---|---|
+| Shufersal | Bulgarian cheese | ₪29.90 → ₪22.90 | ₪29.90 |
+| Carrefour | 3560071601607 | ₪49.90 → ₪29.90 | ₪49.90 |
+| Carrefour | 7613039770450 | ₪43.90 → ₪28.90 | ₪43.90 |
+| Victory | 7290020452917 | ₪24.90 → ₪19.90 | ₪24.90 |
+
+**Finding:** in all 19 cases where PriceIL had a price, it matched the file's **regular** price. The one exception was a Rami Levy
+item 10 agorot below regular, still far from the sale price; that looks like an older regular price, not a sale. PriceIL never
+returned the sale price. **The promotion is applied on top of PriceIL's price for all four chains.** The rule is still kept per
+chain (`promoOnTop`, with a tolerance), so that if a chain's PriceIL price later starts to follow sale prices, its promotions can
+be turned off without touching the others. "PriceIL ≈ regular" is also checked per item at ingestion:
+- the file's `ItemPrice` is not stored;
+- instead, a promotion is never applied when the result would be above PriceIL's price for that item.
+
+**Side finding:** at Rami Levy 733, PriceIL had no price for 13 of 16 promoted barcodes. For those products the comparison already
+treats the item as missing at that branch, so a promotion can't help there. This is a coverage gap in the regular-price source, not
+something Phase 10 can fix. It is noted for Phase 11, which evaluates the files as the regular-price source.
