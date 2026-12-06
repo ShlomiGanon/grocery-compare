@@ -1,5 +1,7 @@
 # Phase 11, Layer 1: price update mechanism (design note)
 
+Current state of all work: [STATUS.md](STATUS.md).
+
 Status: **approved 2026-12-06**, with the owner's decisions in section 12. Implementation starts after v1.1.0 is merged. Written 2026-12-06 on `design/11-layer1`.
 
 Layer 1 makes the chains' own price-transparency files the regular-price source for the four chains that have an adapter: Shufersal,
