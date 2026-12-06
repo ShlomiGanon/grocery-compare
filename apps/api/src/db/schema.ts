@@ -107,7 +107,51 @@ export interface CompareLogTable {
   radius_km: number;
   compared_at: string;
 }
+/** Phase 10: promotions from the chains' price-transparency files (migration 008) */
+export interface PromoSourceFilesTable {
+  chain_id: string;
+  /** DB store id */
+  store_id: string;
+  file_store_id: string;
+  file_name: string;
+  published_at: string;
+  fetched_at: string;
+  hash: string;
+  status: 'ok' | 'failed';
+  error: string | null;
+  stats: Generated<string>; // JSON object
+}
+export interface PromotionsTable {
+  promo_key: string;
+  chain_id: string;
+  promo_id: string;
+  description: Generated<string>;
+  club_id: Generated<string>;
+  reward_type: string;
+  rule: 'bundle' | 'percent' | 'unit_price';
+  discounted_price: number | null;
+  discount_rate: number | null;
+  min_qty: number | null;
+  max_qty: number | null;
+  min_purchase: number | null;
+  max_applications: number | null;
+  starts_at: string;
+  ends_at: string;
+  raw_conditions: Generated<string>; // JSON object
+}
+export interface PromotionItemsTable {
+  promo_key: string;
+  barcode: string;
+}
+export interface PromotionStoresTable {
+  promo_key: string;
+  store_id: string;
+}
 export interface DB {
+  promo_source_files: PromoSourceFilesTable;
+  promotions: PromotionsTable;
+  promotion_items: PromotionItemsTable;
+  promotion_stores: PromotionStoresTable;
   price_cache: PriceCacheTable;
   fetch_jobs: FetchJobsTable;
   compare_log: CompareLogTable;
