@@ -19,7 +19,18 @@ REM
 REM Modes: no argument = the test list, the branch step, then the automatic run of the chosen branch's
 REM own copy of this script, then a small menu. --auto = the automatic run alone (the same run).
 REM --dry-run = every CHECK result and the ACT it would run, nothing executed, no branch step.
+REM --no-winget = never call winget: Node.js and gitleaks take the per-user routes.
 REM Exit code 1 when a required item fails.
+REM
+REM ROUTES (docs/SETUP.md, "Restricted networks and non-admin accounts"). Before any item, the script reads
+REM the account (elevated administrator, a member of Administrators without elevation, or a standard user,
+REM from the SIDs in whoami /groups) and asks winget --version with a short timeout. Node.js and gitleaks
+REM go through winget only when winget answers AND the run is elevated; otherwise, or when winget fails or
+REM times out, they come per-user from scripts\setup-direct.ps1: the portable Node.js LTS zip from
+REM nodejs.org checked against SHASUMS256.txt, the pinned gitleaks zip checked against its sha256, each
+REM into %LOCALAPPDATA% and the user PATH. Every winget call has a hard timeout, GCMP_WINGET_TIMEOUT
+REM seconds, default 600, four times that for the optional 2-3 GB items; on timeout winget is killed with
+REM every process it started and is not called again in that run. The test list shows each item's route.
 REM GCMP-SETUP-AUTO-MODE: this marker tells a launcher that this version accepts --auto.
 REM Batch rules kept here: no %VAR% that changes inside a ( ) block (flat code, "if ... goto" and
 REM call :subroutine instead); parentheses in echo text escaped as ^( ^); no unescaped angle brackets;
@@ -35,6 +46,7 @@ set "AUTO="
 set "DRY="
 set "THEN_MENU="
 set "SCRIPT_DIR="
+set "NO_WINGET="
 
 :ARGS
 if "%~1"=="" goto :ARGS_DONE
@@ -42,6 +54,7 @@ if /i "%~1"=="--from-temp" set "FROM_TEMP=1" & set "SCRIPT_DIR=%~2" & shift & sh
 if /i "%~1"=="--auto" set "AUTO=1"
 if /i "%~1"=="--dry-run" set "DRY=1"
 if /i "%~1"=="--then-menu" set "THEN_MENU=1"
+if /i "%~1"=="--no-winget" set "NO_WINGET=1"
 shift
 goto :ARGS
 :ARGS_DONE
@@ -68,9 +81,16 @@ set "VSWHERE=%VS_INSTALLER%\vswhere.exe"
 set "VS_COMPONENTS=--add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.26100"
 set "SDK_INCLUDE=%ProgramFiles(x86)%\Windows Kits\10\Include"
 set "GL_VERSION=8.30.1"
-set "GL_URL=https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip"
 set "GL_SHA256=d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e"
 set "GL_DIR=%LOCALAPPDATA%\gitleaks"
+set "NODE_DIR=%LOCALAPPDATA%\nodejs"
+set "DIRECT_PS1=%SCRIPT_DIR%\setup-direct.ps1"
+set "PS_RUN=powershell -NoProfile -ExecutionPolicy Bypass -File"
+set "WG_TIMEOUT=600"
+if defined GCMP_WINGET_TIMEOUT set /a "WG_TIMEOUT=GCMP_WINGET_TIMEOUT+0"
+if %WG_TIMEOUT% LSS 1 set "WG_TIMEOUT=600"
+set /a "WG_TIMEOUT_LONG=WG_TIMEOUT*4"
+set "WG_PROBE_TIMEOUT=20"
 set "WINGET_LINKS=%LOCALAPPDATA%\Microsoft\WinGet\Links"
 set "TMPF=%TEMP%\gcmp-setup-%RANDOM%.txt"
 set "ALL=1 2 3 4 5 6 7 8 9 10 11 12 13 14"
@@ -97,23 +117,32 @@ for %%N in (%REQUIRED%) do set "K_%%N=required"
 for %%N in (%OPTIONAL%) do set "K_%%N=optional"
 
 REM What each ACT does, in words: --dry-run prints it instead of running it.
+REM D_3, D_5, D_12 and D_13 depend on the route and are set by :PLAN_ROUTES.
 set "D_1=nothing: Git is installed by the owner from git-scm.com"
 set "D_2=nothing: the identity needs your own name and e-mail"
-set "D_3=winget install OpenJS.NodeJS.LTS"
 set "D_4=corepack enable, else npm install -g pnpm at the version in package.json"
-set "D_5=winget install Gitleaks.Gitleaks, else the pinned v8.30.1 zip into %GL_DIR%, added to the user PATH"
 set "D_6=copy .env.example to .env and list the keys left empty"
 set "D_7=pnpm install --frozen-lockfile at the repository root"
 set "D_8=pnpm --filter @grocery/api rebuild better-sqlite3"
 set "D_9=pnpm --filter @grocery/e2e exec playwright install chromium"
 set "D_10=bash scripts/install-hooks.sh"
 set "D_11=pnpm db:setup with PRICE_PROVIDER=mock"
-set "D_12=winget install Microsoft.VisualStudio.2022.BuildTools with the C++ tools and the Windows 11 SDK, or add them to the installed Visual Studio"
-set "D_13=winget install Docker.DockerDesktop"
 set "D_14=pnpm -r build, then the API smoke check on a free port with DATABASE_PATH=:memory:"
 
-set "HAVE_WINGET="
-where.exe winget >nul 2>&1 && set "HAVE_WINGET=1"
+REM The planned route of each item, shown in the test list until the item is acted on (P_3, P_5, P_12
+REM and P_13 are set by :PLAN_ROUTES); RT_n is the route an ACT took in this run.
+set "P_1=by hand"
+set "P_2=by hand"
+set "P_4=corepack/npm"
+for %%N in (6 7 8 9 10 11 14) do set "P_%%N=script"
+
+REM The account and winget are read once; an automatic run started by this script inherits the result.
+if defined GCMP_SETUP_PROBED goto :PROBED
+call :DETECT_ACCOUNT
+call :DETECT_WINGET
+set "GCMP_SETUP_PROBED=1"
+:PROBED
+call :PLAN_ROUTES
 
 :BANNER
 echo.
@@ -124,7 +153,11 @@ echo   Project:  %PROJECT_DIR%
 echo   Each item: CHECK the machine, ACT only when the check fails, VERIFY.
 echo   Required items are installed without asking; optional ones only when chosen.
 echo   No sign-in is checked ^(GitHub, the coding agent^).
-if not defined HAVE_WINGET echo   [WARNING] winget was not found: installs through winget will FAIL. Install App Installer from the Microsoft Store.
+echo   Account:  %V_ACCOUNT%
+echo   winget:   %WINGET_STATE%
+if defined USE_WINGET echo   Routes:   winget for Node.js and gitleaks, each call stopped after %WG_TIMEOUT% s; a per-user download if winget fails.
+if not defined USE_WINGET echo   Routes:   per-user downloads for Node.js and gitleaks, no administrator and no winget needed - %DIRECT_WHY%.
+if "%ACCOUNT%"=="standard" echo   [NOTE] Optional items 12 and 13 install for all users and need an administrator; they are not attempted.
 if defined DRY goto :DRY
 if defined AUTO goto :AUTO
 
@@ -286,11 +319,13 @@ echo.
 echo [CHECK]  %RI%. %RI_NAME%: FAIL - %RI_V%
 if defined DRY if "%RI_K%"=="optional" echo [DRY-RUN] would run, only if chosen: %RI_D%& exit /b 0
 if defined DRY echo [DRY-RUN] would run: %RI_D%& exit /b 0
+set "ACT_ROUTE=script"
 call :ACT_%RI%
+set "RT_%RI%=%ACT_ROUTE%"
 call :CHECK_ONE %RI%
 call set "RI_S=%%S_%RI%%%"
 call set "RI_V=%%V_%RI%%%"
-if "%RI_S%"=="PASS" echo [VERIFY] %RI%. %RI_NAME%: PASS - %RI_V%& exit /b 0
+if "%RI_S%"=="PASS" echo [VERIFY] %RI%. %RI_NAME%: PASS via %ACT_ROUTE% - %RI_V%& exit /b 0
 if defined ACT_HINT set "AH_%RI%=%ACT_HINT%"
 call set "RI_H=%%H_%RI%%%"
 if defined ACT_HINT set "RI_H=%ACT_HINT%"
@@ -326,17 +361,104 @@ set "CHOSEN_%~1=1"
 call :RUN_ITEM %~1
 exit /b 0
 
-:NEED_WINGET
-if defined HAVE_WINGET exit /b 0
-echo [ACT]    winget is not available, so this item cannot be installed here.
-set "ACT_HINT=install App Installer from the Microsoft Store, open a new terminal, and run the script again"
+REM ---------- The account, winget, and the route of each installing item ----------
+:DETECT_ACCOUNT
+REM From the SIDs in whoami /groups, which do not depend on the Windows language: S-1-16-12288 is the
+REM high mandatory level of an elevated run; S-1-5-32-544 is the Administrators group, listed also when
+REM UAC filters it out ("used for deny only") in a run that is not elevated.
+set "ACCOUNT=standard"
+set "V_ACCOUNT=standard user, no administrator rights"
+whoami /groups > "%TMPF%" 2>nul
+findstr /c:"S-1-5-32-544" "%TMPF%" >nul 2>&1 && set "ACCOUNT=filtered"
+findstr /c:"S-1-16-12288" "%TMPF%" >nul 2>&1 && set "ACCOUNT=elevated"
+if "%ACCOUNT%"=="filtered" set "V_ACCOUNT=member of Administrators, but this run is not elevated, so no administrator rights now"
+if "%ACCOUNT%"=="elevated" set "V_ACCOUNT=administrator, elevated"
+exit /b 0
+
+:DETECT_WINGET
+REM WINGET_OK = winget answered winget --version within WG_PROBE_TIMEOUT seconds.
+set "WINGET_OK="
+set "WINGET_EXE="
+if defined NO_WINGET set "WINGET_STATE=not used, --no-winget" & exit /b 0
+set "WINGET_STATE=not found"
+where.exe winget > "%TMPF%" 2>nul || exit /b 0
+set /p WINGET_EXE=<"%TMPF%"
+set "WINGET_STATE=found, but scripts\setup-direct.ps1 is missing, so it cannot be called with a timeout"
+if not exist "%DIRECT_PS1%" exit /b 0
+set "GCMP_WG_EXE=%WINGET_EXE%"
+set "GCMP_WG_ARGS=--version"
+%PS_RUN% "%DIRECT_PS1%" -Action Winget -TimeoutSec %WG_PROBE_TIMEOUT% > "%TMPF%" 2>&1
+set "WG_RC=%ERRORLEVEL%"
+if "%WG_RC%"=="124" set "WINGET_STATE=found, but winget --version did not answer in %WG_PROBE_TIMEOUT% s, so it is not used" & exit /b 0
+if not "%WG_RC%"=="0" set "WINGET_STATE=found, but winget --version failed with code %WG_RC%, so it is not used" & exit /b 0
+set "WG_V="
+call :READ_CLEAN WG_V
+set "WINGET_OK=1"
+set "WINGET_STATE=winget %WG_V%"
+exit /b 0
+
+:PLAN_ROUTES
+REM USE_WINGET = Node.js and gitleaks go through winget: it answers and the run is elevated (a machine-wide
+REM install that needs elevation would otherwise wait for a prompt that may never come). Anything else:
+REM the per-user routes, with the reason in DIRECT_WHY.
+set "USE_WINGET="
+set "DIRECT_WHY="
+if not defined WINGET_OK set "DIRECT_WHY=winget is not usable, see the line above"
+if defined WINGET_OK if not "%ACCOUNT%"=="elevated" set "DIRECT_WHY=this run has no administrator rights"
+if not defined DIRECT_WHY set "USE_WINGET=1"
+set "P_3=portable"
+set "D_3=per-user: the Node.js LTS portable zip from nodejs.org, SHA256 checked against SHASUMS256.txt, into %NODE_DIR%, added to the user PATH"
+set "P_5=portable"
+set "D_5=per-user: the pinned gitleaks %GL_VERSION% zip from GitHub, sha256 checked, into %GL_DIR%, added to the user PATH"
+if defined USE_WINGET set "P_3=winget" & set "D_3=winget install OpenJS.NodeJS.LTS, stopped after %WG_TIMEOUT% s; if it fails, the per-user portable zip from nodejs.org"
+if defined USE_WINGET set "P_5=winget" & set "D_5=winget install Gitleaks.Gitleaks, stopped after %WG_TIMEOUT% s; if it fails, the pinned gitleaks %GL_VERSION% zip into %GL_DIR%"
+set "P_12=winget"
+set "D_12=winget install Microsoft.VisualStudio.2022.BuildTools with the C++ tools and the Windows 11 SDK, stopped after %WG_TIMEOUT_LONG% s, or add them to the installed Visual Studio"
+set "P_13=winget"
+set "D_13=winget install Docker.DockerDesktop, stopped after %WG_TIMEOUT_LONG% s"
+if not defined WINGET_OK set "P_12=by hand" & set "D_12=nothing: winget is not usable here; install the Build Tools by hand"
+if not defined WINGET_OK set "P_13=by hand" & set "D_13=nothing: winget is not usable here; install Docker Desktop by hand"
+if "%ACCOUNT%"=="standard" set "P_12=needs admin" & set "D_12=nothing: an all-users install, and this account has no administrator rights"
+if "%ACCOUNT%"=="standard" set "P_13=needs admin" & set "D_13=nothing: an all-users install, and this account has no administrator rights"
+exit /b 0
+
+:NEED_WINGET_ADMIN
+REM For the optional all-users items 12 and 13, which have no per-user route.
+if "%ACCOUNT%"=="standard" goto :NEED_ADMIN_NO
+if defined WINGET_OK exit /b 0
+echo [ACT]    winget is not usable here, so this item is not installed: %WINGET_STATE%.
+set "ACT_ROUTE=by hand"
+set "ACT_HINT=install it by hand, or fix winget, then O"
+exit /b 1
+:NEED_ADMIN_NO
+echo [ACT]    This item installs for all users and needs an administrator; this account has none, so it is not attempted.
+set "ACT_ROUTE=needs admin"
+set "ACT_HINT=ask an administrator to install it, or run the script from an administrator account"
 exit /b 1
 
 :WINGET
-REM %1 = the winget package id; further arguments are passed to winget.
-echo [ACT]    winget install %~1 - this may take a few minutes; approve a Windows prompt if one appears...
-winget install --id %* -e --source winget --accept-package-agreements --accept-source-agreements
-if errorlevel 1 echo [ACT]    winget ended with code %ERRORLEVEL%; the verify step decides.
+REM %1 = the winget package id; further arguments are passed to winget. The call is stopped after WG_T
+REM seconds (WG_TIMEOUT unless the caller set WG_T); after a timeout winget is not called again in this run.
+if not defined WG_T set "WG_T=%WG_TIMEOUT%"
+echo [ACT]    winget install %~1 - at most %WG_T% s; approve a Windows prompt if one appears...
+set "GCMP_WG_EXE=%WINGET_EXE%"
+set "GCMP_WG_ARGS=install --id %* -e --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity"
+%PS_RUN% "%DIRECT_PS1%" -Action Winget -TimeoutSec %WG_T%
+set "WG_RC=%ERRORLEVEL%"
+set "WG_T="
+if "%WG_RC%"=="0" exit /b 0
+if not "%WG_RC%"=="124" echo [ACT]    winget ended with code %WG_RC%; the verify step decides.& exit /b 0
+set "WINGET_OK="
+set "WINGET_STATE=timed out in this run and was stopped, so it is not called again"
+call :PLAN_ROUTES
+echo [ACT]    winget was stopped; it is not called again in this run.
+exit /b 0
+
+:DIRECT
+REM %1 = Node or Gitleaks: the per-user route of scripts\setup-direct.ps1. Sets ACT_HINT when it fails.
+if not exist "%DIRECT_PS1%" (set "ACT_HINT=scripts\setup-direct.ps1 is missing: update the branch, then R" & exit /b 0)
+%PS_RUN% "%DIRECT_PS1%" -Action %1 -GitleaksVersion %GL_VERSION% -GitleaksSha256 %GL_SHA256%
+if errorlevel 1 set "ACT_HINT=the per-user download failed, its message is above; check that nodejs.org and github.com are reachable, then R"
 exit /b 0
 
 :READ_CLEAN
@@ -378,7 +500,7 @@ set "CNT_SKIP=0"
 echo.
 echo   %~1 - %V_BRANCH%
 echo   --------------------------------------------------------------------------------------------
-echo   Result   Kind       #   Item                                              Found / reason
+echo   Result   Kind       #   Item                                         Route              Found / reason
 echo   --------------------------------------------------------------------------------------------
 for %%N in (%ALL%) do call :PRINT_LINE %%N
 echo   --------------------------------------------------------------------------------------------
@@ -393,6 +515,11 @@ call set "PL_V=%%V_%~1%%"
 call set "PL_H=%%H_%~1%%"
 call set "PL_AH=%%AH_%~1%%"
 call set "PL_CH=%%CHOSEN_%~1%%"
+call set "PL_RT=%%RT_%~1%%"
+call set "PL_P=%%P_%~1%%"
+REM The route: the one an ACT took in this run; else "already present" for a pass; else the plan.
+if not defined PL_RT if "%PL_S%"=="PASS" set "PL_RT=already present"
+if not defined PL_RT set "PL_RT=plan: %PL_P%"
 if defined PL_AH set "PL_H=%PL_AH%"
 set "PL_R=%PL_S%"
 if "%PL_K%"=="optional" if "%PL_S%"=="FAIL" if not defined PL_CH set "PL_R=SKIPPED"
@@ -405,7 +532,8 @@ set "PL_RP=%PL_R%         "
 set "PL_KP=%PL_K%           "
 set "PL_NUM=%~1   "
 set "PL_NP=%PL_NAME%                                                  "
-echo   %PL_RP:~0,8% %PL_KP:~0,10% %PL_NUM:~0,3% %PL_NP:~0,49% %PL_V%
+set "PL_RTP=%PL_RT%                   "
+echo   %PL_RP:~0,8% %PL_KP:~0,10% %PL_NUM:~0,3% %PL_NP:~0,44% %PL_RTP:~0,18% %PL_V%
 if "%PL_R%"=="FAIL" echo   %PL_RP:~0,8% %PL_KP:~0,10%     next: %PL_H%
 exit /b 0
 
@@ -477,6 +605,7 @@ call :READ_CLEAN V_1
 set "S_1=PASS"
 exit /b 0
 :ACT_1
+set "ACT_ROUTE=by hand"
 echo [ACT]    Git is installed by the owner from git-scm.com; this script does not install it.
 exit /b 0
 
@@ -498,6 +627,7 @@ set "S_2=PASS"
 set "V_2=set, values not shown"
 exit /b 0
 :ACT_2
+set "ACT_ROUTE=by hand"
 echo [ACT]    The identity needs your own name and e-mail, so the automatic run does not set it.
 exit /b 0
 
@@ -506,6 +636,8 @@ REM ---------- 3. Node.js LTS with npm (required; the project needs Node 20 or n
 set "S_3=FAIL"
 set "V_3=not found"
 set "H_3=install the LTS from nodejs.org, then open a new terminal"
+REM The per-user route's folder, when an earlier run put Node.js there but this terminal predates it.
+where.exe node >nul 2>&1 || if exist "%NODE_DIR%\node.exe" set "PATH=%NODE_DIR%;%PATH%"
 where.exe node >nul 2>&1 || exit /b 0
 node --version > "%TMPF%" 2>nul
 set "NODE_V="
@@ -521,9 +653,21 @@ if %NODE_MAJOR% LSS 20 set "V_3=Node %NODE_V% is too old; 20 or newer is needed"
 set "S_3=PASS"
 exit /b 0
 :ACT_3
-call :NEED_WINGET || exit /b 0
+if not defined USE_WINGET goto :ACT_3_DIRECT
+set "ACT_ROUTE=winget"
 call :WINGET OpenJS.NodeJS.LTS --silent
 set "PATH=%PATH%;%ProgramFiles%\nodejs;%APPDATA%\npm"
+call :CHECK_3
+if "%S_3%"=="PASS" exit /b 0
+echo [ACT]    winget did not give a working Node.js; trying the per-user portable zip.
+set "ACT_ROUTE=winget+portable"
+goto :ACT_3_ZIP
+:ACT_3_DIRECT
+echo [ACT]    Per-user route, because %DIRECT_WHY%.
+set "ACT_ROUTE=portable"
+:ACT_3_ZIP
+call :DIRECT Node
+set "PATH=%NODE_DIR%;%PATH%"
 exit /b 0
 
 REM ---------- 4. pnpm (required; the version pinned in package.json's packageManager, if set) ----------
@@ -553,12 +697,16 @@ set "V_4=pnpm %PNPM_V%, as pinned in package.json"
 exit /b 0
 :ACT_4
 where.exe node >nul 2>&1 || (set "ACT_HINT=install Node.js first, item 3, then R" & exit /b 0)
+set "ACT_ROUTE=npm"
+REM Node.js 25 and newer no longer ship corepack; npm is then the route.
 where.exe corepack >nul 2>&1 || goto :ACT_4_NPM
+set "ACT_ROUTE=corepack"
 echo [ACT]    corepack enable ^(pnpm then follows packageManager in package.json^).
 call corepack enable >nul 2>&1
 call :CHECK_4
 if "%S_4%"=="PASS" exit /b 0
 echo [ACT]    corepack did not give the pinned pnpm ^(it may need an administrator terminal^); trying npm.
+set "ACT_ROUTE=corepack+npm"
 :ACT_4_NPM
 set "PNPM_SPEC=pnpm"
 if defined PNPM_WANT set "PNPM_SPEC=pnpm@%PNPM_WANT%"
@@ -592,28 +740,19 @@ set "S_5=PASS"
 set "V_5=gitleaks %GL_V%"
 exit /b 0
 :ACT_5
-if not defined HAVE_WINGET goto :ACT_5_ZIP
+if not defined USE_WINGET goto :ACT_5_DIRECT
+set "ACT_ROUTE=winget"
 call :WINGET Gitleaks.Gitleaks
 call :CHECK_5
 if "%S_5%"=="PASS" exit /b 0
 echo [ACT]    winget did not give a working gitleaks; trying the pinned release zip.
+set "ACT_ROUTE=winget+portable"
+goto :ACT_5_ZIP
+:ACT_5_DIRECT
+echo [ACT]    Per-user route, because %DIRECT_WHY%.
+set "ACT_ROUTE=portable"
 :ACT_5_ZIP
-set "GL_ZIP=%TEMP%\gcmp-gitleaks-%RANDOM%.zip"
-echo [ACT]    Downloading gitleaks %GL_VERSION% from GitHub into %GL_DIR%...
-curl.exe -fsSL -o "%GL_ZIP%" "%GL_URL%"
-if errorlevel 1 (set "ACT_HINT=the download failed; check the network, or install gitleaks by hand from github.com/gitleaks/gitleaks/releases" & exit /b 0)
-certutil -hashfile "%GL_ZIP%" SHA256 | findstr /v ":" > "%TMPF%"
-set "GL_SUM="
-set /p GL_SUM=<"%TMPF%"
-if not defined GL_SUM set "GL_SUM=none"
-set "GL_SUM=%GL_SUM: =%"
-if /i not "%GL_SUM%"=="%GL_SHA256%" del "%GL_ZIP%" >nul 2>&1 & set "ACT_HINT=the zip did not match the pinned sha256 and was deleted; install gitleaks by hand" & exit /b 0
-echo [ACT]    Checksum matches the pinned sha256; unpacking.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath $env:GL_ZIP -DestinationPath $env:GL_DIR -Force"
-del "%GL_ZIP%" >nul 2>&1
-if not exist "%GL_DIR%\gitleaks.exe" (set "ACT_HINT=the zip could not be unpacked; install gitleaks by hand" & exit /b 0)
-echo [ACT]    Adding %GL_DIR% to your user PATH ^(new terminals^) and to this run.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=[Environment]::GetEnvironmentVariable('Path','User'); if (-not $p) { $p='' }; if (($p -split ';') -notcontains $env:GL_DIR) { [Environment]::SetEnvironmentVariable('Path', ($p.TrimEnd(';') + ';' + $env:GL_DIR).TrimStart(';'), 'User') }"
+call :DIRECT Gitleaks
 set "PATH=%PATH%;%GL_DIR%"
 exit /b 0
 
@@ -655,6 +794,7 @@ set "H_7=install pnpm, item 4, then R; or by hand: pnpm install --frozen-lockfil
 if not exist "%PROJECT_DIR%\node_modules\.modules.yaml" exit /b 0
 set "V_7=node_modules has no pnpm lock marker"
 if not exist "%PROJECT_DIR%\node_modules\.pnpm\lock.yaml" exit /b 0
+set "V_7=installed, but Node.js is not on PATH, item 3"
 where.exe node >nul 2>&1 || exit /b 0
 pushd "%PROJECT_DIR%"
 node -e "const f=require('fs');process.exit(f.statSync('node_modules/.pnpm/lock.yaml').mtimeMs+1000>=f.statSync('pnpm-lock.yaml').mtimeMs?0:1)" >nul 2>&1
@@ -858,11 +998,15 @@ set "V_12=%VS_NAME% %VC_VER%, C++ tools and Windows SDK"
 exit /b 0
 :ACT_12
 if defined VS_PATH goto :ACT_12_MODIFY
-call :NEED_WINGET || exit /b 0
+call :NEED_WINGET_ADMIN || exit /b 0
+set "ACT_ROUTE=winget"
 echo [ACT]    Installing Visual Studio Build Tools 2022 with the C++ tools and the Windows 11 SDK, 2-3 GB.
+set "WG_T=%WG_TIMEOUT_LONG%"
 call :WINGET Microsoft.VisualStudio.2022.BuildTools --override "--passive --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools %VS_COMPONENTS%"
 exit /b 0
 :ACT_12_MODIFY
+if "%ACCOUNT%"=="standard" goto :NEED_ADMIN_NO
+set "ACT_ROUTE=VS Installer"
 echo [ACT]    Adding the C++ tools and the Windows 11 SDK to %VS_NAME%, 2-3 GB; approve the Windows prompt.
 "%VS_INSTALLER%\setup.exe" modify --installPath "%VS_PATH%" %VS_COMPONENTS% --passive --wait --norestart
 if errorlevel 1 echo [ACT]    The Visual Studio Installer ended with code %ERRORLEVEL%; the verify step decides.
@@ -883,7 +1027,9 @@ call :READ_CLEAN V_13
 set "S_13=PASS"
 exit /b 0
 :ACT_13
-call :NEED_WINGET || exit /b 0
+call :NEED_WINGET_ADMIN || exit /b 0
+set "ACT_ROUTE=winget"
+set "WG_T=%WG_TIMEOUT_LONG%"
 call :WINGET Docker.DockerDesktop
 exit /b 0
 
