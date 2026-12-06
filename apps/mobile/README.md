@@ -1,5 +1,8 @@
 # apps/mobile (placeholder)
 
+> Decided 2026-12-06: an Expo app for iPhone and Android (Phase 12, after Phase 11). The options and the decisions are in
+> [docs/MOBILE_PLAN.md](../../docs/MOBILE_PLAN.md).
+
 A native app (React Native / Expo) will be a second consumer of the same public API
 (`/v1`, see the OpenAPI docs at `/docs`). **No backend change is needed.**
 

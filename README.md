@@ -707,7 +707,7 @@ route 122–129 kB (+149 kB Leaflet on Results).
 | Accessibility | Working (NVDA pass open) | 44 px targets, screen-reader names and order, keyboard-only flow, focus rings, live updates, 200 % text; checked in CI (Accessibility, below) |
 | Health and request logs | Working | `GET /v1/health`: database, store data, rate limit, queue, cache freshness, last refresh (503 when the database is down); one log line per request with duration and error code (Health and logs) |
 | Continuous integration | Configured, local only | six jobs in `.github/workflows/ci.yml`; `scripts/ci-local.sh` runs them locally until a GitHub remote exists |
-| Mobile app | Not implemented | plan in `apps/mobile/README.md` |
+| Mobile app | Not implemented (planned: Phase 12, Expo, after Phase 11) | options and decisions in `docs/MOBILE_PLAN.md` |
 
 ## Design system
 
