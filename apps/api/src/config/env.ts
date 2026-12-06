@@ -18,6 +18,11 @@ const EnvSchema = z.object({
 
   /** single-file SQLite database. ":memory:" for throw-away runs. */
   DATABASE_PATH: z.string().default('./data/grocery.db'),
+  /**
+   * The demo data source (PRICE_PROVIDER=mock) replaces the stores of the database it opens with the demo set. It refuses to start on
+   * a database that holds real price-source data unless this is set (src/db/demo-guard.ts).
+   */
+  DEMO_ALLOW_REAL_DB: bool.default('false'),
   /** optional. redis:// or rediss:// (TLS). When unset an in-memory LRU cache is used. */
   REDIS_URL: z.string().optional(),
   LRU_MAX_ENTRIES: z.coerce.number().default(50000),

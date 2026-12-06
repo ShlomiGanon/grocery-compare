@@ -5,6 +5,7 @@ import { backfillSizes } from './catalog/size-backfill';
 import { PriceDataService } from './cache/price-data';
 import { loadEnv } from './config/env';
 import { openDatabase } from './db/database';
+import { RealDataInDemoDatabaseError } from './db/demo-guard';
 import { chooseStoreGeocoder } from './geocode/choose';
 import { StoreLocator } from './geocode/store-locator';
 import { GoogleGeocoder, NominatimGeocoder, type Geocoder } from './geocode/geocoder';
@@ -73,7 +74,11 @@ async function main() {
   const basket = isBasketProvider(provider);
 
   // basket sources sync stores in the background (see StoreSync); per-chain mock data is seeded right away
-  const { stores, registry } = await bootstrapData(handle, provider, console.log, { syncStores: !basket });
+  const { stores, registry } = await bootstrapData(handle, provider, console.log, {
+    syncStores: !basket,
+    allowRealDb: env.DEMO_ALLOW_REAL_DB,
+    databasePath: env.DATABASE_PATH,
+  });
   const accounts = new KyselyAccountRepository(handle.db);
 
   console.log(`provider: ${provider.name}; cache: ${env.REDIS_URL ? 'redis' : 'in-memory LRU'}; database: ${env.DATABASE_PATH}`);
@@ -139,6 +144,7 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error(e);
+  // a refused demo start is a setup mistake, not a crash: the message says what to do, without a stack trace
+  console.error(e instanceof RealDataInDemoDatabaseError ? e.message : e);
   process.exit(1);
 });
