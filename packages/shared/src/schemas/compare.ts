@@ -96,6 +96,12 @@ export const CompareItemSchema = z.object({
   priceSource: z.enum(['exact', 'name', 'chain']).default('exact'),
   /** Present when priceSource is name: the product the store actually matched, so the user sees what they would buy. */
   match: ItemMatchSchema.nullable().default(null),
+  /** The promotion that saved most on this line (public or club), or null. */
+  promo: z.object({ label: z.string(), clubOnly: z.boolean() }).nullable().default(null),
+  /** Effective unit price when a club-only promotion applies to this line (finalTotal / qty), else null. */
+  clubPrice: z.number().nullable().default(null),
+  /** When that promotion ends (ISO-8601), or null. */
+  promoEndsAt: z.string().nullable().default(null),
 });
 export type CompareItem = z.infer<typeof CompareItemSchema>;
 
@@ -161,6 +167,12 @@ export const CompareOptionSchema = z.object({
   relative: z.object({ totalDiff: z.number(), sameItemsOnly: z.boolean(), distanceDiffKm: z.number().nullable() }),
   /** the same as one Hebrew line, e.g. "+₪12 מהזול ביותר · +3 ק״מ מהקרוב ביותר" */
   comparisonLine: z.string(),
+  /**
+   * The store's promotions: current = applied from a file within the age limit (or demo data); not_current = the chain's promotions
+   * are read but this store has no current file (or the chain's last run failed), so regular prices are shown; none = no promotion
+   * data for this chain. publishedAt: when the chain published the file applied.
+   */
+  promoData: z.object({ state: z.enum(['current', 'not_current', 'none']), publishedAt: z.string().nullable() }).default({ state: 'none', publishedAt: null }),
 });
 export type CompareOption =z.infer<typeof CompareOptionSchema>;
 

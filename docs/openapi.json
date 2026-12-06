@@ -194,6 +194,220 @@
                       "additionalProperties": false,
                       "nullable": true,
                       "description": "the last plan of the background refresh (null: not run yet, or refresh off)"
+                    },
+                    "promotions": {
+                      "type": "object",
+                      "properties": {
+                        "maxAgeHours": {
+                          "type": "number",
+                          "description": "promotions from an older file are not applied"
+                        },
+                        "lastRunDay": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Israel date of the last daily run in which every chain succeeded"
+                        },
+                        "chains": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chain": {
+                                "type": "string"
+                              },
+                              "chainId": {
+                                "type": "string"
+                              },
+                              "lastRun": {
+                                "type": "object",
+                                "properties": {
+                                  "startedAt": {
+                                    "type": "string"
+                                  },
+                                  "finishedAt": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "ok": {
+                                    "type": "boolean",
+                                    "description": "false: the chain failed as a whole; it keeps regular prices (clubData false) until a run succeeds"
+                                  },
+                                  "stores": {
+                                    "type": "number",
+                                    "description": "branches inside the compared areas"
+                                  },
+                                  "stored": {
+                                    "type": "number"
+                                  },
+                                  "unchanged": {
+                                    "type": "number",
+                                    "description": "same file as last time (checksum), not parsed again"
+                                  },
+                                  "failed": {
+                                    "type": "number"
+                                  },
+                                  "kept": {
+                                    "type": "number",
+                                    "description": "promotions kept from the files parsed in this run"
+                                  },
+                                  "skipped": {
+                                    "type": "object",
+                                    "properties": {
+                                      "coupon": {
+                                        "type": "number"
+                                      },
+                                      "gift": {
+                                        "type": "number"
+                                      },
+                                      "multi_group": {
+                                        "type": "number"
+                                      },
+                                      "time_window": {
+                                        "type": "number"
+                                      },
+                                      "weighted_bundle": {
+                                        "type": "number"
+                                      },
+                                      "reward_type": {
+                                        "type": "number"
+                                      },
+                                      "club_condition": {
+                                        "type": "number"
+                                      },
+                                      "ended": {
+                                        "type": "number"
+                                      },
+                                      "invalid": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "coupon",
+                                      "gift",
+                                      "multi_group",
+                                      "time_window",
+                                      "weighted_bundle",
+                                      "reward_type",
+                                      "club_condition",
+                                      "ended",
+                                      "invalid"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "promotions skipped per reason in this run (never approximated)"
+                                  }
+                                },
+                                "required": [
+                                  "startedAt",
+                                  "finishedAt",
+                                  "ok",
+                                  "stores",
+                                  "stored",
+                                  "unchanged",
+                                  "failed",
+                                  "kept",
+                                  "skipped"
+                                ],
+                                "additionalProperties": false,
+                                "nullable": true,
+                                "description": "null: no run since the API started"
+                              },
+                              "stores": {
+                                "type": "number",
+                                "description": "DB stores with a promotions file"
+                              },
+                              "failedStores": {
+                                "type": "number"
+                              },
+                              "newestFileAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "oldestFileAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "current": {
+                                "type": "boolean",
+                                "description": "the newest file is within maxAgeHours"
+                              },
+                              "promotions": {
+                                "type": "number",
+                                "description": "promotion definitions stored"
+                              },
+                              "items": {
+                                "type": "number"
+                              },
+                              "skipped": {
+                                "type": "object",
+                                "properties": {
+                                  "coupon": {
+                                    "type": "number"
+                                  },
+                                  "gift": {
+                                    "type": "number"
+                                  },
+                                  "multi_group": {
+                                    "type": "number"
+                                  },
+                                  "time_window": {
+                                    "type": "number"
+                                  },
+                                  "weighted_bundle": {
+                                    "type": "number"
+                                  },
+                                  "reward_type": {
+                                    "type": "number"
+                                  },
+                                  "club_condition": {
+                                    "type": "number"
+                                  },
+                                  "ended": {
+                                    "type": "number"
+                                  },
+                                  "invalid": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "coupon",
+                                  "gift",
+                                  "multi_group",
+                                  "time_window",
+                                  "weighted_bundle",
+                                  "reward_type",
+                                  "club_condition",
+                                  "ended",
+                                  "invalid"
+                                ],
+                                "additionalProperties": false,
+                                "description": "promotions skipped per reason, over the files stored now"
+                              }
+                            },
+                            "required": [
+                              "chain",
+                              "chainId",
+                              "lastRun",
+                              "stores",
+                              "failedStores",
+                              "newestFileAt",
+                              "oldestFileAt",
+                              "current",
+                              "promotions",
+                              "items",
+                              "skipped"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "maxAgeHours",
+                        "lastRunDay",
+                        "chains"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "promotions from the chains' transparency files (null: demo data, or TRANSPARENCY_ENABLED=false)"
                     }
                   },
                   "required": [
@@ -205,7 +419,8 @@
                     "priceSource",
                     "queue",
                     "cache",
-                    "lastRefresh"
+                    "lastRefresh",
+                    "promotions"
                   ],
                   "additionalProperties": false
                 }
@@ -383,6 +598,220 @@
                       "additionalProperties": false,
                       "nullable": true,
                       "description": "the last plan of the background refresh (null: not run yet, or refresh off)"
+                    },
+                    "promotions": {
+                      "type": "object",
+                      "properties": {
+                        "maxAgeHours": {
+                          "type": "number",
+                          "description": "promotions from an older file are not applied"
+                        },
+                        "lastRunDay": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Israel date of the last daily run in which every chain succeeded"
+                        },
+                        "chains": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chain": {
+                                "type": "string"
+                              },
+                              "chainId": {
+                                "type": "string"
+                              },
+                              "lastRun": {
+                                "type": "object",
+                                "properties": {
+                                  "startedAt": {
+                                    "type": "string"
+                                  },
+                                  "finishedAt": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "ok": {
+                                    "type": "boolean",
+                                    "description": "false: the chain failed as a whole; it keeps regular prices (clubData false) until a run succeeds"
+                                  },
+                                  "stores": {
+                                    "type": "number",
+                                    "description": "branches inside the compared areas"
+                                  },
+                                  "stored": {
+                                    "type": "number"
+                                  },
+                                  "unchanged": {
+                                    "type": "number",
+                                    "description": "same file as last time (checksum), not parsed again"
+                                  },
+                                  "failed": {
+                                    "type": "number"
+                                  },
+                                  "kept": {
+                                    "type": "number",
+                                    "description": "promotions kept from the files parsed in this run"
+                                  },
+                                  "skipped": {
+                                    "type": "object",
+                                    "properties": {
+                                      "coupon": {
+                                        "type": "number"
+                                      },
+                                      "gift": {
+                                        "type": "number"
+                                      },
+                                      "multi_group": {
+                                        "type": "number"
+                                      },
+                                      "time_window": {
+                                        "type": "number"
+                                      },
+                                      "weighted_bundle": {
+                                        "type": "number"
+                                      },
+                                      "reward_type": {
+                                        "type": "number"
+                                      },
+                                      "club_condition": {
+                                        "type": "number"
+                                      },
+                                      "ended": {
+                                        "type": "number"
+                                      },
+                                      "invalid": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "coupon",
+                                      "gift",
+                                      "multi_group",
+                                      "time_window",
+                                      "weighted_bundle",
+                                      "reward_type",
+                                      "club_condition",
+                                      "ended",
+                                      "invalid"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "promotions skipped per reason in this run (never approximated)"
+                                  }
+                                },
+                                "required": [
+                                  "startedAt",
+                                  "finishedAt",
+                                  "ok",
+                                  "stores",
+                                  "stored",
+                                  "unchanged",
+                                  "failed",
+                                  "kept",
+                                  "skipped"
+                                ],
+                                "additionalProperties": false,
+                                "nullable": true,
+                                "description": "null: no run since the API started"
+                              },
+                              "stores": {
+                                "type": "number",
+                                "description": "DB stores with a promotions file"
+                              },
+                              "failedStores": {
+                                "type": "number"
+                              },
+                              "newestFileAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "oldestFileAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "current": {
+                                "type": "boolean",
+                                "description": "the newest file is within maxAgeHours"
+                              },
+                              "promotions": {
+                                "type": "number",
+                                "description": "promotion definitions stored"
+                              },
+                              "items": {
+                                "type": "number"
+                              },
+                              "skipped": {
+                                "type": "object",
+                                "properties": {
+                                  "coupon": {
+                                    "type": "number"
+                                  },
+                                  "gift": {
+                                    "type": "number"
+                                  },
+                                  "multi_group": {
+                                    "type": "number"
+                                  },
+                                  "time_window": {
+                                    "type": "number"
+                                  },
+                                  "weighted_bundle": {
+                                    "type": "number"
+                                  },
+                                  "reward_type": {
+                                    "type": "number"
+                                  },
+                                  "club_condition": {
+                                    "type": "number"
+                                  },
+                                  "ended": {
+                                    "type": "number"
+                                  },
+                                  "invalid": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "coupon",
+                                  "gift",
+                                  "multi_group",
+                                  "time_window",
+                                  "weighted_bundle",
+                                  "reward_type",
+                                  "club_condition",
+                                  "ended",
+                                  "invalid"
+                                ],
+                                "additionalProperties": false,
+                                "description": "promotions skipped per reason, over the files stored now"
+                              }
+                            },
+                            "required": [
+                              "chain",
+                              "chainId",
+                              "lastRun",
+                              "stores",
+                              "failedStores",
+                              "newestFileAt",
+                              "oldestFileAt",
+                              "current",
+                              "promotions",
+                              "items",
+                              "skipped"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "maxAgeHours",
+                        "lastRunDay",
+                        "chains"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "promotions from the chains' transparency files (null: demo data, or TRANSPARENCY_ENABLED=false)"
                     }
                   },
                   "required": [
@@ -394,7 +823,8 @@
                     "priceSource",
                     "queue",
                     "cache",
-                    "lastRefresh"
+                    "lastRefresh",
+                    "promotions"
                   ],
                   "additionalProperties": false
                 }
@@ -466,12 +896,226 @@
                       "type": "object",
                       "additionalProperties": {},
                       "nullable": true
+                    },
+                    "promotions": {
+                      "type": "object",
+                      "properties": {
+                        "maxAgeHours": {
+                          "type": "number",
+                          "description": "promotions from an older file are not applied"
+                        },
+                        "lastRunDay": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Israel date of the last daily run in which every chain succeeded"
+                        },
+                        "chains": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chain": {
+                                "type": "string"
+                              },
+                              "chainId": {
+                                "type": "string"
+                              },
+                              "lastRun": {
+                                "type": "object",
+                                "properties": {
+                                  "startedAt": {
+                                    "type": "string"
+                                  },
+                                  "finishedAt": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "ok": {
+                                    "type": "boolean",
+                                    "description": "false: the chain failed as a whole; it keeps regular prices (clubData false) until a run succeeds"
+                                  },
+                                  "stores": {
+                                    "type": "number",
+                                    "description": "branches inside the compared areas"
+                                  },
+                                  "stored": {
+                                    "type": "number"
+                                  },
+                                  "unchanged": {
+                                    "type": "number",
+                                    "description": "same file as last time (checksum), not parsed again"
+                                  },
+                                  "failed": {
+                                    "type": "number"
+                                  },
+                                  "kept": {
+                                    "type": "number",
+                                    "description": "promotions kept from the files parsed in this run"
+                                  },
+                                  "skipped": {
+                                    "type": "object",
+                                    "properties": {
+                                      "coupon": {
+                                        "type": "number"
+                                      },
+                                      "gift": {
+                                        "type": "number"
+                                      },
+                                      "multi_group": {
+                                        "type": "number"
+                                      },
+                                      "time_window": {
+                                        "type": "number"
+                                      },
+                                      "weighted_bundle": {
+                                        "type": "number"
+                                      },
+                                      "reward_type": {
+                                        "type": "number"
+                                      },
+                                      "club_condition": {
+                                        "type": "number"
+                                      },
+                                      "ended": {
+                                        "type": "number"
+                                      },
+                                      "invalid": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "coupon",
+                                      "gift",
+                                      "multi_group",
+                                      "time_window",
+                                      "weighted_bundle",
+                                      "reward_type",
+                                      "club_condition",
+                                      "ended",
+                                      "invalid"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "promotions skipped per reason in this run (never approximated)"
+                                  }
+                                },
+                                "required": [
+                                  "startedAt",
+                                  "finishedAt",
+                                  "ok",
+                                  "stores",
+                                  "stored",
+                                  "unchanged",
+                                  "failed",
+                                  "kept",
+                                  "skipped"
+                                ],
+                                "additionalProperties": false,
+                                "nullable": true,
+                                "description": "null: no run since the API started"
+                              },
+                              "stores": {
+                                "type": "number",
+                                "description": "DB stores with a promotions file"
+                              },
+                              "failedStores": {
+                                "type": "number"
+                              },
+                              "newestFileAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "oldestFileAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "current": {
+                                "type": "boolean",
+                                "description": "the newest file is within maxAgeHours"
+                              },
+                              "promotions": {
+                                "type": "number",
+                                "description": "promotion definitions stored"
+                              },
+                              "items": {
+                                "type": "number"
+                              },
+                              "skipped": {
+                                "type": "object",
+                                "properties": {
+                                  "coupon": {
+                                    "type": "number"
+                                  },
+                                  "gift": {
+                                    "type": "number"
+                                  },
+                                  "multi_group": {
+                                    "type": "number"
+                                  },
+                                  "time_window": {
+                                    "type": "number"
+                                  },
+                                  "weighted_bundle": {
+                                    "type": "number"
+                                  },
+                                  "reward_type": {
+                                    "type": "number"
+                                  },
+                                  "club_condition": {
+                                    "type": "number"
+                                  },
+                                  "ended": {
+                                    "type": "number"
+                                  },
+                                  "invalid": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "coupon",
+                                  "gift",
+                                  "multi_group",
+                                  "time_window",
+                                  "weighted_bundle",
+                                  "reward_type",
+                                  "club_condition",
+                                  "ended",
+                                  "invalid"
+                                ],
+                                "additionalProperties": false,
+                                "description": "promotions skipped per reason, over the files stored now"
+                              }
+                            },
+                            "required": [
+                              "chain",
+                              "chainId",
+                              "lastRun",
+                              "stores",
+                              "failedStores",
+                              "newestFileAt",
+                              "oldestFileAt",
+                              "current",
+                              "promotions",
+                              "items",
+                              "skipped"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "maxAgeHours",
+                        "lastRunDay",
+                        "chains"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
                     }
                   },
                   "required": [
                     "provider",
                     "stores",
-                    "prices"
+                    "prices",
+                    "promotions"
                   ],
                   "additionalProperties": false
                 }
@@ -1353,6 +1997,34 @@
                                   "additionalProperties": false,
                                   "nullable": true,
                                   "default": null
+                                },
+                                "promo": {
+                                  "type": "object",
+                                  "properties": {
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "clubOnly": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "label",
+                                    "clubOnly"
+                                  ],
+                                  "additionalProperties": false,
+                                  "nullable": true,
+                                  "default": null
+                                },
+                                "clubPrice": {
+                                  "type": "number",
+                                  "nullable": true,
+                                  "default": null
+                                },
+                                "promoEndsAt": {
+                                  "type": "string",
+                                  "nullable": true,
+                                  "default": null
                                 }
                               },
                               "required": [
@@ -1517,6 +2189,32 @@
                           },
                           "comparisonLine": {
                             "type": "string"
+                          },
+                          "promoData": {
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "current",
+                                  "not_current",
+                                  "none"
+                                ]
+                              },
+                              "publishedAt": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "state",
+                              "publishedAt"
+                            ],
+                            "additionalProperties": false,
+                            "default": {
+                              "state": "none",
+                              "publishedAt": null
+                            }
                           }
                         },
                         "required": [
@@ -1754,6 +2452,34 @@
                                   "additionalProperties": false,
                                   "nullable": true,
                                   "default": null
+                                },
+                                "promo": {
+                                  "type": "object",
+                                  "properties": {
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "clubOnly": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "label",
+                                    "clubOnly"
+                                  ],
+                                  "additionalProperties": false,
+                                  "nullable": true,
+                                  "default": null
+                                },
+                                "clubPrice": {
+                                  "type": "number",
+                                  "nullable": true,
+                                  "default": null
+                                },
+                                "promoEndsAt": {
+                                  "type": "string",
+                                  "nullable": true,
+                                  "default": null
                                 }
                               },
                               "required": [
@@ -1918,6 +2644,32 @@
                           },
                           "comparisonLine": {
                             "type": "string"
+                          },
+                          "promoData": {
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "current",
+                                  "not_current",
+                                  "none"
+                                ]
+                              },
+                              "publishedAt": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "state",
+                              "publishedAt"
+                            ],
+                            "additionalProperties": false,
+                            "default": {
+                              "state": "none",
+                              "publishedAt": null
+                            }
                           }
                         },
                         "required": [

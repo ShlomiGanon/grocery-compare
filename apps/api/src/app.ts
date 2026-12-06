@@ -56,6 +56,7 @@ import type { PriceFetcher } from './prices/fetcher';
 import type { PriceCacheRepository } from './prices/price-cache';
 import { ClubCatalog, type ClubRegistryFile } from './clubs/catalog';
 import { TransparencyHealthSchema, type TransparencyHealth } from './transparency/status';
+import type { PromotionSource } from './compare/service';
 
 /**
  * A new user's starter basket (GET /v1/baskets/sample). Staple products by barcode come first (the popular baskets' list: chosen by
@@ -102,6 +103,8 @@ export interface AppDeps {
   priceSource?: { health(): PriceSourceHealth };
   /** the daily promotions ingest from the chains' transparency files (Phase 10), for GET /v1/health and /v1/status */
   transparency?: { status(now: Date): Promise<TransparencyHealth> };
+  /** chain promotions for comparisons and the clubs those chains offer (Phase 10) */
+  promotions?: PromotionSource;
   now?: () => Date;
   /** capture log output (tests) */
   logStream?: Writable;
@@ -205,7 +208,7 @@ export async function buildApp(deps: AppDeps) {
 
   // streaming pays off only when prices are fetched live (basket sources); demo data answers at once
   const settings = publicSettings(env, { streaming: isBasketProvider(deps.data.provider) });
-  const clubs = new ClubCatalog({ provider: deps.data.provider, stores: deps.stores, registry: deps.clubRegistry, log: app.log });
+  const clubs = new ClubCatalog({ provider: deps.data.provider, stores: deps.stores, registry: deps.clubRegistry, transparency: deps.promotions, log: app.log });
   const compare = new CompareService({
     data: deps.data,
     stores: deps.stores,
@@ -217,6 +220,7 @@ export async function buildApp(deps: AppDeps) {
     prioritizeStores: deps.storeSync ? (ids) => deps.storeSync!.prioritize(ids) : undefined,
     prices: deps.prices,
     clubs,
+    promotions: deps.promotions,
   });
 
   /* ---------------------------------- v1 ---------------------------------- */

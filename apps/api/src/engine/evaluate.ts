@@ -39,6 +39,8 @@ export interface EvaluateInput {
   scoring: ScoringConfig;
   staleAfterHours: number;
   promo?: { minPurchaseBasis?: MinPurchaseBasis; maxStates?: number; maxMillis?: number };
+  /** the store's promotion data (default: none) */
+  promoData?: CompareOption['promoData'];
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -76,7 +78,12 @@ export function evaluateStore(input: EvaluateInput): EvaluatedOption {
   const matches = new Map(lines.map((l) => [l.productId, l.match ?? null] as const));
   const pricing = priceBasket(lines, input.promos, { now, userClubs: input.userClubs, ...input.promo });
 
-  const items: CompareItem[] = pricing.lines.map((l) => ({
+  const promoById = new Map(input.promos.map((p) => [p.id, p]));
+  const items: CompareItem[] = pricing.lines.map((l) => {
+    // the promotion that saved most on this line, its end, and the member price when a club promotion is involved
+    const best = [...l.promos].sort((a, b) => b.savings - a.savings)[0];
+    const club = l.promos.some((p) => p.clubOnly);
+    return {
     productId: l.productId,
     nameHe: names.get(l.productId) ?? l.productId,
     qty: l.qty,
@@ -95,7 +102,11 @@ export function evaluateStore(input: EvaluateInput): EvaluatedOption {
     isStale: now.getTime() - l.priceUpdatedAt.getTime() > staleMs,
     priceSource: sources.get(l.productId) ?? 'exact',
     match: matches.get(l.productId) ?? null,
-  }));
+    promo: best ? { label: best.label, clubOnly: best.clubOnly } : null,
+    clubPrice: club && l.qty > 0 ? r2(l.finalTotal / l.qty) : null,
+    promoEndsAt: best ? (promoById.get(best.promoId)?.endsAt.toISOString() ?? null) : null,
+    };
+  });
   const unreliable = items.filter((i) => i.priceSource !== 'exact');
   const reliabilityPenalty = unreliable.reduce((s, i) => s + i.regularTotal * (scoring.fallbackPenaltyRate ?? 0), 0);
 
@@ -144,5 +155,6 @@ export function evaluateStore(input: EvaluateInput): EvaluatedOption {
     // filled by the ranker
     relative: { totalDiff: 0, sameItemsOnly: false, distanceDiffKm: null },
     comparisonLine: '',
+    promoData: input.promoData ?? { state: 'none', publishedAt: null },
   };
 }

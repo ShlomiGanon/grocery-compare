@@ -7,7 +7,7 @@ import type { CompareRequestInput, CompareResponse, RankingMode, UserPreferences
 import { num } from './format';
 
 /** bump whenever the compare response format or its meaning changes: results saved by another version are discarded, not rendered */
-export const RESULT_VERSION = 8; // 8: ranking modes, partial-basket stores (complete, missingItems), comparisonLine; 7: meta.clubs (club data per chain); 6: partial + pending (time budget); 5: unlocatedOptions + meta.unlocatedStores / borrowedPriceRatio
+export const RESULT_VERSION = 9; // 9: chain promotions and club prices (item promo / clubPrice / promoEndsAt, option promoData); 8: ranking modes, partial-basket stores (complete, missingItems), comparisonLine; 7: meta.clubs (club data per chain); 6: partial + pending (time budget); 5: unlocatedOptions + meta.unlocatedStores / borrowedPriceRatio
 
 export interface BasketLine {
   productId: string;

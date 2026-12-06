@@ -115,6 +115,10 @@ async function main() {
     clubRegistry: loadClubRegistry(resolve(env.CLUBS_FILE), log),
     refresher: refresher ? { status: async () => ({ ...(await refresher.status()), queuedRequests: priceIlClient?.queued ?? 0 }), prewarm: (area) => refresher.prewarm(area) } : undefined,
     priceSource: priceIlClient ? { health: () => priceIlClient.health() } : undefined,
+    promotions:
+      promotions && transparency
+        ? { repo: promotions, maxAgeHours: env.TRANSPARENCY_MAX_AGE_HOURS, chains: new Set(transparency.ingest.chainIds), chainFailed: (id) => transparency.ingest.chainFailed(id) }
+        : undefined,
     transparency:
       promotions && transparency
         ? { status: (now) => transparencyStatus({ ingest: transparency.ingest, repo: promotions, adapters: transparency.adapters, maxAgeHours: env.TRANSPARENCY_MAX_AGE_HOURS, lastRunDay: () => transparency.scheduler.lastRunDay }, now) }
