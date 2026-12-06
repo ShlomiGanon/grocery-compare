@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "main": "expo-router/entry",
   "scripts": {
+    "start": "expo start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -12,11 +14,21 @@
     "@grocery/shared": "workspace:*",
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~58.1.1",
+    "expo-constants": "~58.0.16",
+    "expo-linking": "~58.0.17",
+    "expo-localization": "~58.0.5",
+    "expo-location": "~58.0.24",
+    "expo-router": "~58.0.34",
     "expo-secure-store": "~58.0.3",
+    "expo-status-bar": "~58.0.5",
+    "expo-symbols": "~58.0.5",
     "react": "19.3.0",
-    "react-native": "0.88.1"
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1"
   },
   "devDependencies": {
+    "@types/react": "~19.3.0",
     "typescript": "^5.6.0",
     "vitest": "^2.1.8"
   }

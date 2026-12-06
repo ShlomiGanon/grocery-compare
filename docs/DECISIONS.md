@@ -199,6 +199,19 @@ source. The plan ([WORK_PLAN.md](WORK_PLAN.md)) holds the full text of each phas
   so the Phase 12 screens use it. "Mobile App Design (iOS)" stays an accepted fallback.
 - **Reversible:** yes; one rule in AGENTS.md. **Source:** owner, in the Phase 12 screens session.
 
+### D-36 · 2026-12-07 · The Expo app's navigation: expo-router with native tabs (default)
+- **Decision (agent, autonomy mode):** the app entry is `expo-router` (`main: expo-router/entry`, routes in `apps/mobile/src/app`), the
+  navigator Expo SDK 58 ships with. The three tabs (השוואה / סל / חשבון) use its `NativeTabs`: the system tab bar on iPhone (the
+  current Liquid Glass control layer) and the platform bottom navigation on Android, with SF Symbols / Material Symbols. Each tab is
+  a native stack with a large title; the store breakdown is pushed in the השוואה stack; location and clubs are `formSheet` routes of
+  the root stack (detents 60 % / full, grabber, a "סיום" button), so any tab can open them. Packages at the versions in Expo's
+  `bundledNativeModules.json`: `expo-router`, `expo-location`, `expo-localization` (its config plugin forces RTL in builds),
+  `expo-symbols`, `expo-status-bar`, `expo-linking`, `expo-constants`, `react-native-screens`, `react-native-safe-area-context`.
+  Chosen over React Navigation set up by hand because it is Expo's default and gives the native tab bar without extra code; the
+  number D-35 that the task named for it went to the design-skill decision.
+- **Reversible:** yes; the routes are thin, the screens and logic do not depend on the router beyond `router.push` and `Stack`.
+  **Source:** MOBILE_PLAN section 3 (Screens), the HIG tab-bar, navigation-bar and sheet pages through the `apple-design` skill.
+
 ### D-37 · 2026-12-08 · Machine A runs only the Phase 10 3-day run; development on machine B (owner)
 - **Context:** with the :4010 API running, machine A (6 GB) had about 500 MB free: too little for the test suite (about 2 GB free)
   or a typecheck (about 1.5 GB) without risking the run.
