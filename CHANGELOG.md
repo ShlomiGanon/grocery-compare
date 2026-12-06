@@ -3,13 +3,15 @@
 What changed in each release, newest first. One release per phase of the improvement plan; the measurements behind each line are
 in the README (Performance, Journeys, Accessibility) and the git history.
 
-## 1.0.0 — unreleased (Phase 9: release; final measurements and tag pending)
+## 1.0.0 — 2026-12-06 (Phase 9: release)
 
 - Faster page loads. The results and store pages no longer wait for the response validator: a saved result that is byte for byte
   the one checked when it arrived is shown at once (fingerprint saved with it); anything else is checked in full and dropped if it
-  fails, as before. Results open with one React render instead of two, and the map loads after the list's entrance.
-  Page loads, p50: results 20–44 ms and store detail 24–80 ms faster (two alternating runs); opening the results 17–19 → 24 fps
-  and re-ranking 27–28 → 34 fps on a 4× slowed phone (one round). Final numbers: README, Performance, v1.0.0.
+  fails, as before. With the CPU busy, page loads p50: results 20–44 ms and store detail 24–80 ms faster; on an idle machine the
+  store detail is 28 ms faster (p50 148 → 120 ms) and the results page is level.
+- Results open with one React render instead of two, and the map loads after the list's entrance. The frame rate does not change
+  measurably (three alternating rounds on a 4× slowed phone); windowing the list was tried and dropped. Numbers: README,
+  Performance, v1.0.0.
 - `GET /v1/health` reports the database round trip, store data, the price source's rate limit and queue, price-cache freshness and
   the last refresh plan (503 when the database does not answer). Every request is logged with its duration and, for an error, its
   code. Neither `/health` nor `/status` shows a secret, and a test checks it.

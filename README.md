@@ -277,8 +277,8 @@ build, the API container is healthy and keeps its data across a restart, `docker
 The repository has no GitHub remote yet (a decision of Phase 0), so **hosted CI starts when a GitHub remote is created and pushed
 to**. Until then `bash scripts/ci-local.sh` runs the lint, typecheck, test, e2e and build jobs locally, in that order and with the
 same commands, and prints a pass/fail summary (`bash scripts/ci-local.sh lint test` runs some of them). It skips what needs Docker:
-the Redis tests (run them with `REDIS_URL` set to a Redis of your own) and the docker job. The full local run for v1.0.0 is pending
-(Phase log); lint and typecheck pass.
+the Redis tests (run them with `REDIS_URL` set to a Redis of your own) and the docker job. For v1.0.0 (2026-12-06) every job
+passed: lint 12 s, typecheck 17 s, test 40 s, e2e 702 s, build 92 s.
 
 ## Health and logs
 
@@ -361,13 +361,15 @@ production web build and an API started with `COMPARE_RATE_LIMIT_MAX=1000 RATE_L
 Real-data first comparisons are limited to 3 areas and UI comparisons to 2 runs (free PriceIL plan, 20 requests/minute), so their p95
 is indicative only. Map tiles are not timed. The v0.1.0 column was dropped from this table; it is in the git history of this file.
 
-Command: `pnpm measure -- --demo --api <api url> --web <web url>` (or `--real`).
+Command: `pnpm measure -- --demo --api <api url> --web <web url>` (or `--real`). Start the demo API with `DATABASE_PATH=:memory:`
+(as the e2e config does): with the default path, a `PRICE_PROVIDER=mock` API replaces the stores and products in
+`apps/api/data/grocery.db` with the demo set.
 
 ### v1.0.0 (Phase 9): page-load regression, render cost, final measurement
 
-**Status: partly measured.** The final runs (frame rate, `measure.mjs --demo` / `--real` before and after) are **pending**: this
-machine was short of memory (about 0.5 of 6 GB free, CPU at 100 % from other programs) and the comparison run was stopped. Rows
-marked "pending final run" are filled in by that run.
+Measured in two sittings: on 2026-12-02 with the machine under load (about 0.5 of 6 GB free, CPU at 100 % from other programs; the
+page-load traces and the first frame-rate round), and on 2026-12-06 with it idle (1.8 GB free, CPU about 3 %; three frame-rate rounds
+and `measure.mjs`). v0.8.0 and v1.0.0 production builds, one after the other, against the same demo API.
 
 **Cause of the page-load p95 regression** (results 180 → 264 ms, store detail 244 → 288 ms since v0.7.0), found with page traces
 (per-load timeline of scripts, API requests, DOM and LCP; Chrome performance traces):
@@ -392,45 +394,59 @@ run, two alternating runs (this machine under load, so the p95 column is noisy):
 | Basket `/basket` (control: no saved-result render) | 76 / 104 ms | 72 / 108 ms | 68 / 84 ms | 68 / 84 ms |
 
 The p50 is 20–44 ms lower on the results and 24–80 ms lower on the store detail in both runs; the basket page, which does not wait
-for the saved result, is unchanged. `measure.mjs` p95 over 20 runs: pending final run.
+for the saved result, is unchanged. On the idle machine (2026-12-06, `measure.mjs`, 20 loads, table below) the store detail stays
+faster (p50 148 → 120 and 124 ms in two v1.0.0 runs) and the results page is level (p50 168 → 168 and 176 ms; p95 180 → 196 ms in both
+runs, one load of 20): the validator round trip mattered when the CPU was busy, and an idle machine hides it.
 
 **Frame rate** (4× slowed CPU, 390 px touch viewport; the scenarios of `fps.mjs`). Kept: the single render and the deferred map.
 Tried and dropped: windowing the list with `content-visibility: auto` on the store rows (only 1 of 8 cards is on screen at 390 px),
-which gave no gain over the kept changes in the round measured. Before the comparison was stopped:
+which gave no gain over the kept changes. One round on the loaded machine (2026-12-02):
 
 | Scenario (fps / frames over 20 ms / longest frame) | v0.8.0 | v1.0.0 | v1.0.0 + content-visibility (dropped) |
 |---|---|---|---|
 | Open the results | 17.4 / 28.3 % / 1867 ms; 18.8 / 29.9 % / 767 ms (2 runs) | 24.4 / 23.5 % / 667 ms (1 run) | 22.6 / 25.9 % / 783 ms (1 run) |
 | Switch ranking mode | 27.9 / 16.4 % / 417 ms; 26.6 / 22.2 % / 467 ms (2 runs) | 33.9 / 14.3 % / 300 ms (1 run) | 33.4 / 13.6 % / 333 ms (1 run) |
-| Settled numbers (3 alternating rounds) | pending final run | pending final run | – |
 
-These absolute numbers are lower than the v0.6.0 table's (38–44 fps) because this machine was fully loaded; compare the columns with
-each other only.
+Three alternating rounds on the idle machine (2026-12-06, `fps.mjs --runs 5` per build per round; median of the rounds, range of the
+fps in brackets):
 
-**Baseline v0.0.0 vs final v1.0.0** (demo data, `measure.mjs --demo`). The v0.0.0 column is the Phase 0 measurement; the v0.8.0 column
-was measured on 2026-12-02 14:21 UTC (20 runs per action, this machine under load, so higher than the v0.7.0 table below); v1.0.0 is
-pending the final run. Requests per action: every comparison action sends 1 compare request and makes 0 price-source requests on
-demo data, in v0.8.0 as in every version since v0.4.0.
+| Scenario (fps / frames over 20 ms / longest frame) | v0.8.0 | v1.0.0 |
+|---|---|---|
+| Open the results | 38.8 (36.3–40.4) / 18.8 % / 267 ms | 40.5 (35.6–41.3) / 19.2 % / 233 ms |
+| Switch ranking mode | 42.5 (40.4–43.5) / 13.4 % / 167 ms | 40.4 (37.7–41.3) / 15.3 % / 167 ms |
+| Sheet open, drag and close | 56.1 (56.0–56.4) / 2.3 % / 117 ms | 55.7 (55.1–56.6) / 2.5 % / 133 ms |
+| Scroll the results | 57.2 (50.2–57.2) / 4.8 % / 50 ms | 57.4 (56.1–58.3) / 4.3 % / 50 ms |
+
+On the idle machine the two builds are within each other's round-to-round range in every scenario, so the settled result is **no
+measurable frame-rate change**. The gain in the loaded round (one round only) did not hold up. The single render and the deferred map
+were kept because they change no behaviour, do less work on open (one React render instead of two, no map start during the entrance)
+and are not slower.
+
+**Baseline v0.0.0 vs final v1.0.0** (demo data, `measure.mjs --demo --runs 20`). The v0.0.0 column is the Phase 0 measurement. The
+v0.8.0 and v1.0.0 columns were measured on 2026-12-06, one build straight after the other, on the idle machine; the v0.8.0 run of
+2026-12-02 (machine under load) is in the git history of this file. Requests per action: every comparison action sends 1 compare
+request and makes 0 price-source requests on demo data, in v0.8.0 and v1.0.0 as in every version since v0.4.0. First comparisons:
+8 of 8 areas fully priced, no partial answer.
 
 | Action (p50 / p95) | v0.0.0 — demo | v0.8.0 — demo | **v1.0.0 — demo** |
 |---|---|---|---|
-| Product search (API) | 6 / 13 ms | 5 / 9 ms | pending final run |
-| Compare 3 items, first comparison per area (API) | 30 / 56 ms | 16 / 53 ms | pending final run |
-| Compare 3 items, repeat (API) | 13 / 17 ms | 12 / 14 ms | pending final run |
-| First store on screen (stream) | – | 11 / 13 ms | pending final run |
-| Add product to basket | 59 / 157 ms | 84 / 159 ms | pending final run |
-| Remove product | 54 / 69 ms | 64 / 97 ms | pending final run |
-| Set location with GPS | 67 / 151 ms | 71 / 94 ms | pending final run |
-| Change radius → results (no tap since v0.4.0 ‡) | 157 / 269 ms + a tap | 587 / 645 ms | pending final run |
-| Toggle a loyalty club → results (‡) | 144 / 186 ms + a tap | 639 / 811 ms | pending final run |
-| Compare again ("רענון" → results) | 117 / 165 ms | 130 / 233 ms | pending final run |
-| Switch ranking mode → re-ranked (‡) | – | 528 / 574 ms | pending final run |
-| Page load basket | 92 / 100 ms (`/`) | 80 / 124 ms (`/basket`) | pending final run |
-| Page load `/location` | 100 / 120 ms | 152 / 212 ms | pending final run |
-| Page load results, saved result | 208 / 232 ms (`/results`) | 216 / 280 ms (`/`) | pending final run |
-| Page load `/store/0` | 184 / 288 ms | 212 / 316 ms | pending final run |
-| Page load `/account` | 92 / 104 ms | 84 / 104 ms | pending final run |
-| Real data (`--real`, if PriceIL is healthy) | see Earlier versions | – | pending final run |
+| Product search (API) | 6 / 13 ms | 5 / 5 ms | 4 / 4 ms |
+| Compare 3 items, first comparison per area (API) | 30 / 56 ms | 11 / 16 ms | 12 / 15 ms |
+| Compare 3 items, repeat (API) | 13 / 17 ms | 9 / 11 ms | 8 / 13 ms |
+| First store on screen (stream) | – | 8 / 12 ms | 7 / 13 ms |
+| Add product to basket | 59 / 157 ms | 55 / 60 ms | 57 / 62 ms |
+| Remove product | 54 / 69 ms | 45 / 59 ms | 43 / 55 ms |
+| Set location with GPS | 67 / 151 ms | 50 / 66 ms | 53 / 68 ms |
+| Change radius → results (no tap since v0.4.0 ‡) | 157 / 269 ms + a tap | 545 / 565 ms | 545 / 564 ms |
+| Toggle a loyalty club → results (‡) | 144 / 186 ms + a tap | 573 / 620 ms | 573 / 615 ms |
+| Compare again ("רענון" → results) | 117 / 165 ms | 82 / 104 ms | 79 / 119 ms |
+| Switch ranking mode → re-ranked (‡) | – | 500 / 538 ms | 493 / 525 ms |
+| Page load basket | 92 / 100 ms (`/`) | 60 / 72 ms (`/basket`) | 60 / 72 ms (`/basket`) |
+| Page load `/location` | 100 / 120 ms | 108 / 120 ms | 104 / 116 ms |
+| Page load results, saved result | 208 / 232 ms (`/results`) | 168 / 180 ms (`/`) | 168 / 196 ms (`/`) |
+| Page load `/store/0` | 184 / 288 ms | 148 / 160 ms | 120 / 144 ms |
+| Page load `/account` | 92 / 104 ms | 64 / 80 ms | 68 / 72 ms |
+| Real data (`--real`) | see Earlier versions | – | not run: PriceIL unhealthy on 2026-12-06 (`GET /stores` answered 500, store sync failing) |
 | First-load JavaScript per route (`next build`) | 122–129 kB | 103–131 kB | 103–131 kB (unchanged) |
 
 ‡ includes the 400 ms auto-refresh debounce that replaced the user's tap on "השוואת חנויות" (v0.4.0).
@@ -771,4 +787,4 @@ Errors use `{ "error": { "code", "message" } }` with a stable code; the list and
 | 2026-12-02 | 7 | feature/07-onboarding-account | v0.7.0 | Home = results: a saved location compares with no tap (a result younger than 15 min is shown as it is); a new user gets one card with two equal options (device location, asked only on the tap; address) and a sample basket of curated staples, and the comparison starts as soon as a location exists. Location bar with the area name (from the nearest stores) and a one-tap "שינוי" (location sheet); last 3 places. Preferences (ranking mode, radius, last/recent places and the rest) read from the server on startup and after login, written 800 ms after a change. Login merges the anonymous account (account wins on conflict, anonymous fills gaps, recent places joined, baskets kept; tested). Account page: email, editable preferences, logout as a destructive row. Area pre-warm queued at background priority when a location is set; no measurable effect on a first comparison on the free plan. Taps: new user 5 → 1 (+ browser prompt), returning 1 → 0. Demo timings within noise, requests per action unchanged; axe 0 violations including the onboarding card. `.gitattributes` (LF) |
 | 2026-12-02 | 8 | feature/08-accessibility | v0.8.0 | Accessibility beyond axe. Touch targets hit-tested on every screen and sheet state at 390 px: 0 below 44 px (checkbox rows edge to edge, 44 px map zoom, pins drawn not tapped, attribution link in a 44 px row). Prices via `Intl.NumberFormat('he-IL')` and read as "שקלים"; results as lists with a heading per store in screen order; map `aria-hidden` with no tab stops and a text summary; attribution 16.8:1; sheets trap focus and return it; one polite live region for the auto-refresh; focus kept after onboarding; skip link to the results; segmented control with arrow keys and a 3:1 edge; text fields with a 3:1 edge; names carry the product/store; the nav wraps at 200 % text. axe 0 on 22 scans; jsx-a11y (strict) in CI; `tests/accessibility.spec.ts` (axe per state, targets, rings, sheets, live region, colour, 200 %/320 px, keyboard-only journey). NVDA pass not run (blocked on this machine; checklist in docs/ACCESSIBILITY.md) |
 | 2026-12-02 | 6 | feature/06-visual-identity | v0.6.0 | Chain registry data/chains.json (37 chains by id; names, aliases, major flag, two brand colours per chain, all pairs ≥ 4.5:1) and matchChain(), tested over every chain and store name in grocery.db. docs/BRAND_ASSETS.md: official logo sources and terms of the major chains; none grants permission, so no logo is used (generic cart icon; backlog). Every screen restyled per docs/DESIGN_BRIEF.md in light and dark: large-title navigation bar, grouped inset lists, segmented control, location and clubs bottom sheets, pill buttons, store rows with the chain's two-colour stripe and tint, "הכי זול" as text with a check icon, hollow grey map pins for partial stores. CSS-first motion (no animation library) with reduced-motion fallbacks. axe 0 violations on every page (v0.5.0: 1–2 on /results); 60 fps when scrolling, re-ranking smoother than v0.5.0 but below 60 fps on a 4× throttled phone; page loads within noise except the /location LCP (+32 ms, a later LCP element; content on screen sooner). First-load JS +10 kB on /results |
-| 2026-12-02 | 9 | feature/09-release | v1.0.0 (pending) | Release. Page-load regression traced to hydration waiting for the response validator (Zod chunk + full re-check of the saved result): a saved result whose fingerprint matches is shown at once, anything else checked as before; results p50 −20 to −44 ms, store detail −24 to −80 ms (two alternating runs). Results open with one render instead of two; the map starts after the list's entrance (open the results 17–19 → 24 fps, re-rank 27–28 → 34 fps on a 4× slowed CPU, one round); list windowing tried and dropped. `/v1/health` with database, rate limit, queue, cache freshness, last refresh (503 on a database failure); error codes in the request log; no secrets (tested). An integration test per endpoint tied to docs/API.md and the OpenAPI document; club pricing and job-queue tests. `pnpm test` without Playwright, `pnpm e2e` for the browser suite; CI split into six jobs; `scripts/ci-local.sh`. docs/ARCHITECTURE.md, docs/API.md, CHANGELOG.md; backlog cleaned up. Final frame-rate rounds, `measure.mjs` runs, full e2e and local CI pending (memory) |
+| 2026-12-02 – 2026-12-06 | 9 | feature/09-release | v1.0.0 | Release. Page-load regression traced to hydration waiting for the response validator (Zod chunk + full re-check of the saved result): a saved result whose fingerprint matches is shown at once, anything else checked as before; under CPU load results p50 −20 to −44 ms, store detail −24 to −80 ms (two alternating runs); idle, `measure.mjs` store detail p50 148 → 120 ms, results level. Results open with one render instead of two; the map starts after the list's entrance; frame rate unchanged on an idle machine (3 alternating rounds; the gain of one loaded round did not hold up); list windowing tried and dropped. `/v1/health` with database, rate limit, queue, cache freshness, last refresh (503 on a database failure); error codes in the request log; no secrets (tested). An integration test per endpoint tied to docs/API.md and the OpenAPI document; club pricing and job-queue tests. `pnpm test` without Playwright, `pnpm e2e` for the browser suite; CI split into six jobs; `scripts/ci-local.sh`. docs/ARCHITECTURE.md, docs/API.md, CHANGELOG.md; backlog cleaned up. `pnpm test` 458 passed; `pnpm e2e` 80 passed (1 opt-in live test skipped); `scripts/ci-local.sh` all five jobs passed. `--real` not run: PriceIL `GET /stores` answered 500 on 2026-12-06 |
