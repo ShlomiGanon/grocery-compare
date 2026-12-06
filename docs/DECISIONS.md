@@ -165,3 +165,18 @@ source. The plan ([WORK_PLAN.md](WORK_PLAN.md)) holds the full text of each phas
   `CLAUDE.md` that points to `AGENTS.md`). The local hand-off files were folded into STATUS and AGENTS.md and deleted.
 - **Consequences:** a fresh agent works from a clone alone; the hand-over kit outside git is only `.env`.
 - **Source:** owner instruction.
+
+### D-33 · 2026-12-06 · Setup on restricted networks and non-admin accounts: per-user routes, winget with a timeout (owner)
+- **Context:** on machine B `winget install` hung with no end (download CDN blocked, or an elevation prompt that never appears)
+  and the account was a member of Administrators without elevation. Node.js, pnpm and gitleaks were installed per-user by hand.
+- **Decision:** `scripts/setup-windows.bat` reads the account from the SIDs in `whoami /groups` and probes `winget --version` (20 s)
+  before any item. Node.js and gitleaks go through winget only when winget answers **and** the run is elevated; otherwise, and when
+  a winget call fails or times out, they take the per-user routes of `scripts/setup-direct.ps1`: the portable Node.js LTS zip
+  (SHA256 against `SHASUMS256.txt`) into `%LOCALAPPDATA%\nodejs`, the pinned gitleaks zip (pinned sha256 and the release checksums)
+  into `%LOCALAPPDATA%\gitleaks`, each on the user PATH. Every winget call has a hard timeout (`GCMP_WINGET_TIMEOUT`, default
+  600 s, ×4 for items 12 and 13) and is killed with its process tree on timeout; winget is then not called again in that run. The test
+  list shows each item's route. `--no-winget` forces the per-user routes.
+- **Default chosen (agent):** "not elevated" counts as non-admin even for a member of Administrators, so a normal UAC run also takes
+  the per-user routes for Node.js and gitleaks: they never need a prompt and give the same tools. Items 12 and 13 (all-users, no
+  per-user route) are still tried through winget for such an account and skipped for a standard user.
+- **Reversible:** yes; one condition in `:PLAN_ROUTES`. **Source:** owner instruction; [SETUP.md](SETUP.md#restricted-networks-and-non-admin-accounts).
