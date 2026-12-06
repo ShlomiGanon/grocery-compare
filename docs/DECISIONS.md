@@ -181,6 +181,14 @@ source. The plan ([WORK_PLAN.md](WORK_PLAN.md)) holds the full text of each phas
   per-user route) are still tried through winget for such an account and skipped for a standard user.
 - **Reversible:** yes; one condition in `:PLAN_ROUTES`. **Source:** owner instruction; [SETUP.md](SETUP.md#restricted-networks-and-non-admin-accounts).
 
+### D-34 · 2026-12-06 · Phase 12 starts with the non-UI foundation (default)
+- **Decision (agent, autonomy mode):** `apps/mobile` becomes `@grocery/mobile` on Expo SDK 58 with only the platform layer: secure
+  token storage, the saved state (last result and basket) in AsyncStorage in the web's format and keys, the API address from
+  `EXPO_PUBLIC_API_URL`, and `createMobileServices()` over `@grocery/client`; 9 tests with in-memory fakes. No screens, no app entry
+  and no `expo-location` yet: AGENTS.md requires the `apple-design` skill for UI work, and it is not installed on machine B. The app
+  name in `app.json` is the neutral "Grocery Compare" until the owner names it; no bundle identifiers (they need the owner's accounts).
+- **Reversible:** yes; the package is self-contained. **Source:** STATUS queue item 1, MOBILE_PLAN decisions, `apps/mobile/README.md`.
+
 ### D-37 · 2026-12-08 · Machine A runs only the Phase 10 3-day run; development on machine B (owner)
 - **Context:** with the :4010 API running, machine A (6 GB) had about 500 MB free: too little for the test suite (about 2 GB free)
   or a typecheck (about 1.5 GB) without risking the run.
