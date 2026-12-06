@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "Grocery Compare",
+    "slug": "grocery-compare",
+    "scheme": "grocerycompare",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic"
+  }
+}
