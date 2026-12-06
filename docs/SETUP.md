@@ -19,7 +19,7 @@ Optional: Docker (the Redis tests and the docker CI job), a phone with Expo Go (
 ## 2. Clone and set up
 
 ```bat
-git clone <repository URL> grocery-compare
+git clone https://github.com/ShlomiGanon/grocery-compare.git grocery-compare
 cd grocery-compare
 scripts\setup-windows.bat
 ```

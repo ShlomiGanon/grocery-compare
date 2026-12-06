@@ -295,8 +295,8 @@ Redis cache tests against a Redis service), **e2e** (`pnpm e2e` on demo data, in
 build, the API container is healthy and keeps its data across a restart, `docker compose config` is valid).
 
 A seventh job, **secrets**, runs `scripts/hygiene.sh --ci` with a pinned gitleaks over the full history (trailers, forbidden
-paths, secret scan, LF). Hosted CI runs on every push to `main` and every pull request once the repository is on GitHub
-(decision D-26 in [docs/DECISIONS.md](docs/DECISIONS.md)). Locally, `bash scripts/ci-local.sh` runs the lint, typecheck, test, e2e
+paths, secret scan, LF). Hosted CI runs on GitHub on every push to `main` and every pull request (since 2026-12-06, decision D-26 in
+[docs/DECISIONS.md](docs/DECISIONS.md)). Locally, `bash scripts/ci-local.sh` runs the lint, typecheck, test, e2e
 and build jobs, in that order and with the same commands, and prints a pass/fail summary (`bash scripts/ci-local.sh lint test` runs
 some of them). It skips what needs Docker: the Redis tests (run them with `REDIS_URL` set to a Redis of your own) and the docker
 job. For v1.0.0 (2026-12-06) every job passed: lint 12 s, typecheck 17 s, test 40 s, e2e 702 s, build 92 s.
@@ -719,7 +719,7 @@ route 122–129 kB (+149 kB Leaflet on Results).
 | Streaming results | Working (real prices) | GET /v1/compare/stream; stores appear as they arrive, stable order, re-sort on request or when done |
 | Accessibility | Working (NVDA pass open) | 44 px targets, screen-reader names and order, keyboard-only flow, focus rings, live updates, 200 % text; checked in CI (Accessibility, below) |
 | Health and request logs | Working | `GET /v1/health`: database, store data, rate limit, queue, cache freshness, last refresh (503 when the database is down); one log line per request with duration and error code (Health and logs) |
-| Continuous integration | Configured; hosted on GitHub once the repository is pushed | secrets, lint, typecheck, test, e2e, build, docker in `.github/workflows/ci.yml`; `scripts/ci-local.sh` runs five of them locally |
+| Continuous integration | Working, hosted on GitHub | secrets, lint, typecheck, test, e2e, build, docker in `.github/workflows/ci.yml`; `scripts/ci-local.sh` runs five of them locally |
 | Mobile app | Not implemented (planned: Phase 12, Expo, after Phase 11) | options and decisions in `docs/MOBILE_PLAN.md` |
 
 ## Design system

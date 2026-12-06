@@ -1,6 +1,6 @@
 # Status — read this first
 
-Last updated: 2026-12-06, after merging `docs/handover`.
+Last updated: 2026-12-06, after merging `fix/ci-hosted-first-run`.
 
 This file is the hand-over point between machines and sessions. Every merge into `main` updates it in the same branch (the
 hygiene check warns when a branch does not touch it). Decisions and their reasons: [DECISIONS.md](DECISIONS.md). The full plan:
@@ -10,7 +10,7 @@ hygiene check warns when a branch does not touch it). Decisions and their reason
 
 | | |
 |---|---|
-| Released | **v1.0.2** on `main` (tag at `bda59ad`); later merges on `main`: the mobile plan, the Phase 11 Layer 1 design note, the local-CI smoke-port fix, these hand-over docs |
+| Released | **v1.0.2** on `main` (tag at `bda59ad`); later merges on `main`: the mobile plan, the Phase 11 Layer 1 design note, the local-CI smoke-port fix, the hand-over docs, the fixes from the first hosted CI run |
 | In progress | **v1.1.0** (Phase 10, promotions and club prices from the chains' price-transparency files), branch `feature/10-transparency-promos`, waiting for its 3-day unattended run |
 | Next | v1.2.0 (Phase 11, fast source-independent comparison, three layers), v1.3.0 (Phase 12, Expo app) |
 
@@ -18,7 +18,7 @@ hygiene check warns when a branch does not touch it). Decisions and their reason
 
 | Branch | Base | HEAD | Purpose | State | Next action |
 |---|---|---|---|---|---|
-| `main` | — | merge of `docs/handover` | always runnable | green | — |
+| `main` | — | merge of `fix/ci-hosted-first-run` | always runnable | hosted CI on GitHub | — |
 | `feature/10-transparency-promos` | v1.0.0 line | `759b1d6` | Phase 10 (v1.1.0) | code done; 3-day run on machine A, day 1 passed | day-2 and day-3 checks, then finish Phase 10 (below) — machine A only |
 | `spike/11-transparency-prices` | feature/10 | `effd5ac` | PriceFull evaluation (partial go) | done | after v1.1.0: cherry-pick the eval doc (plus the day-2/3 rows) into `feature/11-layer1`, delete the branch |
 | `feature/11-layer1` | `0af6847` | `67f3bfe` | Phase 11 Layer 1 prep: Drizzle schema, price record, fitness checks (25 tests) | prep verified, not merged | after v1.1.0: rebase onto `main`, implement Layer 1 per its design note, stop before `PRICE_FILES_MODE=on` / C6 |
@@ -27,7 +27,8 @@ hygiene check warns when a branch does not touch it). Decisions and their reason
 | `feature/12-mobile-expo` | `3d105b8` | `f7c687f` | Phase 12: shared client package `@grocery/client` | **not yet installed, typechecked or tested** | `pnpm install`, typecheck, `pnpm --filter @grocery/client test`, web e2e; then the Expo scaffold |
 
 Worktrees are per machine and not in git: recreate them on the new machine with `git worktree add ../gc-<name> <branch>` as needed.
-Every branch is on GitHub after the first push (`git push --all`).
+Every branch and tag is on GitHub (`origin` = `https://github.com/ShlomiGanon/grocery-compare`, private, default branch
+`main`); push a branch before switching machines.
 
 ## Machines
 
@@ -61,7 +62,6 @@ on the free PriceIL plan (20 requests a minute) the first store sync and geocodi
 
 ## Waiting on the owner
 
-- The GitHub repository URL (remote, first push, hosted CI).
 - The agreement check C6 (`pnpm prices:agreement`, about 5 PriceIL requests per chain) and any chain switch to `PRICE_FILES_MODE=on`.
 - The manual NVDA pass (checklist in [ACCESSIBILITY.md](ACCESSIBILITY.md)).
 - Apple / Google developer accounts and store submissions (Phase 12, later); chain logos (legal, [BRAND_ASSETS.md](BRAND_ASSETS.md)).
@@ -82,8 +82,8 @@ guard.
 
 ## Known issues
 
-- One compare-shape budget test failed once under heavy load; it passes on its own (3 of 3). Treat a single failure there as load,
-  rerun before suspecting code.
+- One compare-shape budget test failed once under heavy load on machine A; it passes on its own (3 of 3). Rerun it alone before
+  suspecting code. (The `Budget` timer race seen on the first hosted run is fixed: a timed-out race now marks the budget spent.)
 - PriceIL's store list (`GET /stores`) answered 500 on 2026-12-06, so the real-data measurement of v1.0.0 is still open (BACKLOG).
 - Carrefour branch 470 failed once with a network error on day 1; a failed chain is retried after an hour.
 
