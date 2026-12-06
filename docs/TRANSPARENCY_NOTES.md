@@ -52,7 +52,7 @@ by its dates.
 | Coupon-only (`AdditionalIsCoupon=1`) | 111 | 237 | 103 | 10 |
 | More than one group | 51 | 16 | 53 | 5 |
 | `MinPurchaseAmount` | 39 | 3 | 14 | 53 |
-| Hour / day window | 0 | 0 | 1,115, of which 1,112 cover the whole day (00:01–23:59) | 243 real windows ("from 15:00", "until 14:59") |
+| Hour / day window | 0 | 0 | 1,115, of which 1,112 cover the whole day (00:01–23:59) | 243 apparent windows; see the correction in §7: the hour fields repeat the start and end date-time, so none is a daily window |
 | Weighted items | 393 | some | some | some |
 
 ### Structure
@@ -92,7 +92,7 @@ Other fields:
 | `AdditionalIsCoupon=1` | needs a printed or app coupon | — | **exclude**: a shopper can't be assumed to hold the coupon |
 | `IsGiftItem` | unreliable: set on ordinary sale-price promotions (Carrefour 1,041, Victory 1,045, Rami Levy 405, almost all RewardType 3) | — | ignore |
 | `AdditionalRestrictions` | Victory: the same boilerplate on all 3,027 ("הרשת רשאית להפסיק את המבצע…"); empty elsewhere | — | ignore |
-| Hours / days | Carrefour: whole-day boilerplate. Victory: about 240 real time windows. | no time-of-day in the engine | skip promotions with a real window |
+| Hours / days | Carrefour: whole-day boilerplate (6 real windows on 2026-12-06). Victory: the hour fields repeat the promotion's start and end date-time (§7), not a daily window. | no time-of-day in the engine | skip promotions with a real window |
 | More than one group | a promotion with two or more groups ("buy from A and from B") | the engine allows one group per promotion | skip (≤ 53 per file) |
 | Weighted bundles | `MinQty` fractions with a bundle reward | the engine never puts weighted lines into bundles | skip; weighted `unit_price` and `percent` are fine |
 
@@ -224,7 +224,7 @@ promotions at once.
 | Shufersal | **Go** | Download right after listing (the links expire). Yuniverse/Deal branches need the manual override list. Only 1 club promotion, so it mostly adds regular promotions. |
 | Rami Levy | **Go** | Log in with the published public account. PromoFull time varies, so the daily run waits until 06:30. Club expressions with "AND payment means" are skipped. |
 | Carrefour | **Go** | The richest club data (92 club promotions). Treat `0=…` club expressions as club-only. Map one file store to both PriceIL rows. |
-| Victory | **Go, after the owner reads the portal's regulations PDF** | Key promotions by id + content hash. Skip about 240 time-window promotions. Ignore the boilerplate restrictions. Label club `2` as Victory's credit club. |
+| Victory | **Go, after the owner reads the portal's regulations PDF** | Key promotions by id + content hash. (The "time windows" counted here turned out to be repeated start/end date-times, §7.) Ignore the boilerplate restrictions. Label club `2` as Victory's credit club. |
 
 **Recommended cache granularity:**
 - promotion definitions **per chain**, deduplicated by content hash;
@@ -282,3 +282,100 @@ PriceIL quota is frozen from step 1 on.
 The conclusion still stands on the other three chains (16 of 16 at the right branch). In 3 of 3 Rami Levy cases PriceIL showed
 the regular price, never the sale price. The per-item guard below protects Rami Levy whatever the case. The mapping
 (`data/transparency-stores.json`) now tells same-name branches apart by address.
+
+## 7. Ingestion as built (steps 1–5)
+
+- **Store mapping** (`data/transparency-stores.json`, `pnpm transparency:stores`): DB stores matched to a file store, Shufersal
+  97.1 %, Rami Levy 100 %, Carrefour 96.6 %, Victory 98.5 %. Names are compared without spaces, punctuation or the chain's own
+  name; same-name branches are told apart by address; a short manual list covers renamed sub-brand branches. A test fails if a
+  chain drops below the spike's rate.
+- **Parser** (`apps/api/src/transparency/parse.ts`), on the spike's files: promotions kept per file, Shufersal 1,220, Rami Levy
+  666, Carrefour 1,519, Victory 3,005, in 0.5–1.3 s each (streamed gunzip + XML, nothing written to disk). Skipped and counted per
+  reason, never approximated: coupon, gift (100 % off), multi-group, real time window, weighted bundle, unsupported reward type,
+  club condition (an `&` expression, or club code 3 = payment means), ended, invalid.
+- **Correction, Victory time windows:** the spike counted 243 Victory promotions with an hour window. Reading the parsed records
+  showed that Victory's `PromotionStartHour` / `PromotionEndHour` repeat the promotion's start and end date-time; they are not daily
+  windows. The parser therefore treats them as whole-day, and 0 Victory promotions are skipped as time windows.
+- **Daily run:** after 06:30 Israel time, on the API's own timer; the branches inside the areas users compared in the last 30 days
+  plus the popular baskets' areas; chains in parallel, one file at a time per chain; a file with the same checksum as last time is
+  not parsed again; a failed chain is retried after an hour and keeps regular prices (`clubData` false) until a run succeeds.
+  Promotions from a file older than 36 h, or outside their dates, never apply.
+- **First unattended run (2026-12-06, 12:41–12:43 Israel time, real API, `REFRESH_ENABLED=false`, `STORE_SYNC_ENABLED=false`):**
+
+| Chain | Branches in compared areas | Stored | Failed | Promotions kept | Skipped (coupon / multi-group / weighted bundle / club condition / other) |
+|---|---|---|---|---|---|
+| Shufersal | 24 | 24 | 0 | 22,784 | 1,985 / 449 / 240 / 0 / 1 |
+| Rami Levy | 11 | 11 | 0 | 15,074 | 3,417 / 394 / 345 / 76 / 0 |
+| Carrefour | 15 | 14 | 1 (one network error, branch 470) | 21,271 | 1,438 / 233 / 95 / 0 / 34 |
+
+  PriceIL's limiter stayed at 18 of 18 free requests throughout.
+
+## 8. Impact (step 8)
+
+**Method.** Nine household baskets in `data/eval-baskets.json` (15–25 items each: family with kids, student, kosher mehadrin,
+vegan, cleaning and toiletries, weekend hosting, baby, budget basics, healthy breakfast), built only from barcodes that Shufersal,
+Rami Levy and Carrefour all list, and fixed before looking at which items have club deals. `pnpm transparency:impact` prices each
+basket at one real branch per chain: the regular price from that branch's own PriceFull, the promotions from its PromoFull (both
+from the chain's portal; no PriceIL call), through the engine's `applyClubPricing` and `priceBasket`, once as a non-member and
+once as a member of the chain's club in `data/clubs.json`. Branches: Shufersal 1 (שלי בן יהודה, Tel Aviv), Rami Levy 1, Carrefour 89.
+Rami Levy 737 was measured first, but it is a small branch that lacks up to 7 of a basket's items; branch 1 carries nearly all of them.
+
+**Day 1 (2026-12-06):**
+
+Measured 2026-12-06T10:54Z. Regular prices from each branch's PriceFull; promotions from its PromoFull (club off = public promotions only; club on = also the chain's club prices).
+
+| Basket | Branch | Items found | Items with a public promo | Items with a club price | Total before | After (club off) | After (club on) | Saving club off | Saving club on |
+|---|---|---|---|---|---|---|---|---|---|
+| משפחה עם ילדים | שופרסל 1 | 25/25 | 4 | 0 | ₪513.14 | ₪492.84 | ₪492.84 | ₪20.30 (4.0%) | ₪20.30 (4.0%) |
+| סטודנט | שופרסל 1 | 16/16 | 4 | 0 | ₪281.14 | ₪268.54 | ₪268.54 | ₪12.60 (4.5%) | ₪12.60 (4.5%) |
+| כשר מהדרין | שופרסל 1 | 16/16 | 1 | 0 | ₪268.78 | ₪265.78 | ₪265.78 | ₪3.00 (1.1%) | ₪3.00 (1.1%) |
+| טבעוני | שופרסל 1 | 20/20 | 3 | 0 | ₪395.60 | ₪374.00 | ₪374.00 | ₪21.60 (5.5%) | ₪21.60 (5.5%) |
+| ניקיון וטואלטיקה | שופרסל 1 | 17/17 | 2 | 0 | ₪365.90 | ₪358.90 | ₪358.90 | ₪7.00 (1.9%) | ₪7.00 (1.9%) |
+| אירוח בסוף השבוע | שופרסל 1 | 22/22 | 5 | 0 | ₪620.50 | ₪584.80 | ₪584.80 | ₪35.70 (5.8%) | ₪35.70 (5.8%) |
+| תינוק | שופרסל 1 | 15/15 | 1 | 0 | ₪422.70 | ₪416.10 | ₪416.10 | ₪6.60 (1.6%) | ₪6.60 (1.6%) |
+| בסיס חסכוני | שופרסל 1 | 18/18 | 4 | 0 | ₪321.32 | ₪306.82 | ₪306.82 | ₪14.50 (4.5%) | ₪14.50 (4.5%) |
+| ארוחת בוקר בריאה | שופרסל 1 | 16/16 | 2 | 0 | ₪385.14 | ₪369.34 | ₪369.34 | ₪15.80 (4.1%) | ₪15.80 (4.1%) |
+| משפחה עם ילדים | קרפור 89 | 25/25 | 1 | 0 | ₪521.24 | ₪515.24 | ₪515.24 | ₪6.00 (1.2%) | ₪6.00 (1.2%) |
+| סטודנט | קרפור 89 | 16/16 | 5 | 0 | ₪290.14 | ₪273.54 | ₪273.54 | ₪16.60 (5.7%) | ₪16.60 (5.7%) |
+| כשר מהדרין | קרפור 89 | 16/16 | 0 | 0 | ₪270.28 | ₪270.28 | ₪270.28 | ₪0.00 (0.0%) | ₪0.00 (0.0%) |
+| טבעוני | קרפור 89 | 20/20 | 7 | 0 | ₪411.80 | ₪378.70 | ₪378.70 | ₪33.10 (8.0%) | ₪33.10 (8.0%) |
+| ניקיון וטואלטיקה | קרפור 89 | 17/17 | 3 | 0 | ₪378.10 | ₪372.10 | ₪372.10 | ₪6.00 (1.6%) | ₪6.00 (1.6%) |
+| אירוח בסוף השבוע | קרפור 89 | 22/22 | 4 | 0 | ₪642.80 | ₪611.20 | ₪611.20 | ₪31.60 (4.9%) | ₪31.60 (4.9%) |
+| תינוק | קרפור 89 | 15/15 | 3 | 0 | ₪431.50 | ₪410.50 | ₪410.50 | ₪21.00 (4.9%) | ₪21.00 (4.9%) |
+| בסיס חסכוני | קרפור 89 | 18/18 | 4 | 0 | ₪326.52 | ₪312.92 | ₪312.92 | ₪13.60 (4.2%) | ₪13.60 (4.2%) |
+| ארוחת בוקר בריאה | קרפור 89 | 16/16 | 2 | 2 | ₪380.94 | ₪363.14 | ₪356.94 | ₪17.80 (4.7%) | ₪24.00 (6.3%) |
+| משפחה עם ילדים | רמי לוי 1 | 25/25 | 5 | 0 | ₪434.40 | ₪415.90 | ₪415.90 | ₪18.50 (4.3%) | ₪18.50 (4.3%) |
+| סטודנט | רמי לוי 1 | 16/16 | 1 | 0 | ₪212.90 | ₪210.90 | ₪210.90 | ₪2.00 (0.9%) | ₪2.00 (0.9%) |
+| כשר מהדרין | רמי לוי 1 | 16/16 | 2 | 0 | ₪236.28 | ₪232.28 | ₪232.28 | ₪4.00 (1.7%) | ₪4.00 (1.7%) |
+| טבעוני | רמי לוי 1 | 17/20 | 5 | 0 | ₪267.80 | ₪232.50 | ₪232.50 | ₪35.30 (13.2%) | ₪35.30 (13.2%) |
+| ניקיון וטואלטיקה | רמי לוי 1 | 17/17 | 7 | 0 | ₪301.80 | ₪280.20 | ₪280.20 | ₪21.60 (7.2%) | ₪21.60 (7.2%) |
+| אירוח בסוף השבוע | רמי לוי 1 | 22/22 | 4 | 0 | ₪503.50 | ₪477.30 | ₪477.30 | ₪26.20 (5.2%) | ₪26.20 (5.2%) |
+| תינוק | רמי לוי 1 | 15/15 | 2 | 0 | ₪347.60 | ₪337.20 | ₪337.20 | ₪10.40 (3.0%) | ₪10.40 (3.0%) |
+| בסיס חסכוני | רמי לוי 1 | 18/18 | 5 | 0 | ₪268.30 | ₪254.80 | ₪254.80 | ₪13.50 (5.0%) | ₪13.50 (5.0%) |
+| ארוחת בוקר בריאה | רמי לוי 1 | 13/16 | 3 | 0 | ₪248.60 | ₪232.10 | ₪232.10 | ₪16.50 (6.6%) | ₪16.50 (6.6%) |
+
+| Branch | Baskets with a club saving | Total before | After (club off) | After (club on) | Saving club off | Saving club on |
+|---|---|---|---|---|---|---|
+| שופרסל 1 | 0/9 | ₪3574.22 | ₪3437.12 | ₪3437.12 | ₪137.10 (3.8%) | ₪137.10 (3.8%) |
+| קרפור 89 | 1/9 | ₪3653.32 | ₪3507.62 | ₪3501.42 | ₪145.70 (4.0%) | ₪151.90 (4.2%) |
+| רמי לוי 1 | 0/9 | ₪2821.18 | ₪2673.18 | ₪2673.18 | ₪148.00 (5.2%) | ₪148.00 (5.2%) |
+
+**Targeted club check** (`data/eval-club-check.json`; not representative, reported apart): a few items per chain that its own
+PromoFull discounts for club members, priced the same way. It shows the club path works for every enabled chain, and that a
+non-member pays the regular or public-promotion price.
+
+| Basket | Branch | Items found | Items with a public promo | Items with a club price | Total before | After (club off) | After (club on) | Saving club off | Saving club on |
+|---|---|---|---|---|---|---|---|---|---|
+| בדיקת מועדון: שופרסל | שופרסל 145 | 2/2 | 1 | 2 | ₪116.60 | ₪110.60 | ₪71.90 | ₪6.00 (5.1%) | ₪44.70 (38.3%) |
+| בדיקת מועדון: קרפור | קרפור 89 | 3/3 | 1 | 3 | ₪88.60 | ₪83.60 | ₪37.90 | ₪5.00 (5.6%) | ₪50.70 (57.2%) |
+| בדיקת מועדון: רמי לוי | רמי לוי 1 | 3/3 | 0 | 3 | ₪46.50 | ₪46.50 | ₪26.70 | ₪0.00 (0.0%) | ₪19.80 (42.6%) |
+
+**Findings.**
+- Public promotions are the bulk of the saving: 3.8–5.2 % per branch over the nine baskets, up to 13 % on one basket.
+- Club prices in these files are rare outside Carrefour. Carrefour's file has 92 club promotions (338 after splitting by reward).
+  Rami Levy's branches carry 2–8 (pads, chocolate, soy sauce, cookies). Shufersal's supermarket branches published none on
+  2026-12-06 (12 branches sampled); only its BE pharmacy branches carry credit-club prices, on cosmetics. Its code 1 there is a
+  doctors' club whose file label is a charity food card, so it is not offered as a consumer club.
+- So with representative baskets only Carrefour shows a club saving today. The owner chose (2026-12-06) to keep the baskets as they
+  are, report this, and show the club path per chain with the targeted check.
+

@@ -317,7 +317,12 @@ passed: lint 12 s, typecheck 17 s, test 40 s, e2e 702 s, build 92 s.
   database does not answer), database round trip, store count, the price source's rate limit (free requests in the window, seconds
   blocked after a 429, requests waiting and in flight), the fetch-job queue depth, price-cache freshness (rows, stale rows, oldest,
   newest) and the last refresh plan. Example in [docs/API.md](docs/API.md#get-v1health).
-- `GET /v1/status`: store sync and background geocoding progress (the first start with real prices).
+- `GET /v1/health` → `promotions` (real prices, v1.1.0): `maxAgeHours`, `lastRunDay` (Israel date of the last daily run in which
+  every chain succeeded) and per chain `lastRun` (`ok`, branches, stored, unchanged by checksum, failed, promotions kept, skipped per
+  reason), `stores`, `failedStores`, `newestFileAt` / `oldestFileAt`, `current` (newest file within `maxAgeHours`), `promotions`,
+  `items` and `skipped` per reason. `status` is `degraded` while a chain's last run failed as a whole. Counts and times only: no
+  URLs or file names.
+- `GET /v1/status`: store sync and background geocoding progress (the first start with real prices), and the same `promotions` block.
 - Logs: one line per request, `GET /v1/products/search 200 12ms` (and the error code for an error, e.g.
   `POST /v1/baskets/compare 400 3ms VALIDATION_ERROR`); JSON in production, one readable line in development, in English, with no
   query strings and no Hebrew (free text only as its length and a hash). `run.bat` also writes them to `logs\api.log`.
@@ -350,7 +355,13 @@ The most important ones:
 | `REFRESH_STORES_PER_AREA` | Stores a comparison considers per area (every chain's nearest branch first), kept fresh by the refresh | `40` |
 | `REFRESH_MAX_ATTEMPTS` | Background fetches of one store are given up after this many failures | `3` |
 | `POPULAR_BASKETS_FILE` | Popular baskets kept fresh after the compared ones (relative to `apps/api`) | `../../data/popular-baskets.json` |
-| `CLUBS_FILE` | Per chain of the real source, whether it supplies club prices (`has_club_data`; relative to `apps/api`) | `../../data/clubs.json` |
+| `CLUBS_FILE` | Per chain: club data (`has_club_data`), promotions applied on top of the regular price (`promo_on_top`), the clubs a user can tick (relative to `apps/api`) | `../../data/clubs.json` |
+| `TRANSPARENCY_ENABLED` | Read promotions and club prices from the chains' price-transparency files (real prices only) | `true` |
+| `TRANSPARENCY_CHAINS` | Chains whose files are read: `shufersal`, `rami_levy`, `carrefour`, `victory` | `shufersal,rami_levy,carrefour` |
+| `TRANSPARENCY_RUN_AT` | Israel time after which the daily run starts (once a day; a failed chain is retried after an hour) | `06:30` |
+| `TRANSPARENCY_MAX_AGE_HOURS` | Promotions from an older file are not applied (regular price, "מבצעים לא עדכניים") | `36` |
+| `TRANSPARENCY_STORES_FILE` / `TRANSPARENCY_TIMEOUT_MS` | Chain file store → DB store map; timeout of one portal request | `../../data/transparency-stores.json` / `60000` |
+| `STORE_SYNC_ENABLED` | `false`: serve the branches already in the database and never ask the price source for its store list | `true` |
 | `GOOGLE_GEOCODING_KEY` | Optional: locate stores with Google instead of Nominatim (much faster first start) | empty |
 | `REDIS_URL` | Optional shared cache instead of the in-memory LRU | `redis://localhost:6379` |
 | `RATE_LIMIT_MAX` / `COMPARE_RATE_LIMIT_MAX` | API rate limits per minute (all routes / comparison) | `120` / `30` |
@@ -365,7 +376,17 @@ The most important ones:
 | Mode | What you get |
 |---|---|
 | `PRICE_PROVIDER=mock` | **Demo mode**: made-up stores and prices, with promotions and loyalty-club discounts, in a few cities; no internet needed. The results page says "מצב דמו" and names the promotions and clubs as demo data; the Location page labels the demo clubs as demo data and lists the chains without club data, disabled, as "אין נתוני מועדון לרשת זו". |
-| `PRICE_PROVIDER=priceil` | **Real prices** from PriceIL: about 2,000 real branches across Israel. Promotions and club discounts are **not** included (the source does not provide them, [docs/CLUBS_DATA.md](docs/CLUBS_DATA.md)): every chain is `has_club_data: false` in `data/clubs.json`, the Location page says in one sentence that no chain has club data, and no club ever changes a price. |
+| `PRICE_PROVIDER=priceil` | **Real prices** from PriceIL: about 2,000 real branches across Israel, regular shelf prices. Since v1.1.0, promotions and club prices of Shufersal, Rami Levy and Carrefour come from the chains' own price-transparency files (below) and are applied on top; PriceIL itself has none ([docs/CLUBS_DATA.md](docs/CLUBS_DATA.md)). Other chains: regular prices only, `has_club_data: false`. |
+
+**Promotions and club prices (v1.1.0):**
+
+| | |
+|---|---|
+| Source | The chains' PromoFull files on their official portals, published under the Promotion of Competition in the Food Sector Law, 5774-2014 (חוק קידום התחרות בענף המזון, התשע"ד-2014) and its 2014 price-transparency regulations. Only the portals' file lists and the published files are read; nothing else on the chains' websites |
+| Chains | Shufersal (`prices.shufersal.co.il`), Rami Levy (`url.publishedprices.co.il`, the chain's published public account), Carrefour (`prices.carrefour.co.il`). Victory (`laibcatalog.co.il`) is supported but off until enabled in `TRANSPARENCY_CHAINS` |
+| Refresh | Once a day after 06:30 Israel time (`TRANSPARENCY_RUN_AT`), on the API's own timer, separate from the PriceIL queue: the branches inside the areas compared in the last 30 days and the popular baskets' areas; one file at a time per chain; unchanged files skipped by checksum |
+| Applied | Public promotions for everyone; club prices only for members of that chain's club; only within the promotion's dates and from a file at most 36 h old. Coupon-only, multi-group, time-window and weighted-bundle promotions are skipped and counted (`/v1/health`), never approximated |
+| Cost | Read from SQLite at compare time: no extra request per comparison (tested) |
 
 - **Rate limit:** PriceIL free plan, 20 requests per 60 s (500 with `PRICEIL_API_KEY`). The API sends at most 18 per rolling minute
   (`PRICEIL_RATE_LIMIT`), at most 2 at once, and queues the rest by priority instead of failing (see Architecture, request queue).
@@ -688,8 +709,8 @@ route 122–129 kB (+149 kB Leaflet on Results).
 | Ranking modes | Working | cheapest (default, distance breaks ties) / nearest / balanced (price + travel cost); full-basket stores always first; deterministic order; saved with the preferences |
 | Partial baskets | Working | stores lacking some items listed after every full basket, marked "N מתוך M מוצרים לא זמינים", partial total never ranked as full (`SHOW_PARTIAL_STORES`) |
 | Comparison line per store | Working | vs. the cheapest total and the nearest store; over the same items when a store is partial |
-| Loyalty clubs | Working (demo data only) | one rule for both modes: a club changes a price only at a chain with club data, only for members. Demo mode: 3 demo clubs, labelled as demo data. Real prices: no chain has club data (PriceIL supplies none), explained on the Location and results pages; no estimated discounts |
-| Promotions | Demo only | the real data source has no promotions; demo promotions are labelled as demo data |
+| Loyalty clubs | Working (real data: Shufersal, Rami Levy, Carrefour) | one rule for both modes: a club changes a price only at a chain with club data, only for members. Real prices: club prices from the chains' transparency files (Victory off until enabled); other chains have none, explained on the Location and results pages; no estimated discounts. Club prices are rare outside Carrefour (Impact of chain promotions, below). Demo mode: 3 demo clubs, labelled as demo data |
+| Promotions | Working (real data: Shufersal, Rami Levy, Carrefour) | from the chains' daily PromoFull files, applied on PriceIL's regular prices; "מבצע" / "מועדון" tags, struck regular price, club saving per store; a branch with no current file says so and shows regular prices |
 | Results map | Working | Leaflet + OpenStreetMap; filled pins for full baskets, hollow grey pins for stores with missing items |
 | Chain identity in store rows | Working | two brand colours per chain from `data/chains.json` (stripe, tint, name where contrast allows); generic cart icon for every chain (no logo approved) |
 | Location / clubs bottom sheets | Working | on the results page; the results follow the change by themselves |
@@ -706,6 +727,36 @@ route 122–129 kB (+149 kB Leaflet on Results).
 | Health and request logs | Working | `GET /v1/health`: database, store data, rate limit, queue, cache freshness, last refresh (503 when the database is down); one log line per request with duration and error code (Health and logs) |
 | Continuous integration | Configured, local only | six jobs in `.github/workflows/ci.yml`; `scripts/ci-local.sh` runs them locally until a GitHub remote exists |
 | Mobile app | Not implemented | plan in `apps/mobile/README.md` |
+
+### Impact of chain promotions (v1.1.0)
+
+Nine household baskets (`data/eval-baskets.json`, 15–25 items, barcodes all three chains list, fixed before looking at club deals)
+priced at one real branch per chain on 2026-12-06 by `pnpm transparency:impact`: regular prices from the branch's own PriceFull,
+promotions from its PromoFull, through the engine, as a non-member (club off) and a member of the chain's club (club on). Full table
+and method: [docs/TRANSPARENCY_NOTES.md](docs/TRANSPARENCY_NOTES.md#8-impact-step-8).
+
+| Branch | Baskets with a club saving | Total before | After (club off) | After (club on) | Saving club off | Saving club on |
+|---|---|---|---|---|---|---|
+| שופרסל 1 | 0/9 | ₪3574.22 | ₪3437.12 | ₪3437.12 | ₪137.10 (3.8%) | ₪137.10 (3.8%) |
+| קרפור 89 | 1/9 | ₪3653.32 | ₪3507.62 | ₪3501.42 | ₪145.70 (4.0%) | ₪151.90 (4.2%) |
+| רמי לוי 1 | 0/9 | ₪2821.18 | ₪2673.18 | ₪2673.18 | ₪148.00 (5.2%) | ₪148.00 (5.2%) |
+
+| Basket | Shufersal 1: public / club items · saving club off → on | Rami Levy 1: same | Carrefour 89: same |
+|---|---|---|---|
+| משפחה עם ילדים | 4 / 0 · ₪20.30 (4.0%) | 5 / 0 · ₪18.50 (4.3%) | 1 / 0 · ₪6.00 (1.2%) |
+| סטודנט | 4 / 0 · ₪12.60 (4.5%) | 1 / 0 · ₪2.00 (0.9%) | 5 / 0 · ₪16.60 (5.7%) |
+| כשר מהדרין | 1 / 0 · ₪3.00 (1.1%) | 2 / 0 · ₪4.00 (1.7%) | 0 / 0 · ₪0.00 (0.0%) |
+| טבעוני | 3 / 0 · ₪21.60 (5.5%) | 5 / 0 · ₪35.30 (13.2%) | 7 / 0 · ₪33.10 (8.0%) |
+| ניקיון וטואלטיקה | 2 / 0 · ₪7.00 (1.9%) | 7 / 0 · ₪21.60 (7.2%) | 3 / 0 · ₪6.00 (1.6%) |
+| אירוח בסוף השבוע | 5 / 0 · ₪35.70 (5.8%) | 4 / 0 · ₪26.20 (5.2%) | 4 / 0 · ₪31.60 (4.9%) |
+| תינוק | 1 / 0 · ₪6.60 (1.6%) | 2 / 0 · ₪10.40 (3.0%) | 3 / 0 · ₪21.00 (4.9%) |
+| בסיס חסכוני | 4 / 0 · ₪14.50 (4.5%) | 5 / 0 · ₪13.50 (5.0%) | 4 / 0 · ₪13.60 (4.2%) |
+| ארוחת בוקר בריאה | 2 / 0 · ₪15.80 (4.1%) | 3 / 0 · ₪16.50 (6.6%) | 2 / 2 · ₪17.80 (4.7%) → ₪24.00 (6.3%) |
+
+Public promotions save 3.8–5.2 % per branch. With these baskets only Carrefour shows a club saving: Shufersal's supermarket
+branches published no club prices that day, and Rami Levy's few club deals (pads, chocolate, soy sauce, cookies) are not in the
+baskets. A targeted check (`data/eval-club-check.json`, reported apart) shows the club path at every enabled chain: members pay
+₪71.90 instead of ₪110.60 at Shufersal BE 145, ₪26.70 instead of ₪46.50 at Rami Levy 1, ₪37.90 instead of ₪83.60 at Carrefour 89.
 
 ## Design system
 

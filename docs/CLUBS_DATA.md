@@ -1,7 +1,33 @@
 # Loyalty clubs and promotions — what the data sources provide
 
-Researched on 2026-12-01 against `https://api.priceil.dev` (free plan) and the demo provider in `apps/api/src/providers/mock`.
+Researched on 2026-12-01 against `https://api.priceil.dev` (free plan) and the demo provider in `apps/api/src/providers/mock`;
+updated 2026-12-06 for Phase 10 (the chains' own price-transparency files).
 Decision (owner, 2026-12-01): **no estimated discount rules.** A club discount is applied only when the data source supplies it.
+
+## Since v1.1.0: the chains' price-transparency files
+
+With real prices, promotions and club prices now come from the chains' own **PromoFull** files, published under the Promotion of
+Competition in the Food Sector Law, 5774-2014, and its 2014 price-transparency regulations. PriceIL stays the regular-price source.
+Details, parser rules and measurements: [TRANSPARENCY_NOTES.md](TRANSPARENCY_NOTES.md).
+
+| Chain | Read | Club the user can tick (`data/clubs.json`) | What its files carry (2026-12-06) |
+|---|---|---|---|
+| Shufersal | yes | code 2, "מועדון האשראי של שופרסל" | Public promotions in every branch. Credit-club prices only at BE pharmacy branches (cosmetics); none at the 12 supermarket branches sampled |
+| Rami Levy | yes | code 1, "מועדון הלקוחות של רמי לוי" | Public promotions; 2–8 club promotions per branch. Those that also need a payment means (`&`, code 3) are skipped |
+| Carrefour | yes | code 2, "מועדון קרפור (אשראי או אפליקציה)" | Public promotions; about 90 club promotions per branch (credit card or app) |
+| Victory | no, until the owner enables it (`TRANSPARENCY_CHAINS`) | — | Read in the spike only |
+| Every other PriceIL chain | no | — | — |
+
+- The three chains read are `has_club_data: true` and `promo_on_top: true` in `data/clubs.json`. Step 0 of Phase 10 showed that
+  PriceIL returns the regular price, so a file promotion is applied on top of it. A chain whose daily run failed has no club data
+  (`clubData: false`) and keeps regular prices until a run succeeds.
+- A club id is `<chain id>:<club code>`, e.g. `7290055700007:2`. The clubs' Hebrew names come from `data/clubs.json`. Club codes a
+  chain uses for something other than a consumer club (Shufersal BE's code 1 is a doctors' club) are not offered.
+- A promotion from a file older than 36 h (`TRANSPARENCY_MAX_AGE_HOURS`), or outside its dates, is never applied. The store then
+  shows regular prices and says "מבצעים לא עדכניים".
+- Club codes are unrelated across chains: code 2 is a credit club at Shufersal and at Carrefour, but they are different clubs.
+
+The sections below describe PriceIL itself, which still has no club or promotion data.
 
 ## PriceIL (real prices)
 
@@ -74,10 +100,11 @@ Made-up data for development and tests, labelled as demo data in the UI ("מצב
   mode alike. A club promotion counts only when the store's chain has club data **and** the user is a member of that club. A chain
   without club data never has a price changed by a club, whatever the user ticked.
 - **Which chains have club data:** demo mode → the chains of the demo clubs. Real mode → the chains `data/clubs.json` marks
-  `has_club_data: true` *and* the source can supply club prices (`capabilities.clubs`); today none.
-- **If a source starts supplying club prices:** a member price for an item fits the existing engine as a club-only promotion on that
-  item (the `unit_price` rule: a fixed price per unit for members), so it goes through the same `applyClubPricing()`. It would be cached with the
-  other prices (a `club_price` column in `price_cache`, not created until a source supplies it).
+  `has_club_data: true` *and* whose transparency files are read (`TRANSPARENCY_CHAINS`) with a successful last run: Shufersal,
+  Rami Levy and Carrefour since v1.1.0.
+- **How file promotions enter the engine:** each PromoFull promotion becomes an engine promotion (`bundle`, `unit_price` or
+  `percent`), club-only when its club code is not 0, and goes through the same `applyClubPricing()`. They are stored per chain in
+  SQLite (`promotions`, linked to stores and barcodes) and read locally at compare time, never from the network.
 - **API:** `GET /v1/clubs` lists the clubs plus every chain with `clubData: true/false` and `demo`; every compare response carries
   `meta.clubs` (the same per chain, for the stores compared).
 - **UI:** the Location page shows a toggle only for clubs of chains with club data. In demo mode the other chains are listed, disabled,
