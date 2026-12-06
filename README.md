@@ -312,6 +312,8 @@ to**. Until then `bash scripts/ci-local.sh` runs the lint, typecheck, test, e2e 
 same commands, and prints a pass/fail summary (`bash scripts/ci-local.sh lint test` runs some of them). It skips what needs Docker:
 the Redis tests (run them with `REDIS_URL` set to a Redis of your own) and the docker job. For v1.0.0 (2026-12-06) every job
 passed: lint 12 s, typecheck 17 s, test 40 s, e2e 702 s, build 92 s.
+Locally the build job's smoke test listens on its own port (`CI_SMOKE_PORT`, default 4099), refuses a busy port and stops only the
+API it started, so an API you run by hand (for example on 4010) is never touched.
 
 ## Health and logs
 

@@ -90,11 +90,18 @@ describe('matchChain', () => {
 
 const dbPath = resolve(__dirname, '../../data/grocery.db');
 
-describe.skipIf(!existsSync(dbPath))('matchChain over grocery.db', () => {
+// describe.skipIf still runs the describe body while collecting, so the database is opened only when it exists
+const hasDb = existsSync(dbPath);
+function readDb() {
   const db = new Database(dbPath, { readonly: true, fileMustExist: true });
   const chains = db.prepare('SELECT id, name_he FROM chains').all() as Array<{ id: string; name_he: string }>;
   const stores = db.prepare('SELECT DISTINCT chain_id, name FROM stores').all() as Array<{ chain_id: string; name: string }>;
   db.close();
+  return { chains, stores };
+}
+
+describe.skipIf(!hasDb)('matchChain over grocery.db', () => {
+  const { chains, stores } = hasDb ? readDb() : { chains: [], stores: [] };
   const byId = new Map(chains.map((c) => [c.id, c]));
 
   it('the registry has exactly the chains of the database', () => {
