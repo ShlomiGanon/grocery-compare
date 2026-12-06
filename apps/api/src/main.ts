@@ -134,6 +134,7 @@ async function main() {
         env.PRICEIL_STORE_GEOCODE === 'off' ? null : new StoreLocator(handle.db, storeGeo.geocoder, { source: storeGeo.name, minIntervalMs: storeGeo.initialIntervalMs, log: app.log }),
         {
           intervalHours: env.STORE_SYNC_INTERVAL_HOURS,
+          enabled: env.STORE_SYNC_ENABLED,
           log: app.log,
           geocode: env.PRICEIL_STORE_GEOCODE,
           initialIntervalMs: storeGeo.initialIntervalMs,

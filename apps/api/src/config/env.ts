@@ -67,6 +67,8 @@ const EnvSchema = z.object({
   PRICEIL_STORE_GEOCODE: z.enum(['address', 'city', 'off']).default('address'),
   /** how often branches are re-synced from the provider (hours) */
   STORE_SYNC_INTERVAL_HOURS: z.coerce.number().default(24),
+  /** false: never ask the provider for its store list (no sync, no timer); the stores already in the database are served */
+  STORE_SYNC_ENABLED: bool.default('true'),
 
   /** nominatim | google */
   GEOCODER: z.enum(['nominatim', 'google']).default('nominatim'),
