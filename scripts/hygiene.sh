@@ -4,6 +4,8 @@
 #   bash scripts/hygiene.sh              # every local branch
 #   bash scripts/hygiene.sh main feature/x   # the given refs
 #   bash scripts/hygiene.sh --ci         # CI: the checked-out history only (needs a full-depth checkout)
+#   bash scripts/hygiene.sh --files README.md   # quick mode: forbidden-path and secret scan of the given files only
+#                                               # (scripts/setup-windows.bat uses it to prove the scan works)
 #
 # 1. no co-author / "generated with" trailer in any commit message
 # 2. no forbidden path tracked (secrets, databases, backups, logs, keys, agent configuration)
@@ -16,9 +18,35 @@ cd "$(git rev-parse --show-toplevel)"
 
 ci=0
 refs=()
+files=()
+mode=refs
 for a in "$@"; do
-  if [ "$a" = "--ci" ]; then ci=1; else refs+=("$a"); fi
+  if [ "$a" = "--ci" ]; then ci=1
+  elif [ "$a" = "--files" ]; then mode=files
+  elif [ $mode = files ]; then files+=("$a")
+  else refs+=("$a"); fi
 done
+
+# quick mode: only the given files, no history
+if [ $mode = files ]; then
+  [ ${#files[@]} -gt 0 ] || { echo "usage: bash scripts/hygiene.sh --files FILE..."; exit 2; }
+  fail=0
+  bad=$(printf '%s
+' "${files[@]}" | forbidden_paths)
+  if [ -z "$bad" ]; then printf '%-28s %s
+' "paths" "ok"; else printf '%-28s %s
+' "paths" "FAIL:"; echo "$bad" | sed 's/^/    /'; fail=1; fi
+  gl=$(find_gitleaks)
+  if [ -z "$gl" ]; then printf '%-28s %s
+' "secret scan" "FAIL: gitleaks not found; $GITLEAKS_HELP"; exit 1; fi
+  for f in "${files[@]}"; do
+    if out=$("$gl" dir --redact --no-banner -c .gitleaks.toml "$f" 2>&1); then printf '%-28s %s
+' "secret scan ($f)" "ok"
+    else printf '%-28s %s
+' "secret scan ($f)" "FAIL (values redacted):"; echo "$out" | sed 's/^/    /'; fail=1; fi
+  done
+  exit $fail
+fi
 if [ $ci -eq 1 ]; then refs=(HEAD); fi
 if [ ${#refs[@]} -eq 0 ]; then mapfile -t refs < <(git for-each-ref --format='%(refname:short)' refs/heads); fi
 

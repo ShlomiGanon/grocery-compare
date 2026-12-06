@@ -4,19 +4,19 @@ The repository is the whole hand-over: a new machine is built from a clone alone
 old machine except `.env` values typed in by hand. Windows is the tested platform (the project grew up on Windows 11); macOS and
 Linux work with the same commands minus the `.bat` files.
 
-## 1. Requirements
+## 1. Install Git
 
-| Tool | Version | Why |
-|---|---|---|
-| Git for Windows | any recent | git, and **Git Bash**, which runs the hooks and the `scripts/*.sh` files |
-| Node.js | 20 or newer | API, web, tests |
-| pnpm | 9 or newer (the repository pins 12.18.0 in `package.json`; `corepack enable` picks it up) | the only package manager used here |
-| gitleaks | 8.30 or newer, on `PATH` | the secret scan in the pre-commit hook and in `scripts/hygiene.sh` ([CONTRIBUTING.md](CONTRIBUTING.md#sensitive-data)) |
-| Free memory | about 3 GB for the end-to-end tests | [STATUS.md](STATUS.md#memory-ram-needs) |
+Install **Git for Windows** from <https://git-scm.com/download/win> (it brings Git Bash, which runs the hooks and the
+`scripts/*.sh` files), then set your identity once:
 
-Optional: Docker (the Redis tests and the docker CI job), a phone with Expo Go (Phase 12; no emulator needed).
+```bat
+git config --global user.name "YOUR NAME"
+git config --global user.email "YOUR E-MAIL"
+```
 
-## 2. Clone and set up
+Git and the coding agent are the only things you install yourself; the setup script installs or checks everything else.
+
+## 2. Clone and run the setup script
 
 ```bat
 git clone https://github.com/ShlomiGanon/grocery-compare.git grocery-compare
@@ -24,29 +24,50 @@ cd grocery-compare
 scripts\setup-windows.bat
 ```
 
-`scripts\setup-windows.bat` checks the tools, runs `pnpm install --frozen-lockfile`, turns on the git hooks
-(`git config core.hooksPath scripts/git-hooks`), creates `.env` from `.env.example` when it is missing, creates the demo database
-(`pnpm db:setup`), installs Playwright's Chromium for the end-to-end tests and says whether gitleaks is on `PATH`. It changes nothing
-that already exists, so it is safe to run again.
+The script is a **dependency test list**: every item is checked against the real machine, acted on only when the check fails,
+and checked again (PASS / FAIL). It keeps no state file, so running it again changes nothing that is already in place.
 
-On macOS or Linux, the same steps by hand:
+| # | Item | Kind | When the check fails |
+|---|---|---|---|
+| 1 | Git | required | only reports: Git is installed by you |
+| 2 | Git identity (global name and e-mail; values not shown) | required | only reports: never set by the script |
+| 3 | Node.js LTS with npm (20 or newer) | required | `winget install OpenJS.NodeJS.LTS` |
+| 4 | pnpm at the version pinned in `package.json` | required | `corepack enable`, else `npm install -g pnpm@<pin>` |
+| 5 | gitleaks | required | `winget install Gitleaks.Gitleaks`, else the pinned v8.30.1 zip (sha256 checked) into `%LOCALAPPDATA%\gitleaks`, added to the user PATH |
+| 6 | `.env` | required | copied from `.env.example` only if absent, never overwritten; lists the keys left empty (demo mode needs none) |
+| 7 | Project packages | required | `pnpm install --frozen-lockfile` |
+| 8 | better-sqlite3 native binary loads | required | `pnpm --filter @grocery/api rebuild better-sqlite3`; if that fails, optional item 12 |
+| 9 | Playwright Chromium for the e2e tests | required | `pnpm --filter @grocery/e2e exec playwright install chromium` |
+| 10 | Commit hooks and the secret scan | required | `bash scripts/install-hooks.sh`; passes when `core.hooksPath` is `scripts/git-hooks` and `bash scripts/hygiene.sh --files README.md` passes |
+| 11 | Demo database (path from `.env`) | required | `pnpm db:setup` with `PRICE_PROVIDER=mock`; a database with real data, or a `.env` set to real prices, passes as "left alone" |
+| 12 | Visual Studio C++ build tools + Windows 11 SDK | optional | only for item 8 when no prebuilt binary exists |
+| 13 | Docker Desktop | optional | only for the docker CI job and `docker compose` |
+| 14 | Production build + API smoke check | optional | `pnpm -r build`, then the API on `:memory:` on a free port (never 4010) must answer `/v1/health` |
 
-```bash
-pnpm install --frozen-lockfile
-bash scripts/install-hooks.sh
-cp .env.example .env
-pnpm db:setup
-pnpm --filter @grocery/e2e install:browsers
-```
+The order of a run:
+1. the start-up test list (nothing installed yet);
+2. the branch step: `git fetch --prune`, a numbered list of branches, Enter keeps the current one; a tree with uncommitted changes
+   refuses a switch, and the branch is fast-forwarded with `git pull --ff-only`;
+3. the automatic run of the chosen branch's own copy of the script: the missing required items in list order, then a choice of
+   optional items;
+4. the final test list and a **SUMMARY**, ending with "for you to do by hand";
+5. a menu: **L** list again, **R** re-run the checks and the required installs, **O** optional items, **S** summary and exit.
 
-Check the git identity before the first commit: `git config user.name` and `git config user.email` must be the owner's
-([CONTRIBUTING.md](CONTRIBUTING.md#commits)).
+The script runs from a copy in `%TEMP%`, so a branch switch cannot change the file being run. `scripts\setup-windows.bat --auto`
+skips the list and the branch step; `--dry-run` prints every check and the action it would take, and executes nothing. The exit
+code is 1 when a required item fails.
 
-## 3. gitleaks
+## 3. Follow the summary
 
-Download the binary for your system from <https://github.com/gitleaks/gitleaks/releases> (CI pins v8.30.1 and checks its sha256),
-put it on `PATH` (or set `GITLEAKS=C:/path/to/gitleaks.exe`), and check with `gitleaks version`. Without it the pre-commit hook
-falls back to a basic pattern scan and warns, and `bash scripts/hygiene.sh` fails.
+The summary lists what is left for you:
+- the git identity, if it is missing;
+- the `.env` keys left empty, if you need them (section 4);
+- the GitHub sign-in that opens on the first push or fetch;
+- the coding agent: set it up once per [AGENT_SETUP.md](AGENT_SETUP.md), then start it in the repository folder with
+  `claude` and the prompt "Read AGENTS.md and continue."
+
+Free memory: about 3 GB for the end-to-end tests ([STATUS.md](STATUS.md#memory-ram-needs)). Optional: a phone with Expo Go
+(Phase 12; no emulator needed).
 
 ## 4. `.env`
 
@@ -75,6 +96,24 @@ Check that everything works: `bash scripts/ci-local.sh lint typecheck test` (the
 
 Agents start from [AGENTS.md](../AGENTS.md). One-time setup of Claude Code (CLI, local settings, the Apple design plugin, the
 first message): [AGENT_SETUP.md](AGENT_SETUP.md).
+
+## Manual setup (fallback)
+
+If the script cannot run (another OS, no winget, a locked-down machine), the same steps by hand:
+
+```bash
+# Node.js 20+ from nodejs.org, then pnpm at the pinned version:
+corepack enable            # or: npm install -g pnpm@12.18.0
+# gitleaks 8.30+ from https://github.com/gitleaks/gitleaks/releases, on PATH (or GITLEAKS=/path/to/gitleaks)
+pnpm install --frozen-lockfile
+bash scripts/install-hooks.sh
+cp .env.example .env
+pnpm db:setup
+pnpm --filter @grocery/e2e exec playwright install chromium
+bash scripts/hygiene.sh --files README.md   # proves the hook's secret scan works
+```
+
+Without gitleaks the pre-commit hook falls back to a basic pattern scan and warns, and `bash scripts/hygiene.sh` fails.
 
 ## What is not in the repository
 

@@ -76,9 +76,9 @@ If the run has not happened yet (before 06:30 or still running), wait and check 
 | Command | What | Memory |
 |---|---|---|
 | `bash scripts/ci-local.sh [jobs]` | lint, typecheck, test, e2e, build as in CI (about 17 min for all) | 2–2.5 GB peak with e2e |
-| `bash scripts/hygiene.sh [refs]` | trailers, forbidden paths, gitleaks over history, LF ([CONTRIBUTING.md](CONTRIBUTING.md#sensitive-data)) | small |
+| `bash scripts/hygiene.sh [refs]` / `--files FILE...` | trailers, forbidden paths, gitleaks over history, LF ([CONTRIBUTING.md](CONTRIBUTING.md#sensitive-data)) | small |
 | `bash scripts/install-hooks.sh` | turns on the tracked git hooks | — |
-| `scripts\setup-windows.bat` | first-time setup of a clone | `pnpm install` about 1 GB |
+| `scripts\setup-windows.bat [--auto] [--dry-run]` | the dependency test list: check, act only on a failed check, verify, for 14 items ([SETUP.md](SETUP.md)) | `pnpm install` about 1 GB; optional build about 2 GB |
 | `pnpm db:setup` / `pnpm db:backup` | create and migrate (and seed in demo mode) / back up the database now | small |
 | `pnpm measure` | time to first result on a throw-away demo API (`--real` against a running real API) | 1–1.5 GB |
 | `pnpm --filter @grocery/api openapi` | regenerate `docs/openapi.json` | small |
