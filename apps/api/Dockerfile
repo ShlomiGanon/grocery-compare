@@ -1,7 +1,8 @@
 # Build context must be the monorepo root (see docker-compose.yml).
 # Stage 1: compile the API (+ packages/shared) to plain JavaScript with tsup.
 FROM node:20-alpine AS build
-RUN npm i -g pnpm
+# better-sqlite3 has no prebuilt binary for Alpine (musl) on every Node release: pnpm install may compile it
+RUN apk add --no-cache python3 make g++ && npm i -g pnpm
 WORKDIR /repo
 COPY . .
 RUN pnpm install --frozen-lockfile --filter @grocery/api...
