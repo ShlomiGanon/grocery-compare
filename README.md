@@ -14,7 +14,10 @@ Screenshots of every page before the improvements: [docs/screenshots/v0](docs/sc
 
 ## Status
 
-Current version: **v1.0.0 (Phase 9)**: the release. Pages that show a saved result no longer wait for the response validator, and
+Current version: **v1.0.1**: v1.0.0 plus a database guard (demo mode refuses a database with real data), a daily database backup
+and measurement scripts that start their own throw-away API ("Database backups", "Demo data never overwrites real data").
+
+v1.0.0 (Phase 9) was the release. Pages that show a saved result no longer wait for the response validator, and
 the results open with one React render instead of two and load the map after the list; `/v1/health` reports the database, the price source's rate limit and queue, cache
 freshness and the last refresh, and every request is logged with its duration and error code; every endpoint has an integration
 test tied to [docs/API.md](docs/API.md); CI is split into lint, typecheck, tests, end-to-end with axe, build and Docker jobs, run locally
@@ -111,6 +114,30 @@ order and each in a transaction, whenever the API starts (and with `pnpm db:setu
 `007_price_cache.sql` (Phase 2) adds `price_cache` (key `(store_id, product_id)`, indexes on `fetched_at` and `product_id`),
 `fetch_jobs` (key `(store_id, basket_hash)`, index on `(status, next_run_at, priority)`) and `compare_log` (index on `compared_at`).
 Nothing else changes; an existing database upgrades on the next start and the cache fills from there.
+
+### Database backups
+
+The API copies its database file once a day into `apps/api/data/backups/` (git-ignored, like the rest of `apps/api/data/`), as
+`grocery-YYYYMMDD-HHMMSS.db`, and keeps the newest 7. It checks every hour whether the newest backup is older than 24 hours, so an
+API that was stopped or a machine that slept catches up on the next start. The copy is SQLite's online backup: consistent, taken
+while the API keeps running. Nothing is backed up for `DATABASE_PATH=:memory:`. Settings: `DB_BACKUP_ENABLED`,
+`DB_BACKUP_INTERVAL_HOURS`, `DB_BACKUP_KEEP`.
+
+```bash
+pnpm db:backup       # one backup now (also while the API runs), then the oldest beyond DB_BACKUP_KEEP are deleted
+```
+
+To restore one: stop the API, delete `grocery.db`, `grocery.db-wal` and `grocery.db-shm` in `apps/api/data`, copy the backup there
+as `grocery.db`, and start the API again.
+
+### Demo data never overwrites real data
+
+The demo data source (`PRICE_PROVIDER=mock`) syncs its own 55 stores into the database it opens and removes every other store. So
+the API **refuses to start in demo mode on a database that holds real price-source data**: stores outside the demo set, the store-sync
+markers of a real source, or cached real prices. It exits with a message that says what it found and what to do: use
+`DATABASE_PATH=:memory:` (or another file) for demo runs, or set `DEMO_ALLOW_REAL_DB=1` to replace the real data on purpose. A
+database that only ever held demo data starts as before. The e2e suite, the measurement scripts and `scripts/ci-local.sh` all start
+their API with `DATABASE_PATH=:memory:`.
 
 ## Running locally
 
@@ -216,7 +243,9 @@ missing from [docs/API.md](docs/API.md) or the OpenAPI document. The end-to-end 
 results: `onboarding-account.spec.ts`, `accessibility.spec.ts` keyboard-only; returning user → results with no tap:
 `onboarding-account.spec.ts`, and `scripts/taps.spec.ts` counts the taps).
 
-Browser checks (not part of `pnpm test`; they need a demo API and a web build running, as for the measure script):
+Browser checks (not part of `pnpm test`; they need a web build running, as for the measure script). Each starts its own demo API
+on port 4000 with `DATABASE_PATH=:memory:` and stops it at the end; `--api <url>` uses an API that is already running there instead
+(a taken port 4000 without `--api` is an error, never silently reused):
 
 ```bash
 node apps/e2e/scripts/axe.mjs --web <web url>       # axe-core on every page, light and dark, sheets open
@@ -250,7 +279,9 @@ cd apps/e2e && npx playwright test tests/flow.spec.ts --workers=1     # then res
 | "טוענים נתוני חנויות…" for a long time | Normal on the first start with real prices (see "Data source and limits"). `http://localhost:4000/v1/status` shows the progress. |
 | "אין נתוני דמו באזור שבחרתם" | Demo mode only has stores in a few cities (Tel Aviv area, Petah Tikva, Jerusalem, Haifa and a few more). Pick one of them or switch to real prices. |
 | A comparison is very slow or fails with real prices | The free PriceIL limit was reached; wait a minute and try again, or add a `PRICEIL_API_KEY`. |
-| Start over with an empty database | Stop the app, delete the folder `apps/api/data`, then run `pnpm db:setup` (or `run.bat`, which recreates it). With real prices the stores are downloaded and located again. |
+| Start over with an empty database | Stop the app, delete the folder `apps/api/data`, then run `pnpm db:setup` (or `run.bat`, which recreates it). With real prices the stores are downloaded and located again. Deleting the folder also deletes `backups/`: copy it elsewhere first if you may want it. |
+| The API exits with "Refusing to start the demo data source (PRICE_PROVIDER=mock)…" | Demo mode was pointed at a database with real data. Use `DATABASE_PATH=:memory:` for a demo run, or switch `PRICE_PROVIDER` back to `priceil`; set `DEMO_ALLOW_REAL_DB=1` only to replace the real stores with the demo set on purpose ("Demo data never overwrites real data"). |
+| The database was damaged or overwritten | Restore the newest copy from `apps/api/data/backups/` ("Database backups"). |
 | Requests to PriceIL wait 15 s before timing out | An `.env` created before v0.1.0 still has `PRICEIL_TIMEOUT_MS=15000`; `run.bat` never rewrites an existing `.env`. Set it to `8000` (the current default). |
 | A store is shown in the wrong place | Fix it by hand: `pnpm --filter @grocery/api store-override set <storeId> <lat> <lng>` (see docs/TECHNICAL.md, "Store locations"). |
 
@@ -271,7 +302,7 @@ docs/screenshots  screenshots of every page, one folder per version (v0 = the fi
 
 `.github/workflows/ci.yml` has six jobs: **lint** (jsx-a11y strict, react-hooks), **typecheck**, **test** (`pnpm test`, then the
 Redis cache tests against a Redis service), **e2e** (`pnpm e2e` on demo data, including axe on every route and sheet state),
-**build** (`pnpm build`, then the production API bundle boots with plain `node` and answers `/v1/health`) and **docker** (both images
+**build** (`pnpm build`, then the production API bundle boots with plain `node` on `DATABASE_PATH=:memory:` and answers `/v1/health`) and **docker** (both images
 build, the API container is healthy and keeps its data across a restart, `docker compose config` is valid).
 
 The repository has no GitHub remote yet (a decision of Phase 0), so **hosted CI starts when a GitHub remote is created and pushed
@@ -289,7 +320,7 @@ passed: lint 12 s, typecheck 17 s, test 40 s, e2e 702 s, build 92 s.
 - `GET /v1/status`: store sync and background geocoding progress (the first start with real prices).
 - Logs: one line per request, `GET /v1/products/search 200 12ms` (and the error code for an error, e.g.
   `POST /v1/baskets/compare 400 3ms VALIDATION_ERROR`); JSON in production, one readable line in development, in English, with no
-  query strings and no Hebrew (free text only as its length and a hash). `run.bat` also writes them to `logspi.log`.
+  query strings and no Hebrew (free text only as its length and a hash). `run.bat` also writes them to `logs\api.log`.
 - Neither endpoint ever shows a secret (API key, JWT secret, Redis password, URLs, file paths); a test checks it.
 
 ## Environment variables
@@ -303,6 +334,8 @@ The most important ones:
 | `PORT` / `WEB_PORT` | Ports of the API and the website. If you change `PORT`, also change `NEXT_PUBLIC_API_URL` (`run.bat` does this for you). | `4000` / `3000` |
 | `NEXT_PUBLIC_API_URL` | API address used by the browser (inlined at build time). Read from the environment, else from this root `.env` (also by a plain `pnpm dev:web` / `pnpm build`) | `http://localhost:4000` |
 | `DATABASE_PATH` | SQLite file, relative to `apps/api` (`:memory:` for a throw-away run) | `./data/grocery.db` |
+| `DEMO_ALLOW_REAL_DB` | `1` lets demo mode replace a database's real stores with the demo set; otherwise it refuses to start on one | `0` |
+| `DB_BACKUP_ENABLED` / `DB_BACKUP_INTERVAL_HOURS` / `DB_BACKUP_KEEP` | Daily database backup into `apps/api/data/backups/`, newest kept | `true` / `24` / `7` |
 | `JWT_SECRET` | Token signing secret. **Change it** before putting the app anywhere public | long random string |
 | `CORS_ORIGINS` | Allowed web origins | `http://localhost:3000` |
 | `PRICEIL_API_KEY` | Optional PriceIL key: 500 instead of 20 requests/minute | empty |
@@ -361,9 +394,10 @@ production web build and an API started with `COMPARE_RATE_LIMIT_MAX=1000 RATE_L
 Real-data first comparisons are limited to 3 areas and UI comparisons to 2 runs (free PriceIL plan, 20 requests/minute), so their p95
 is indicative only. Map tiles are not timed. The v0.1.0 column was dropped from this table; it is in the git history of this file.
 
-Command: `pnpm measure -- --demo --api <api url> --web <web url>` (or `--real`). Start the demo API with `DATABASE_PATH=:memory:`
-(as the e2e config does): with the default path, a `PRICE_PROVIDER=mock` API replaces the stores and products in
-`apps/api/data/grocery.db` with the demo set.
+Command: `pnpm measure -- --demo --web <web url>` starts its own demo API on port 4000 with `DATABASE_PATH=:memory:` (from v1.0.1;
+`--api <url>` measures an API that is already running instead). `--real` needs an API on the real database at `--api` (default
+`http://localhost:4000`). Before v1.0.1 a demo API started by hand on the default database path replaced the real stores with the
+demo set; it now refuses to start ("Demo data never overwrites real data").
 
 ### v1.0.0 (Phase 9): page-load regression, render cost, final measurement
 
@@ -788,3 +822,4 @@ Errors use `{ "error": { "code", "message" } }` with a stable code; the list and
 | 2026-12-02 | 8 | feature/08-accessibility | v0.8.0 | Accessibility beyond axe. Touch targets hit-tested on every screen and sheet state at 390 px: 0 below 44 px (checkbox rows edge to edge, 44 px map zoom, pins drawn not tapped, attribution link in a 44 px row). Prices via `Intl.NumberFormat('he-IL')` and read as "שקלים"; results as lists with a heading per store in screen order; map `aria-hidden` with no tab stops and a text summary; attribution 16.8:1; sheets trap focus and return it; one polite live region for the auto-refresh; focus kept after onboarding; skip link to the results; segmented control with arrow keys and a 3:1 edge; text fields with a 3:1 edge; names carry the product/store; the nav wraps at 200 % text. axe 0 on 22 scans; jsx-a11y (strict) in CI; `tests/accessibility.spec.ts` (axe per state, targets, rings, sheets, live region, colour, 200 %/320 px, keyboard-only journey). NVDA pass not run (blocked on this machine; checklist in docs/ACCESSIBILITY.md) |
 | 2026-12-02 | 6 | feature/06-visual-identity | v0.6.0 | Chain registry data/chains.json (37 chains by id; names, aliases, major flag, two brand colours per chain, all pairs ≥ 4.5:1) and matchChain(), tested over every chain and store name in grocery.db. docs/BRAND_ASSETS.md: official logo sources and terms of the major chains; none grants permission, so no logo is used (generic cart icon; backlog). Every screen restyled per docs/DESIGN_BRIEF.md in light and dark: large-title navigation bar, grouped inset lists, segmented control, location and clubs bottom sheets, pill buttons, store rows with the chain's two-colour stripe and tint, "הכי זול" as text with a check icon, hollow grey map pins for partial stores. CSS-first motion (no animation library) with reduced-motion fallbacks. axe 0 violations on every page (v0.5.0: 1–2 on /results); 60 fps when scrolling, re-ranking smoother than v0.5.0 but below 60 fps on a 4× throttled phone; page loads within noise except the /location LCP (+32 ms, a later LCP element; content on screen sooner). First-load JS +10 kB on /results |
 | 2026-12-02 – 2026-12-06 | 9 | feature/09-release | v1.0.0 | Release. Page-load regression traced to hydration waiting for the response validator (Zod chunk + full re-check of the saved result): a saved result whose fingerprint matches is shown at once, anything else checked as before; under CPU load results p50 −20 to −44 ms, store detail −24 to −80 ms (two alternating runs); idle, `measure.mjs` store detail p50 148 → 120 ms, results level. Results open with one render instead of two; the map starts after the list's entrance; frame rate unchanged on an idle machine (3 alternating rounds; the gain of one loaded round did not hold up); list windowing tried and dropped. `/v1/health` with database, rate limit, queue, cache freshness, last refresh (503 on a database failure); error codes in the request log; no secrets (tested). An integration test per endpoint tied to docs/API.md and the OpenAPI document; club pricing and job-queue tests. `pnpm test` without Playwright, `pnpm e2e` for the browser suite; CI split into six jobs; `scripts/ci-local.sh`. docs/ARCHITECTURE.md, docs/API.md, CHANGELOG.md; backlog cleaned up. `pnpm test` 458 passed; `pnpm e2e` 80 passed (1 opt-in live test skipped); `scripts/ci-local.sh` all five jobs passed. `--real` not run: PriceIL `GET /stores` answered 500 on 2026-12-06 |
+| 2026-12-06 | 9 (fix) | fix/db-guard | v1.0.1 | Database guard after the v1.0.0 measurement incident (a hand-started demo API on the default path replaced the 1968 real stores with the 55 demo stores; restored from a copy). The API refuses to start in demo mode on a database with real price-source data (stores outside the demo set, real store-sync markers, cached prices) unless `DEMO_ALLOW_REAL_DB=1`; the message says what to do; tested, including the API process itself. Daily backup into `apps/api/data/backups/` (newest 7), `pnpm db:backup`. Measurement and browser-check scripts start their own demo API on `DATABASE_PATH=:memory:` unless `--api` is given; CI boots the production API on `:memory:`. Backlog: `measure.mjs --real` for v1.0.0 when PriceIL's store list is back |
