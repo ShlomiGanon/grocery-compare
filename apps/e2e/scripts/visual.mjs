@@ -5,14 +5,17 @@
  *
  *   node apps/e2e/scripts/visual.mjs [--web http://localhost:3000] [--out docs/screenshots/v0.6]
  *
- * Needs a running API (PRICE_PROVIDER=mock) and web build, as for measure.mjs. Animations are turned off (reduced motion) so every
+ * Starts its own demo API on a throw-away database (DATABASE_PATH=:memory:) unless --api URL is given (demo-api.mjs);
+ * needs a web build, as for measure.mjs. Animations are turned off (reduced motion) so every
  * capture shows the settled state.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { demoApi } from './demo-api.mjs';
 import { arg, buildState, launch, newContext } from './ui-setup.mjs';
 
 const WEB = arg('web', 'http://localhost:3000').replace(/\/$/, '');
+await demoApi({ web: WEB });
 const OUT = arg('out', 'docs/screenshots/v0.6');
 mkdirSync(OUT, { recursive: true });
 

@@ -7,14 +7,17 @@
  *
  *   node apps/e2e/scripts/targets.mjs [--web http://localhost:3000] [--json out.json]
  *
- * Needs a running API (PRICE_PROVIDER=mock) and web server, as for axe.mjs. Exits 1 when a target falls short.
+ * Starts its own demo API on a throw-away database (DATABASE_PATH=:memory:) unless --api URL is given (demo-api.mjs);
+ * needs a web server, as for axe.mjs. Exits 1 when a target falls short.
  */
 import { writeFileSync } from 'node:fs';
+import { demoApi } from './demo-api.mjs';
 import { arg, buildState, launch, newContext } from './ui-setup.mjs';
 import { STATES, openState } from './states.mjs';
 import { targetAudit as audit } from './a11y-audit.mjs';
 
 const WEB = arg('web', 'http://localhost:3000').replace(/\/$/, '');
+await demoApi({ web: WEB });
 const JSON_OUT = arg('json', null);
 const SIZE = 44;
 

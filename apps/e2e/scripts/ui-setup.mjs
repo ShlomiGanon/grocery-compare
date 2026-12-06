@@ -1,7 +1,7 @@
 /**
  * Shared setup for the browser scripts (axe.mjs, visual.mjs): a mobile or desktop context on demo data with a three-item basket,
- * the GPS location set to Tel Aviv and one comparison on screen. The scripts do not start servers: run an API with
- * PRICE_PROVIDER=mock and a web build whose NEXT_PUBLIC_API_URL points at it.
+ * the GPS location set to Tel Aviv and one comparison on screen. Each script starts its own demo API on a
+ * throw-away database unless --api is given (demo-api.mjs); run a web build whose NEXT_PUBLIC_API_URL points at it (port 4000).
  */
 import { chromium } from '@playwright/test';
 

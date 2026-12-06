@@ -13,6 +13,7 @@
     "lint": "pnpm --filter @grocery/web lint",
     "build": "pnpm -r build",
     "db:setup": "pnpm --filter @grocery/api db:setup",
+    "db:backup": "pnpm --filter @grocery/api db:backup",
     "measure": "pnpm --filter @grocery/e2e measure"
   },
   "engines": {

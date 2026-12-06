@@ -96,3 +96,11 @@ web app writes preferences 800 ms after the last change.
 - `GET /v1/health`: database round trip, store data, the price source's rate limit and queue, price-cache freshness and the last
   refresh plan; 503 only when the database does not answer. `GET /v1/status`: store sync and geocoding progress. Neither shows a
   secret (tested).
+
+### Data safety
+
+- Demo mode (`PRICE_PROVIDER=mock`) checks the database before its store sync, which removes every store outside the demo set: on a
+  database with real price-source data (other stores, a real source's store-sync markers, cached prices) it refuses to start unless
+  `DEMO_ALLOW_REAL_DB=1` (`src/db/demo-guard.ts`). The e2e suite, the measurement scripts and CI use `DATABASE_PATH=:memory:`.
+- `BackupScheduler` (`src/db/backup.ts`, on the API's own timer like the store sync and the refresh) copies a file database into
+  `<database folder>/backups/` once a day with SQLite's online backup and keeps the newest 7; `pnpm db:backup` takes one at once.

@@ -26,5 +26,13 @@ export function openDatabase(path: string): DbHandle {
   raw.pragma('busy_timeout = 5000');
   raw.pragma('synchronous = NORMAL'); // safe with WAL
   const db = new Kysely<DB>({ dialect: new SqliteDialect({ database: raw }) });
-  return { db, raw, close: () => db.destroy() };
+  return {
+    db,
+    raw,
+    // Kysely closes the connection only if it ever used it; a handle used only through `raw` would stay open (and locked on Windows)
+    close: async () => {
+      await db.destroy();
+      if (raw.open) raw.close();
+    },
+  };
 }

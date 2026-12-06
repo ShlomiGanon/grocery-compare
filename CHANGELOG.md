@@ -3,6 +3,19 @@
 What changed in each release, newest first. One release per phase of the improvement plan; the measurements behind each line are
 in the README (Performance, Journeys, Accessibility) and the git history.
 
+## 1.0.1 — 2026-12-06 (database guard)
+
+- Demo mode never overwrites real data. The API refuses to start with `PRICE_PROVIDER=mock` on a database that holds real
+  price-source data (stores outside the demo set, a real source's store-sync markers or cached prices) and says what to do:
+  `DATABASE_PATH=:memory:` for demo runs, or `DEMO_ALLOW_REAL_DB=1` to replace the real data on purpose. During the v1.0.0
+  measurements a demo API started by hand on the default path had replaced the 1968 real stores with the 55 demo stores; the
+  database was restored from an earlier copy.
+- A daily backup of `apps/api/data/grocery.db` into `apps/api/data/backups/` (newest 7 kept), on the API's own timer, and
+  `pnpm db:backup` for one now.
+- The measurement and browser-check scripts (`measure.mjs --demo`, `fps.mjs`, `axe.mjs`, `visual.mjs`, `targets.mjs`, `sr-tree.mjs`)
+  start their own demo API on `DATABASE_PATH=:memory:` unless `--api` is given; `scripts/ci-local.sh` and CI boot the production API
+  on `:memory:` too.
+
 ## 1.0.0 — 2026-12-06 (Phase 9: release)
 
 - Faster page loads. The results and store pages no longer wait for the response validator: a saved result that is byte for byte

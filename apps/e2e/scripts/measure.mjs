@@ -5,10 +5,12 @@
  *   node apps/e2e/scripts/measure.mjs --demo [--api http://localhost:4000] [--web http://localhost:3000] [--runs 10] [--json out.json]
  *   node apps/e2e/scripts/measure.mjs --real [...]
  *
- * It does not start servers. Run an API (PRICE_PROVIDER=mock for --demo, priceil for --real) and a web build whose
+ * --demo starts its own API on demo data with a throw-away database (DATABASE_PATH=:memory:, raised rate limits) on port 4000 and
+ * stops it at the end (demo-api.mjs); --api URL uses an API already running there instead. --real does not start one: run an API
+ * with PRICE_PROVIDER=priceil (the real database) at --api (default http://localhost:4000). Either way, run a web build whose
  * NEXT_PUBLIC_API_URL points at that same API. Prefer a production web build (`next build && next start`): a dev server
  * compiles pages on first visit and inflates the page-load numbers. The script runs more comparisons per minute than the
- * default COMPARE_RATE_LIMIT_MAX (30) allows, so start the measured API with e.g. COMPARE_RATE_LIMIT_MAX=1000 RATE_LIMIT_MAX=1000.
+ * default COMPARE_RATE_LIMIT_MAX (30) allows: an API you start yourself needs e.g. COMPARE_RATE_LIMIT_MAX=1000 RATE_LIMIT_MAX=1000.
  * Root shortcut: pnpm measure -- --demo
  *
  * --real: every uncached comparison costs about 10 of the 20 requests PriceIL allows per minute on the free plan, so first comparisons
@@ -25,6 +27,7 @@
  */
 import { chromium } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
+import { demoApi } from './demo-api.mjs';
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(`--${n}`);
@@ -37,8 +40,9 @@ if (!MODE) {
   console.error('usage: measure.mjs --demo|--real [--api URL] [--web URL] [--runs N] [--json FILE]');
   process.exit(2);
 }
-const API = opt('api', 'http://localhost:4000').replace(/\/$/, '');
 const WEB = opt('web', 'http://localhost:3000').replace(/\/$/, '');
+// --demo: its own API on a throw-away database unless --api is given; --real: the API at --api (default :4000) with the real database
+const { url: API } = await demoApi({ web: WEB, start: MODE === 'demo' });
 const RUNS = Number(opt('runs', MODE === 'real' ? 5 : 10));
 const UNCACHED_RUNS = MODE === 'real' ? 3 : Math.min(RUNS, 8);
 const UI_COMPARE_RUNS = MODE === 'real' ? 2 : RUNS;

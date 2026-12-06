@@ -7,11 +7,14 @@
  *
  *   node apps/e2e/scripts/sr-tree.mjs [--web http://localhost:3000] > transcript.md
  *
- * Needs a running API (PRICE_PROVIDER=mock) and web server, as for axe.mjs.
+ * Starts its own demo API on a throw-away database (DATABASE_PATH=:memory:) unless --api URL is given (demo-api.mjs);
+ * needs a web server, as for axe.mjs.
  */
+import { demoApi } from './demo-api.mjs';
 import { arg, launch, newContext } from './ui-setup.mjs';
 
 const WEB = arg('web', 'http://localhost:3000').replace(/\/$/, '');
+await demoApi({ web: WEB });
 const browser = await launch();
 const ctx = await newContext(browser, { size: 'mobile', reducedMotion: 'reduce' });
 await ctx.route('**/v1/geocode**', (r) => r.fulfill({ json: { items: [{ label: 'דיזנגוף 50, תל אביב', location: { lat: 32.0809, lng: 34.7806 } }] } }));

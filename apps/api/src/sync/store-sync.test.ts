@@ -339,7 +339,7 @@ describe('streetForGeocoding / addressQuery (what is sent to the geocoder)', () 
 describe('switching provider (mock <-> PriceIL) on the same database', () => {
   const list = () => [store('1', 'הרצל 1', 'פתח תקוה'), store('2', 'ויצמן 3', 'פתח תקוה')];
   const table: Parameters<typeof fakeGeocoder>[0] = [['פתח תקוה', PT], ['הרצל 1, פתח תקוה', at(PT, 1)], ['ויצמן 3, פתח תקוה', at(PT, 2)]];
-  it('using the mock provider replaces the stores and forgets the PriceIL sync markers, so PriceIL re-syncs instead of trusting an emptied table', async () => {
+  it('the mock provider refuses the synced database unless allowed; allowed, it replaces the stores and forgets the sync markers, so PriceIL re-syncs instead of trusting an emptied table', async () => {
     const { bootstrapData } = await import('../bootstrap');
     const { MockPriceProvider } = await import('../providers/mock/mock-provider');
     const t = setup(table, list);
@@ -347,7 +347,9 @@ describe('switching provider (mock <-> PriceIL) on the same database', () => {
     expect(await t.sync.isDue()).toBe(false); // synced, stores present
     expect(await t.stores.getState('stores_synced_at:fake')).toBeTruthy();
     // the same database is then used with the mock provider (what happened with run.bat and PRICE_PROVIDER switched)
-    await bootstrapData(t.h, new MockPriceProvider(), () => {});
+    await expect(bootstrapData(t.h, new MockPriceProvider(), () => {})).rejects.toThrow(/DEMO_ALLOW_REAL_DB=1/);
+    expect(await t.stores.getState('stores_synced_at:fake')).toBeTruthy(); // refused: nothing changed
+    await bootstrapData(t.h, new MockPriceProvider(), () => {}, { allowRealDb: true }); // DEMO_ALLOW_REAL_DB=1
     expect(await t.stores.count()).toBe(55); // only the mock stores remain
     expect(await t.stores.getState('stores_synced_at:fake')).toBeNull();
     expect(await t.sync.isDue()).toBe(true); // switching back to the PriceIL provider re-syncs

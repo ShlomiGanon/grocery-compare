@@ -13,6 +13,7 @@
     "openapi": "tsx scripts/export-openapi.ts",
     "test:integration": "vitest run src/integration-services",
     "db:setup": "tsx scripts/setup-db.ts",
+    "db:backup": "tsx scripts/backup-db.ts",
     "store-override": "tsx scripts/store-override.ts",
     "audit:positions": "tsx scripts/audit-positions.ts"
   },
