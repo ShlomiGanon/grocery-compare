@@ -116,6 +116,19 @@ const EnvSchema = z.object({
   POPULAR_BASKETS_FILE: z.string().default('../../data/popular-baskets.json'),
   /** per chain of the real source: does it supply club prices (docs/CLUBS_DATA.md); relative to the API's working directory */
   CLUBS_FILE: z.string().default('../../data/clubs.json'),
+  // promotions and club prices from the chains' price-transparency files (Phase 10, docs/TRANSPARENCY_NOTES.md); PriceIL basket mode only
+  /** fetch the chains' PromoFull files once a day and apply their promotions on top of PriceIL's regular prices */
+  TRANSPARENCY_ENABLED: bool.default('true'),
+  /** chains to fetch: shufersal, rami_levy, carrefour, victory (comma-separated) */
+  TRANSPARENCY_CHAINS: z.string().default('shufersal,rami_levy,carrefour'),
+  /** the daily run starts after this Israel time (the chains publish PromoFull between 00:10 and 06:00) */
+  TRANSPARENCY_RUN_AT: z.string().regex(/^\d{1,2}:\d{2}$/).default('06:30'),
+  /** promotions from a file published longer ago than this are not applied (regular price, "not current") */
+  TRANSPARENCY_MAX_AGE_HOURS: z.coerce.number().positive().default(36),
+  /** chain file store → DB store ids (pnpm transparency:stores); relative to the API's working directory */
+  TRANSPARENCY_STORES_FILE: z.string().default('../../data/transparency-stores.json'),
+  /** per request to a chain's portal (ms) */
+  TRANSPARENCY_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
   /** what promo minPurchase is compared to: regular (default) | after_item_promos */
   MIN_PURCHASE_BASIS: z.enum(['regular', 'after_item_promos']).default('regular'),
   PROMO_MAX_STATES: z.coerce.number().default(50000),
