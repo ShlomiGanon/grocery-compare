@@ -95,7 +95,8 @@ describe('preferences on the server', () => {
     expect(fromServerPreferences(p)).toMatchObject({ clubs: ['x'], rankingMode: 'nearest', radiusKm: 3, location: { ...TLV, area: 'תל אביב' } });
   });
   it('an account that never saved preferences gives nothing', () => {
-    expect(fromServerPreferences({ ...preferencesOf(DEFAULTS), savedAt: null } as UserPreferences)).toBeNull();
+    // the server leaves savedAt out until the first save (apps/api endpoints test: fresh.savedAt is undefined)
+    expect(fromServerPreferences({ ...preferencesOf(DEFAULTS), savedAt: undefined } as UserPreferences)).toBeNull();
   });
 });
 
