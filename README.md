@@ -389,6 +389,29 @@ The most important ones:
 - **Known gaps:** 86 of 1,968 branches have no known location; 619 are placed only at their city centre ("מיקום משוער"); many real prices are
   matched by product name or borrowed from another branch of the chain (labelled in the store detail); the update time shown for a real price is when it was fetched into the cache.
 
+### Planned: chain files as the regular-price source (Phase 11, not active yet)
+
+Approved design: [docs/PHASE11_LAYER1_DESIGN.md](docs/PHASE11_LAYER1_DESIGN.md). For Shufersal, Rami Levy, Carrefour and Victory, each
+branch's own price file will replace PriceIL as the regular-price source, once a chain passes the checks below. PriceIL stays the
+source for every other chain and the fallback for a chain that fails. Off by default (`PRICE_FILES_MODE=off`). The thresholds are
+reviewed again after the shadow run.
+
+| # | Check | Level | Threshold | On failure |
+|---|---|---|---|---|
+| F1 | Parse rate (valid barcode, price > 0 and < ₪5,000) | file | ≥ 99 % | file rejected, store keeps its last good prices |
+| F2 | Items vs. the store's previous full file | file | ≥ 60 % | file rejected |
+| F3 | Prices that doubled or halved vs. the previous file | file | ≤ 2 % | file rejected |
+| S1 | Age of the store's newest applied file | store | ≤ 36 h | store served from PriceIL |
+| C1 | Target stores with a fresh file | chain | ≥ 90 % | chain served from PriceIL |
+| C2 | Chain's stores in compared areas that are mapped | chain | ≥ 90 % | chain served from PriceIL |
+| C3 | Eval-basket barcodes at the chain's median store | chain | ≥ 75 % | chain served from PriceIL |
+| C4 | Chain's median price relative to the other three chains | chain | 0.7–1.4 | chain served from PriceIL |
+| C5 | Target stores with a current promotions file | chain | ≥ 90 % | warning in `/v1/status` |
+| C6 | Agreement with PriceIL on 50 exact pairs | chain | median difference ≤ 2 %, ≥ 80 % within 5 % | chain stays on PriceIL (needed once before a chain switches) |
+
+A chain falls back on the first failing chain check and returns after 2 consecutive green days. C6 is never scheduled: it runs only on
+the owner's word, with `pnpm prices:agreement -- --chain <key>` (about 5 PriceIL requests per chain; `--dry-run` makes none).
+
 ## Performance (measured)
 
 Measured with `apps/e2e/scripts/measure.mjs` (see the header of that file for how to run it) on a local Windows machine, against a

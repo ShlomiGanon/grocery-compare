@@ -1,6 +1,6 @@
 # Phase 11, Layer 1: price update mechanism (design note)
 
-Status: **for review**. No code is written until the owner approves this note. Written 2026-12-06 on `design/11-layer1`.
+Status: **approved 2026-12-06**, with the owner's decisions in section 12. Implementation starts after v1.1.0 is merged. Written 2026-12-06 on `design/11-layer1`.
 
 Layer 1 makes the chains' own price-transparency files the regular-price source for the four chains that have an adapter: Shufersal,
 Rami Levy, Carrefour and Victory. PriceIL stays the source for every other chain, and the fallback for an adapter chain whose fitness
@@ -413,16 +413,34 @@ Stages:
 3. **C6** per chain on the owner's approval (within the PriceIL quota).
 4. **`on`,** one chain at a time, in the order the owner chooses. Then turn deltas on.
 
-**Rollback** is `PRICE_FILES_MODE=off`, or pinning a chain to PriceIL. `price_cache` is untouched by Layer 1, so PriceIL answers
-exactly as before.
+**Rollback** is `PRICE_FILES_MODE=off`, or pinning a chain to PriceIL. `price_cache` is untouched by Layer ## 12. Owner decisions (2026-12-06)
 
-## 12. Decisions for the owner
+| # | Question | Decision |
+|---|---|---|
+| 1 | Barcode the store's file does not list | **Not sold there**: the line is missing at that store, never borrowed from PriceIL. |
+| 2 | Fitness thresholds (section 6) | **Defaults accepted**, listed in the README. Reviewed again after the shadow run. |
+| 3 | Agreement check (C6) | **Never scheduled.** It runs only when the owner says "run the agreement check": 50 (store, barcode) pairs per chain, about 5 PriceIL requests per chain. A chain cannot switch to files until it has passed. Command below. |
+| 4 | Hourly price-change files (Rami Levy, Victory) | **In Layer 1**, behind `PRICE_FILES_DELTAS`, off by default. |
+| 5 | Migration runner | **One runner and one tracking table**; drizzle-kit only generates; a backup before applying anything pending; the schema-drift test stays. |
+| 6 | Price source shown to users | **One small line on the store-detail page only**, not on the results list: "מחירים מקובץ הרשת, עודכן 06:30" (the file's publish time) or "מחירים מספק חיצוני". Text, not colour, carries the meaning (design brief). |
+| 7 | Phase 10 promotion tables | **Stay on Kysely** until a change touches them; mirrored in the Drizzle schema for types. |
 
-1. **Unlisted barcode at a files store:** treat as not sold (recommended), or fall back to PriceIL for that line?
-2. **Fitness thresholds** in section 6: accept the defaults, or change any?
-3. **C6 agreement check:** sample size (50 per chain proposed), and when the ~5 PriceIL requests per chain may run.
-4. **Hourly deltas in Layer 1** (recommended, behind a flag), or defer to after Layer 3?
-5. **Migration runner:** one runner with a no-op Drizzle baseline (recommended), or Drizzle's own migrator alongside?
-6. **Show the source to users?** A small "מחירים מקובץ הרשת" line on the store detail, or only in `/v1/status`?
-7. **Phase 10 promotion tables:** keep them on Kysely and mirrored in Drizzle (recommended for Layer 1), or move their repository to
-   Drizzle in Layer 1 as well?
+**The agreement-check command.** From `apps/api`, against the real database's API process (run by the owner or on the owner's word only):
+
+```
+pnpm prices:agreement -- --chain <shufersal|rami_levy|carrefour|victory> [--pairs 50] [--dry-run]
+```
+
+It picks the 50 pairs from `price_cache` rows PriceIL priced as exact at the chain's target stores (the newest first). It fetches those
+pairs once through the existing PriceIL queue, inside the rate limit; `--dry-run` lists the pairs and the request count without
+calling PriceIL. It compares them with `store_prices` and records one `fitness_results` row per chain (check `C6`). The result is
+printed as a table and shown in `/v1/status`. Nothing schedules it: not the scheduler, not a timer, not a startup hook.
+
+**Order of work.** Preparation that touches no database and not the running API may start on `feature/11-layer1` before v1.1.0:
+- the Drizzle setup and schema files;
+- the shared price parser with fixtures;
+- the adapter interface changes;
+- the fitness-check logic with unit tests.
+
+No migration is applied, no ingestion runs, and `PRICE_FILES_MODE` stays `off`. Everything that writes to a database starts after
+v1.1.0 is merged.
