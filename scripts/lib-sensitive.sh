@@ -13,7 +13,10 @@ forbidden_paths() {
 # the gitleaks binary: $GITLEAKS, or gitleaks on PATH; empty when not installed
 find_gitleaks() {
   if [ -n "${GITLEAKS:-}" ] && [ -x "$GITLEAKS" ]; then echo "$GITLEAKS"; return; fi
-  command -v gitleaks 2>/dev/null || command -v gitleaks.exe 2>/dev/null || true
+  command -v gitleaks 2>/dev/null || command -v gitleaks.exe 2>/dev/null && return 0
+  # where scripts/setup-windows.bat puts it when winget cannot (a new terminal also finds it on the user PATH)
+  if [ -n "${LOCALAPPDATA:-}" ] && [ -x "$(cygpath -u "$LOCALAPPDATA" 2>/dev/null)/gitleaks/gitleaks.exe" ]; then echo "$(cygpath -u "$LOCALAPPDATA")/gitleaks/gitleaks.exe"; fi
+  true
 }
 
 GITLEAKS_HELP='install gitleaks v8.30+ (one binary: https://github.com/gitleaks/gitleaks/releases) and put it on PATH, or set GITLEAKS=/path/to/gitleaks'
