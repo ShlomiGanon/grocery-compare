@@ -1,5 +1,21 @@
 # Mobile app plan
 
+## Decisions (owner, 2026-12-06)
+
+| # | Question (section 6) | Decision |
+|---|---|---|
+| 1 | Platforms | iPhone and Android |
+| 2 | Store presence | Not yet: internal distribution only (TestFlight on iPhone, an APK on Android) |
+| 3 | Push | None in this phase |
+| 4 | Background location | Not needed |
+| 5 | Offline scope | The last result and the basket |
+| 6 | Accounts and fees | Developer accounts in the owner's name, opened when they are needed |
+| 7 | Icon | The generic icon, no chain logos |
+| 8 | Order | Straight to Expo, no PWA step |
+
+This is **Phase 12** (tag v1.3.0), built after Phase 11. Option B (Expo, sharing `packages/shared`) is chosen. Where section 5
+recommends a PWA first, the decision above replaces it. The rest of the document is the comparison the decision was made from.
+
 Written 2026-12-06. Planning only: nothing here is built yet. It compares three ways to give the app a phone presence, maps today's
 journeys to phone screens, and lists the decisions the owner has to make. It replaces the earlier placeholder in
 `apps/mobile/README.md`, which assumed Expo without comparing options.
