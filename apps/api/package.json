@@ -15,7 +15,8 @@
     "db:setup": "tsx scripts/setup-db.ts",
     "db:backup": "tsx scripts/backup-db.ts",
     "store-override": "tsx scripts/store-override.ts",
-    "audit:positions": "tsx scripts/audit-positions.ts"
+    "audit:positions": "tsx scripts/audit-positions.ts",
+    "transparency:stores": "tsx scripts/transparency-stores.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",
