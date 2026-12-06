@@ -42,6 +42,9 @@ describe('file names and times', () => {
       e('PromoFull7290055700007-001-001-20261206-090000.gz'),
     ], ['001']);
     expect(got.map((f) => f.name)).toEqual(['PromoFull7290027600007-001-001-20261206-030000.gz']);
+    // PriceFull (the impact measurement's regular prices) is picked the same way, never confused with PromoFull or Price
+    const prices = newest('7290027600007', 'PriceFull', [e('PriceFull7290027600007-001-001-20261206-020000.gz'), e('Price7290027600007-001-001-20261206-100000.gz'), e('PromoFull7290027600007-001-001-20261206-030000.gz')], ['1']);
+    expect(prices.map((f) => [f.kind, f.name])).toEqual([['PriceFull', 'PriceFull7290027600007-001-001-20261206-020000.gz']]);
   });
 });
 
@@ -52,6 +55,8 @@ describe('adapters (fake portals)', () => {
     const [f] = await new ShufersalAdapter({ fetch }).listFiles('PromoFull', ['1']);
     expect(calls[0].url).toBe('https://prices.shufersal.co.il/FileObject/UpdateCategory?catID=4&storeId=1');
     expect(f).toMatchObject({ fileStoreId: '1', url: 'https://blob.example/promofull/PromoFull7290027600007-001-001-20261206-030000.gz?sv=1&sig=a%2Fb' });
+    await new ShufersalAdapter({ fetch }).listFiles('PriceFull', ['1']);
+    expect(calls[1].url).toBe('https://prices.shufersal.co.il/FileObject/UpdateCategory?catID=2&storeId=1');
   });
 
   it('Rami Levy: logs in with the published public account, then lists and downloads with the session', async () => {

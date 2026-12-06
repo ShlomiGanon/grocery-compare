@@ -1,12 +1,13 @@
 /**
  * One adapter per chain for its official price-transparency portal (docs/TRANSPARENCY_NOTES.md §1), behind one interface:
- * listFiles (the newest PromoFull of given stores, or the Stores file) and download (the file's bytes, kept in memory only; the
+ * listFiles (the newest PromoFull or PriceFull of given stores, or the Stores file) and download (the file's bytes, kept in memory only; the
  * caller hashes them and streams them through the parser). Only the portals' own file lists and the published files are requested;
  * nothing else on the chains' websites.
  */
 
 export type ChainKey = 'shufersal' | 'rami_levy' | 'carrefour' | 'victory';
-export type FileKind = 'PromoFull' | 'Stores';
+/** PromoFull feeds the daily ingest; PriceFull (the branch's own regular prices) is read only by the impact measurement script */
+export type FileKind = 'PromoFull' | 'PriceFull' | 'Stores';
 
 export interface RemoteFile {
   chainId: string;
@@ -22,7 +23,7 @@ export interface RemoteFile {
 export interface ChainAdapter {
   key: ChainKey;
   chainId: string;
-  /** the newest file of this kind for each of these stores (PromoFull), or the newest Stores file */
+  /** the newest file of this kind for each of these stores (PromoFull, PriceFull), or the newest Stores file */
   listFiles(kind: FileKind, fileStoreIds?: string[]): Promise<RemoteFile[]>;
   download(file: RemoteFile): Promise<Uint8Array>;
 }
@@ -73,14 +74,14 @@ export function parseFileName(name: string): { kind: string; chainId: string; fi
   return { kind, chainId, fileStoreId: store ? String(Number(store)) : null, publishedAt };
 }
 
-/** the newest file per store among `names` (PromoFull), or the newest one (Stores) */
+/** the newest file per store among `names` (PromoFull, PriceFull), or the newest one (Stores) */
 export function newest(chainId: string, kind: FileKind, entries: Array<{ name: string; url: string }>, fileStoreIds?: string[]): RemoteFile[] {
   const want = fileStoreIds ? new Set(fileStoreIds.map((s) => String(Number(s)))) : null;
   const best = new Map<string, RemoteFile>();
   for (const e of entries) {
     const p = parseFileName(e.name);
     if (!p || p.chainId !== chainId || p.kind.toLowerCase() !== kind.toLowerCase()) continue;
-    if (kind === 'PromoFull' && (!p.fileStoreId || (want && !want.has(p.fileStoreId)))) continue;
+    if (kind !== 'Stores' && (!p.fileStoreId || (want && !want.has(p.fileStoreId)))) continue;
     const key = kind === 'Stores' ? 'stores' : p.fileStoreId!;
     const cur = best.get(key);
     if (!cur || p.publishedAt > cur.publishedAt) best.set(key, { chainId, kind, name: e.name.split('/').pop()!, url: e.url, fileStoreId: kind === 'Stores' ? null : p.fileStoreId, publishedAt: p.publishedAt });
@@ -123,13 +124,13 @@ abstract class BaseAdapter implements ChainAdapter {
 
 const unescapeHtml = (s: string) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 
-/** prices.shufersal.co.il: an HTML table per category (4 = PromoFull, 5 = Stores) and store; links are short-lived blob URLs */
+/** prices.shufersal.co.il: an HTML table per category (2 = PriceFull, 4 = PromoFull, 5 = Stores) and store; links are short-lived blob URLs */
 export class ShufersalAdapter extends BaseAdapter {
   key = 'shufersal' as const;
   chainId = CHAIN_IDS.shufersal;
   private base = 'https://prices.shufersal.co.il';
   async listFiles(kind: FileKind, fileStoreIds: string[] = []): Promise<RemoteFile[]> {
-    const pages = kind === 'Stores' ? ['5&storeId=0'] : fileStoreIds.map((s) => `4&storeId=${Number(s)}`);
+    const pages = kind === 'Stores' ? ['5&storeId=0'] : fileStoreIds.map((s) => `${kind === 'PriceFull' ? 2 : 4}&storeId=${Number(s)}`);
     const out: RemoteFile[] = [];
     for (const q of pages) {
       const html = await this.text(`${this.base}/FileObject/UpdateCategory?catID=${q}`);
@@ -193,7 +194,7 @@ export class RamiLevyAdapter extends BaseAdapter {
   async listFiles(kind: FileKind, fileStoreIds: string[] = []): Promise<RemoteFile[]> {
     if (kind === 'Stores') return newest(this.chainId, kind, await this.dir(`Stores${this.chainId}`));
     const out: RemoteFile[] = [];
-    for (const s of fileStoreIds) out.push(...newest(this.chainId, kind, await this.dir(`PromoFull${this.chainId}-001-${String(Number(s)).padStart(3, '0')}`), [s]));
+    for (const s of fileStoreIds) out.push(...newest(this.chainId, kind, await this.dir(`${kind}${this.chainId}-001-${String(Number(s)).padStart(3, '0')}`), [s]));
     return out;
   }
   protected downloadInit() {
