@@ -144,7 +144,7 @@ source. The plan ([WORK_PLAN.md](WORK_PLAN.md)) holds the full text of each phas
 ### D-28 · 2026-12-06 · No database transfer (owner)
 - **Decision:** the new machine is built from the repository alone (SETUP.md, `scripts/setup-windows.bat`), starts in demo mode
   and syncs real data itself when needed (hours on the free plan). The 3-day-run data stays on machine A. Hand-over kit outside
-  git: `.env` values typed by hand, the agent's `.claude/` folder.
+  git: `.env` values typed by hand. (The agent's `.claude/` folder was part of the kit until D-32.)
 - **Reversible:** yes. **Source:** owner, Part 2 answers.
 
 ### D-29 · 2026-12-06 · Git e-mail unchanged (owner)
@@ -157,3 +157,11 @@ source. The plan ([WORK_PLAN.md](WORK_PLAN.md)) holds the full text of each phas
 
 ### D-31 · 2026-12-06 · No separate roadmap file (default)
 - [STATUS.md](STATUS.md) carries the plan at a glance with links into WORK_PLAN; a `ROADMAP.md` would duplicate both.
+
+### D-32 · 2026-12-06 · Agent instructions in tracked Markdown (owner)
+- **Decision:** `.claude/` stays untracked and is no longer copied between machines. Everything an agent needs is in tracked
+  Markdown: [AGENTS.md](../AGENTS.md) (rules, autonomy mode, machines, memory, resuming, reporting) and
+  [AGENT_SETUP.md](AGENT_SETUP.md) (installing the CLI, the local settings file, the Apple design plugin, a one-line local
+  `CLAUDE.md` that points to `AGENTS.md`). The local hand-off files were folded into STATUS and AGENTS.md and deleted.
+- **Consequences:** a fresh agent works from a clone alone; the hand-over kit outside git is only `.env`.
+- **Source:** owner instruction.

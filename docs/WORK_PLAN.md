@@ -555,7 +555,10 @@ Phase 11 — evaluate transparency files as the regular-price source. Branch fea
   this plan reserves for the owner). Defaults it chooses are written down (docs/DECISIONS.md) and stay reversible.
 - **No database transfer.** The new machine is built from the repository alone (docs/SETUP.md, `scripts/setup-windows.bat`), starts
   in demo mode and syncs stores and prices itself when real mode is needed; on the free PriceIL plan that takes hours. The 3-day-run
-  data stays on this machine. The hand-over kit outside git is `.env` (values filled by hand) and the agent's `.claude/` folder.
+  data stays on this machine. The hand-over kit outside git is `.env` (values filled by hand) only.
+- **Agent guide (owner, 2026-12-06):** `.claude/` is never tracked and not copied between machines; everything an agent needs is in
+  tracked Markdown: `AGENTS.md` (entry point) and `docs/AGENT_SETUP.md` (one-time setup). A local `.claude/CLAUDE.md` holds only
+  "Read AGENTS.md first."
 - **Git email unchanged** (owner, 2026-12-06): no history rewrite and no noreply switch for now.
 
 ---

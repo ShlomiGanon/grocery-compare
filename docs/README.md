@@ -2,6 +2,8 @@
 
 ## Reading order for a new machine or session
 
+Coding agents start at [../AGENTS.md](../AGENTS.md); agent setup on a new machine: [AGENT_SETUP.md](AGENT_SETUP.md).
+
 1. [STATUS.md](STATUS.md): where things stand, the branches, the queue, what waits on the owner. **Read first.**
 2. [SETUP.md](SETUP.md): from a clone to the app running in demo mode.
 3. [CONTRIBUTING.md](CONTRIBUTING.md): branches, commits, merges, the sensitive-data rule and its checks.

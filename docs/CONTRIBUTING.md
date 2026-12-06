@@ -45,7 +45,10 @@ build, docker.
 - databases and their side files (`*.db`, `*.sqlite*`, `-journal`, `-wal`, `-shm`) and `backups/` folders;
 - logs (`logs/`, `*.log`);
 - keys and certificates (`*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa`, `id_ed25519`), `.npmrc`;
-- the agent configuration: `.claude/` at any depth, `CLAUDE.md`, `CLAUDE.local.md`, `.mcp.json`.
+- the agent configuration: `.claude/` at any depth, `CLAUDE.md`, `CLAUDE.local.md`, `.mcp.json`. They hold one machine's local
+  settings and the agent's session data (transcripts, caches, plugin state), which are personal, machine-specific and may contain
+  secrets from a session. Agent instructions belong in the tracked [AGENTS.md](../AGENTS.md); setting up the agent on a machine:
+  [AGENT_SETUP.md](AGENT_SETUP.md).
 
 ## Sensitive data
 
