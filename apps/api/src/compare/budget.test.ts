@@ -25,6 +25,15 @@ describe('Budget', () => {
     expect(b.remaining()).toBe(0);
   });
 
+  it('a capped race that hits its cap leaves the budget running; one that hits the budget spends it', async () => {
+    const b = new Budget(1000);
+    expect(await b.race(later(200, 'late'), 20)).toEqual({ done: false });
+    expect(b.expired()).toBe(false);
+    const frozen = new Budget(20, () => 0);
+    expect(await frozen.race(later(200, 'late'), 3000)).toEqual({ done: false });
+    expect(frozen.expired()).toBe(true);
+  });
+
   it('rethrows an error that arrives in time', async () => {
     await expect(new Budget(200).race(Promise.reject(new Error('boom')))).rejects.toThrow('boom');
   });
