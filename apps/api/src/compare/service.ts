@@ -441,7 +441,7 @@ export class CompareService {
       const byRef = new Map(priced.map((p) => [p.ref.kind === 'group' ? `group:${p.ref.id}` : p.ref.code, p.id]));
       try {
         // an ordering hint only: waited for at most 3 s, never fatal (the call goes on and is cached for the next comparison)
-        const r = await new Budget(Math.min(3000, budget.remaining())).race(source.compareBasket(priced.map((p) => p.ref), { urgency }));
+        const r = await budget.race(source.compareBasket(priced.map((p) => p.ref), { urgency }), 3000);
         if (r.done) for (const row of r.value) compareRows.set(row.storeId, { total: row.total, missing: new Set(row.missing.map((m) => byRef.get(m)).filter((x): x is string => !!x)) });
       } catch (e) {
         log?.warn({ err: e instanceof Error ? e.message : String(e) }, 'basket compare failed; stores are priced in distance order');

@@ -1,6 +1,6 @@
 # Status — read this first
 
-Last updated: 2026-12-06, after merging `fix/ci-hosted-first-run`.
+Last updated: 2026-12-06, after merging `fix/ci-hosted-second-run`.
 
 This file is the hand-over point between machines and sessions. Every merge into `main` updates it in the same branch (the
 hygiene check warns when a branch does not touch it). Decisions and their reasons: [DECISIONS.md](DECISIONS.md). The full plan:
@@ -18,7 +18,7 @@ hygiene check warns when a branch does not touch it). Decisions and their reason
 
 | Branch | Base | HEAD | Purpose | State | Next action |
 |---|---|---|---|---|---|
-| `main` | — | merge of `fix/ci-hosted-first-run` | always runnable | hosted CI on GitHub | — |
+| `main` | — | merge of `fix/ci-hosted-second-run` | always runnable | hosted CI on GitHub | — |
 | `feature/10-transparency-promos` | v1.0.0 line | `759b1d6` | Phase 10 (v1.1.0) | code done; 3-day run on machine A, day 1 passed | day-2 and day-3 checks, then finish Phase 10 (below) — machine A only |
 | `spike/11-transparency-prices` | feature/10 | `effd5ac` | PriceFull evaluation (partial go) | done | after v1.1.0: cherry-pick the eval doc (plus the day-2/3 rows) into `feature/11-layer1`, delete the branch |
 | `feature/11-layer1` | `0af6847` | `67f3bfe` | Phase 11 Layer 1 prep: Drizzle schema, price record, fitness checks (25 tests) | prep verified, not merged | after v1.1.0: rebase onto `main`, implement Layer 1 per its design note, stop before `PRICE_FILES_MODE=on` / C6 |
@@ -82,8 +82,9 @@ guard.
 
 ## Known issues
 
-- One compare-shape budget test failed once under heavy load on machine A; it passes on its own (3 of 3). Rerun it alone before
-  suspecting code. (The `Budget` timer race seen on the first hosted run is fixed: a timed-out race now marks the budget spent.)
+- The compare-shape budget test that failed once under load was a real race, fixed on 2026-12-06: a timer can fire a fraction of
+  a millisecond before the clock reaches the deadline, so the comparison could think budget remained and price stores after it ran
+  out. A timed-out race now marks the budget spent, and the nationwide-compare wait is a capped race on the same budget.
 - PriceIL's store list (`GET /stores`) answered 500 on 2026-12-06, so the real-data measurement of v1.0.0 is still open (BACKLOG).
 - Carrefour branch 470 failed once with a network error on day 1; a failed chain is retried after an hour.
 

@@ -24,8 +24,10 @@ COPY --from=deps /app/node_modules node_modules
 COPY --from=build /runtime-package.json package.json
 COPY --from=build /repo/apps/api/dist dist
 COPY --from=build /repo/apps/api/migrations migrations
+# tracked configuration read at runtime (outside /data, which is the database volume)
+COPY --from=build /repo/data/clubs.json /repo/data/popular-baskets.json config/
 RUN mkdir -p /data && chown node:node /data
-ENV DATABASE_PATH=/data/grocery.db
+ENV DATABASE_PATH=/data/grocery.db CLUBS_FILE=/app/config/clubs.json POPULAR_BASKETS_FILE=/app/config/popular-baskets.json
 VOLUME /data
 USER node
 EXPOSE 4000

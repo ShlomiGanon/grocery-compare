@@ -18,6 +18,9 @@ services:
     env_file: [.env.example]
     environment:
       DATABASE_PATH: /data/grocery.db
+      # .env.example's paths are relative to apps/api in a checkout; the image keeps these files in /app/config
+      CLUBS_FILE: /app/config/clubs.json
+      POPULAR_BASKETS_FILE: /app/config/popular-baskets.json
       # Unset by default (in-memory LRU). To use Redis: REDIS_URL=redis://redis:6379 docker compose --profile redis up
       REDIS_URL: ${REDIS_URL:-}
       CORS_ORIGINS: http://localhost:3000
