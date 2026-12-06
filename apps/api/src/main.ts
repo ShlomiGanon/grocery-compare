@@ -4,6 +4,7 @@ import { createCache } from './cache/cache';
 import { backfillSizes } from './catalog/size-backfill';
 import { PriceDataService } from './cache/price-data';
 import { loadEnv } from './config/env';
+import { BackupScheduler } from './db/backup';
 import { openDatabase } from './db/database';
 import { RealDataInDemoDatabaseError } from './db/demo-guard';
 import { chooseStoreGeocoder } from './geocode/choose';
@@ -120,9 +121,17 @@ async function main() {
     : null;
   holder.sync = sync;
 
+  // daily local backup of a file database (none for ":memory:")
+  const inMemory = env.DATABASE_PATH === ':memory:' || env.DATABASE_PATH === '';
+  const backups =
+    env.DB_BACKUP_ENABLED && !inMemory
+      ? new BackupScheduler(handle.raw, { databasePath: env.DATABASE_PATH, keep: env.DB_BACKUP_KEEP, intervalHours: env.DB_BACKUP_INTERVAL_HOURS, log: app.log })
+      : null;
+
   const close = async () => {
     sync?.stop();
     refresher?.stop();
+    backups?.stop();
     await app.close();
     await cache.close();
     await handle.close();
@@ -134,6 +143,7 @@ async function main() {
   await app.listen({ port: env.PORT, host: env.HOST });
   await sync?.start();
   refresher?.start();
+  backups?.start();
 
   // one-time: give every saved PriceIL product its pack size from the source's own fields (background, rate-limited)
   if (isBasketProvider(provider) && !(await stores.getState('size_backfill_v1'))) {
