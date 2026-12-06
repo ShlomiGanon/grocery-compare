@@ -1,0 +1,34 @@
+[
+ {
+  "id": "club_check_shufersal",
+  "nameHe": "בדיקת מועדון: שופרסל",
+  "description": "Targeted check, not a representative basket: items that Shufersal's credit club discounts in the branch's own PromoFull (on 2026-12-06 only at Shufersal BE branches, on cosmetics).",
+  "chain": "7290027600007",
+  "items": [
+   { "barcode": "7290106263758", "name": "לסרה מגבונים להסרת איפור", "qty": 3 },
+   { "barcode": "8809576260663", "name": "אמפולות לפנים 100 מ\"ל", "qty": 1 }
+  ]
+ },
+ {
+  "id": "club_check_rami_levy",
+  "nameHe": "בדיקת מועדון: רמי לוי",
+  "description": "Targeted check, not a representative basket: items that Rami Levy's club discounts in the branch's own PromoFull.",
+  "chain": "7290058140886",
+  "items": [
+   { "barcode": "5029053510811", "name": "תחבושות קוטקס נורמל", "qty": 1 },
+   { "barcode": "8858271003068", "name": "רוטב סויה מתוקה 250 מ\"ל", "qty": 1 },
+   { "barcode": "4000417101211", "name": "אמיצ'לי אגוז 150 גרם", "qty": 1 }
+  ]
+ },
+ {
+  "id": "club_check_carrefour",
+  "nameHe": "בדיקת מועדון: קרפור",
+  "description": "Targeted check, not a representative basket: items that Carrefour's club discounts in the branch's own PromoFull.",
+  "chain": "7290055700007",
+  "items": [
+   { "barcode": "3387390320244", "name": "פיטנס דגני בוקר פירות 375 גרם", "qty": 1 },
+   { "barcode": "7290003681693", "name": "חומוס גדול 500 גרם", "qty": 3 },
+   { "barcode": "7290000117720", "name": "מרק נמס בכוס פטריות", "qty": 2 }
+  ]
+ }
+]

@@ -37,6 +37,8 @@ interface Basket {
   id: string;
   nameHe: string;
   description: string;
+  /** a targeted check basket: priced only at this chain's branches (chain id) */
+  chain?: string;
   items: Array<{ barcode: string; name: string; qty: number }>;
 }
 const baskets = JSON.parse(readFileSync(basketsFile, 'utf8')) as Basket[];
@@ -106,7 +108,7 @@ async function main() {
     const stored: StoredPromotion[] = fresh ? parsed.promotions.map(({ raw: _raw, ...p }) => ({ ...p, promoKey: promoKey(chainId, { ...p, raw: _raw }), chainId })) : [];
     console.error(`${CHAIN_NAMES[chainId] ?? chainId} ${store}: ${prices.size} prices, ${parsed.promotions.length} promotions kept, file ${promo.p!.publishedAt.toISOString()}${fresh ? '' : ' (older than the limit: not applied)'}; clubs: ${[...memberOf].join(' ') || 'none'}`);
 
-    for (const b of baskets) {
+    for (const b of baskets.filter((x) => !x.chain || x.chain === chainId)) {
       const lines: PricedLine[] = [];
       for (const it of b.items) {
         const q = prices.get(it.barcode);
