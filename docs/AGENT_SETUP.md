@@ -45,6 +45,11 @@ Install it at **user** scope from inside a `claude` session:
 Choose "user" scope when asked (so it is not written into the project). Verify with `/apple-design` (listed as
 `apple-design:apple-design`); it should load the HIG reference skill. Restart the session if it does not appear.
 
+**In the Claude desktop app** (Code tab) the `/plugin` dialog is not available. There, add the plugin **"Mobile App Design (iOS)"**
+(UXKIN) from the Anthropic plugin directory instead and start a new session; its skills `ios-screens`, `ios-flows` and `ios-review`
+count as the Apple design skill for AGENTS.md (D-35). Its UXKIN MCP server is optional and not used: the agent sends no project
+data to it.
+
 ## 4. Local CLAUDE.md that points to AGENTS.md
 
 Create `.claude/CLAUDE.md` with this single line, so the tracked `AGENTS.md` stays the only source of instructions:
@@ -65,7 +70,7 @@ claude
 
 ```text
 Read AGENTS.md and docs/STATUS.md. Verify the setup: git identity, core.hooksPath = scripts/git-hooks, gitleaks on PATH,
-the apple-design skill loads, dependencies installed, and bash scripts/ci-local.sh lint typecheck test passes if memory allows.
+an Apple design skill loads (apple-design or Mobile App Design (iOS)), dependencies installed, and bash scripts/ci-local.sh lint typecheck test passes if memory allows.
 Report what you found, then continue the queue in docs/STATUS.md under the autonomy mode.
 ```
 
@@ -73,7 +78,7 @@ Report what you found, then continue the queue in docs/STATUS.md under the auton
 
 - [ ] `claude --version` works and you are signed in
 - [ ] `.claude/settings.json` has `"includeCoAuthoredBy": false`
-- [ ] `/apple-design` loads
+- [ ] `/apple-design` loads (desktop app: the "Mobile App Design (iOS)" skills load)
 - [ ] `.claude/CLAUDE.md` holds only `Read AGENTS.md first.`
 - [ ] `git status` shows nothing from `.claude/` (it is ignored)
 - [ ] `git config core.hooksPath` prints `scripts/git-hooks`; `gitleaks version` works

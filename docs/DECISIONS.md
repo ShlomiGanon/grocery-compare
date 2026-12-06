@@ -189,6 +189,13 @@ source. The plan ([WORK_PLAN.md](WORK_PLAN.md)) holds the full text of each phas
   name in `app.json` is the neutral "Grocery Compare" until the owner names it; no bundle identifiers (they need the owner's accounts).
 - **Reversible:** yes; the package is self-contained. **Source:** STATUS queue item 1, MOBILE_PLAN decisions, `apps/mobile/README.md`.
 
+### D-35 · 2026-12-07 · A second accepted Apple design skill for UI work (owner)
+- **Decision (owner):** besides `apple-design` (marketplace `tzzs/apple-design-skill`), the Anthropic directory plugin "Mobile App
+  Design (iOS)" (UXKIN; skills `ios-screens`, `ios-flows`, `ios-review`) satisfies AGENTS.md's rule for UI work. Reason: the Claude
+  desktop app has no `/plugin` dialog for `tzzs/apple-design-skill`, and `apple-design` is not in the plugin directory. Its optional
+  UXKIN MCP server is not used. With neither skill loaded, still no UI work.
+- **Reversible:** yes; one rule in AGENTS.md. **Source:** owner, in the Phase 12 screens session.
+
 ### D-37 · 2026-12-08 · Machine A runs only the Phase 10 3-day run; development on machine B (owner)
 - **Context:** with the :4010 API running, machine A (6 GB) had about 500 MB free: too little for the test suite (about 2 GB free)
   or a typecheck (about 1.5 GB) without risking the run.

@@ -20,7 +20,7 @@ The non-UI foundation, on Expo SDK 58 (`expo` 58.1, React Native 0.88, React 19.
 ## Not here yet
 
 - **The screens** (three tabs השוואה / סל / חשבון, the location and clubs sheets, RTL with `I18nManager.forceRTL`, the 0-tap and 1-tap
-  journeys). They are UI work and follow [docs/DESIGN_BRIEF.md](../../docs/DESIGN_BRIEF.md) with the `apple-design` skill
+  journeys). They are UI work and follow [docs/DESIGN_BRIEF.md](../../docs/DESIGN_BRIEF.md) with an Apple design skill (D-35)
   ([AGENTS.md](../../AGENTS.md)). Until then there is no app entry, so `expo start` has nothing to run.
 - `expo-location`: added with the location sheet, whose "explain before you ask" step is part of the UI.
 - Bundle identifiers, icons and builds (EAS, TestFlight, APK): they need the owner's developer accounts.
