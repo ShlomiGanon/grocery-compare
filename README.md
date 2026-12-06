@@ -253,7 +253,7 @@ node apps/e2e/scripts/targets.mjs --web <web url>   # touch targets: a tap in a 
 node apps/e2e/scripts/sr-tree.mjs --web <web url>   # what a screen reader is given: tab stops, live region, accessibility trees
 node apps/e2e/scripts/visual.mjs --web <web url>    # the docs/screenshots/v0.6 captures
 node apps/e2e/scripts/fps.mjs --web <web url>       # animation frame rate on a 4x CPU-throttled phone viewport
-cd apps/e2e && TAPS_WEB=<web url> npx playwright test --config scripts/taps.config.ts   # taps per journey (README, Journeys)
+cd apps/e2e && TAPS_WEB=<web url> npx playwright test --config scripts/taps.config.ts   # taps per journey (README, Journeys); starts its own :memory: demo API unless TAPS_API=<url>
 ```
 
 On a machine with little free memory (Chromium + the Next.js dev server can crash with `0xC0000142`), run them against a
