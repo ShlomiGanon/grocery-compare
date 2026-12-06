@@ -71,6 +71,11 @@ cities, and no network. `stop.bat` stops both. By hand: `pnpm dev:api` and `pnpm
 
 Check that everything works: `bash scripts/ci-local.sh lint typecheck test` (then `e2e` and `build` when 3 GB are free).
 
+## 6. A coding agent on this machine
+
+Agents start from [AGENTS.md](../AGENTS.md). One-time setup of Claude Code (CLI, local settings, the Apple design plugin, the
+first message): [AGENT_SETUP.md](AGENT_SETUP.md).
+
 ## What is not in the repository
 
 | Item | Where it comes from |
@@ -79,7 +84,7 @@ Check that everything works: `bash scripts/ci-local.sh lint typecheck test` (the
 | The real database (`apps/api/data/grocery.db`) and its backups | never transferred: they hold user accounts. A new machine starts in demo mode and builds its own real data |
 | The Phase 10 3-day-run data | exists only on the original machine (machine A in [STATUS.md](STATUS.md#machines)) |
 | Logs | written by each machine under `logs/` |
-| The agent's `.claude/` folder | copied by the owner outside git if wanted; never tracked |
+| The agent's `.claude/` folder | never tracked and not copied: each machine creates its own ([AGENT_SETUP.md](AGENT_SETUP.md)); instructions are in [AGENTS.md](../AGENTS.md) |
 | Worktrees | per machine: `git worktree add ../gc-<name> <branch>` |
 
 ## Real mode syncs itself, slowly

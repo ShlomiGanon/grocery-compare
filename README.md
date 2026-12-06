@@ -21,7 +21,8 @@ queue, the machines and what waits on the owner: **[docs/STATUS.md](docs/STATUS.
 every release: [CHANGELOG.md](CHANGELOG.md) and the Phase log below.
 
 **Documentation:** [docs/README.md](docs/README.md) is the index and reading order (status, setup, contributing, plan, decisions,
-runbook, glossary). New machine: [docs/SETUP.md](docs/SETUP.md) (`scripts\setup-windows.bat`).
+runbook, glossary). New machine: [docs/SETUP.md](docs/SETUP.md) (`scripts\setup-windows.bat`). Coding agents: [AGENTS.md](AGENTS.md)
+(entry point) and [docs/AGENT_SETUP.md](docs/AGENT_SETUP.md) (one-time agent setup).
 
 ### Sensitive data
 
