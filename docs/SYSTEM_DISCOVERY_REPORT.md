@@ -248,7 +248,7 @@ PriceIL API (prices, stores; free tier 20 req/min, paid 500/min), Nominatim/OSM 
 
 - **Prices:** not stored in the database. Cached in memory/Redis per (provider, store, item code) for mock, or per PriceIL request for real data. **No price history.**
 - **Catalog normalisation:** see 3.2 (aliases + GTIN + name key; PriceIL groups map multiple barcodes to one product).
-- **Known data-quality issues** (from `docs/TECHNICAL.md`, `to_be_continue.md` and the DB): 86 of 1,968 branches have no location; 619 are approximate (city centre); real prices are often borrowed from another branch or matched by name; no promotions or club prices in real data; item prices have no update timestamp (staleness cannot be flagged with real data); 96 duplicate branch records in the feed; mixed pack sizes in some groups; ~75% of PriceIL products have no unit label (here 64/132 products have no size); "תנובה חלב 3%" has no size. 102 anonymous users vs 0 baskets suggests most anonymous accounts are never used (one per new browser/test run).
+- **Known data-quality issues** (from `docs/TECHNICAL.md`, `to_be_continue.md` (now `docs/history/worklog-2026-11-17.md`) and the DB): 86 of 1,968 branches have no location; 619 are approximate (city centre); real prices are often borrowed from another branch or matched by name; no promotions or club prices in real data; item prices have no update timestamp (staleness cannot be flagged with real data); 96 duplicate branch records in the feed; mixed pack sizes in some groups; ~75% of PriceIL products have no unit label (here 64/132 products have no size); "תנובה חלב 3%" has no size. 102 anonymous users vs 0 baskets suggests most anonymous accounts are never used (one per new browser/test run).
 
 ---
 
@@ -417,11 +417,11 @@ No ESLint / `eslint-plugin-jsx-a11y` is configured (Next build reports no lint s
 
 ## 8. Quality and observability
 
-- **Tests:** API: 27 test files, ~320 tests per `to_be_continue.md` (engine, promo, registry, stores, accounts, PriceIL client/contract/cities/streets/sizes/matching/full-basket, store sync, compare integration + perf, logging). E2E: 5 Playwright specs, 31 tests (`flow` 7, `results-shapes` 11, `states` 9, `unlocated-settings` 3, `priceil-live` 1). **Untested:** web unit logic (state/localStorage merge, formatting), the account page flow (register/login in browser), saved-basket load/delete in browser, geocode address search UI, accessibility (no axe in CI), visual/RTL regressions, performance budgets on the web, real-data compare latency (only a manual live test).
+- **Tests:** API: 27 test files, ~320 tests per `to_be_continue.md` (now `docs/history/worklog-2026-11-17.md`) (engine, promo, registry, stores, accounts, PriceIL client/contract/cities/streets/sizes/matching/full-basket, store sync, compare integration + perf, logging). E2E: 5 Playwright specs, 31 tests (`flow` 7, `results-shapes` 11, `states` 9, `unlocated-settings` 3, `priceil-live` 1). **Untested:** web unit logic (state/localStorage merge, formatting), the account page flow (register/login in browser), saved-basket load/delete in browser, geocode address search UI, accessibility (no axe in CI), visual/RTL regressions, performance budgets on the web, real-data compare latency (only a manual live test).
 - **Logging:** pino; one line per request (`apps/api/src/logging.ts:46-55`); free-text queries logged as length + hash; a test forbids Hebrew in logs. JSON in production. Logs teed to `logs/api.log`, `logs/web.log` by `run.bat`.
 - **Monitoring / error tracking / analytics:** **none** (no Sentry, no metrics endpoint, no product analytics, no events tracked). `GET /v1/health` and `/v1/status` exist.
 - **TODO / FIXME / HACK:** none found in `apps/`, `packages/`, `scripts/` source.
-- **Known open issues** (from `to_be_continue.md` "Still open"): 86 stores with no location; "תנובה חלב 3%" has no size; מיתרים and תל ציון cannot be audited. `docs/TECHNICAL.md` "Known limitations": Docker never run locally; Nominatim for dev only; promo optimiser bounds; no admin UI for merging duplicates.
+- **Known open issues** (from `to_be_continue.md` (now `docs/history/worklog-2026-11-17.md`) "Still open"): 86 stores with no location; "תנובה חלב 3%" has no size; מיתרים and תל ציון cannot be audited. `docs/TECHNICAL.md` "Known limitations": Docker never run locally; Nominatim for dev only; promo optimiser bounds; no admin UI for merging duplicates.
 - **Issue tracker:** UNKNOWN — the folder is not a git repository and no tracker link exists.
 
 ---

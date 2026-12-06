@@ -54,6 +54,43 @@ describe('price cache repository (migration 007)', () => {
     await h.close();
   });
 
+  it('jobs: takeDue honours the limit and the due time; a job asked for again while it runs stays running', async () => {
+    const h = freshDb();
+    const repo = new PriceCacheRepository(h.db);
+    await repo.enqueue([1, 2, 3].map((i) => ({ storeId: `s${i}`, productIds: ['p'], priority: i })), T0);
+    await repo.enqueue([{ storeId: 'later', productIds: ['p'], priority: 0 }], later(60_000)); // not due before T0 + 60 s
+    const first = await repo.takeDue(2, T0);
+    expect(first.map((j) => j.storeId)).toEqual(['s1', 's2']);
+    await repo.enqueue([{ storeId: 's1', productIds: ['p'], priority: 0 }], T0); // asked for again while running
+    expect(await repo.jobCounts()).toEqual({ queued: 2, running: 2 });
+    expect((await repo.takeDue(10, T0)).map((j) => j.storeId)).toEqual(['s3']);
+    expect((await repo.takeDue(10, later(60_000))).map((j) => j.storeId)).toEqual(['later']);
+    await h.close();
+  });
+
+  it('jobs left running by a stopped process are queued again on start, due at once', async () => {
+    const h = freshDb();
+    const repo = new PriceCacheRepository(h.db);
+    await repo.enqueue([{ storeId: 'a', productIds: ['p'], priority: 1 }, { storeId: 'b', productIds: ['p'], priority: 2 }], T0);
+    await repo.takeDue(10, T0);
+    expect(await repo.requeueRunning(later(5_000))).toBe(2);
+    expect(await repo.jobCounts()).toEqual({ queued: 2 });
+    expect((await repo.takeDue(10, later(5_000))).map((j) => j.storeId)).toEqual(['a', 'b']);
+    await h.close();
+  });
+
+  it('freshness: count, oldest, newest and the prices older than a cutoff (GET /v1/health)', async () => {
+    const h = freshDb();
+    const repo = new PriceCacheRepository(h.db);
+    expect(await repo.count()).toEqual({ rows: 0, oldest: null, newest: null });
+    const row = (storeId: string, at: Date) => ({ storeId, productId: 'p', price: 1, matchKind: 'exact' as const, itemCode: null, itemName: null, fetchedAt: at });
+    await repo.write([row('a', T0), row('b', later(3_600_000)), row('c', later(7_200_000))]);
+    expect(await repo.count()).toEqual({ rows: 3, oldest: T0.toISOString(), newest: later(7_200_000).toISOString() });
+    expect(await repo.countOlderThan(later(3_600_000))).toBe(1); // strictly older
+    expect(await repo.countOlderThan(later(10_000_000))).toBe(3);
+    await h.close();
+  });
+
   it('compare log: recent compares, and pruning of old ones', async () => {
     const h = freshDb();
     const repo = new PriceCacheRepository(h.db);

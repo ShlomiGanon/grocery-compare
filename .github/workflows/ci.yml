@@ -1,5 +1,8 @@
 name: CI
 
+# Hosted CI starts once the repository has a GitHub remote (README, "Continuous integration"). Until then the same commands are
+# run locally, in this order, by scripts/ci-local.sh (the Redis service and the Docker job need Docker and are skipped there).
+
 on:
   push:
     branches: [main]
@@ -10,8 +13,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Typecheck, tests, build
+  lint:
+    name: Lint (jsx-a11y strict, react-hooks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+
+  typecheck:
+    name: Typecheck
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,34 +38,35 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      # accessibility lint (eslint-plugin-jsx-a11y, strict) and the hooks rules on the web app
-      - run: pnpm --filter @grocery/web lint
-      # unit + SQLite repository/FTS/geo/API integration suites. They use real SQLite (":memory:" or temp files) and are never skipped.
-      - run: pnpm test
-      # optional Redis cache path, against a real Redis
-      - name: Redis integration tests
-        run: REDIS_URL=redis://localhost:6379 pnpm --filter @grocery/api test:integration
-        env:
-          CI: "true"
-      - run: pnpm build
-      - name: Production API bundle boots with plain node and answers /v1/health
-        run: |
-          mkdir /tmp/prod && cp -r apps/api/dist apps/api/migrations /tmp/prod/
-          node -e "const p=require('./apps/api/package.json');require('fs').writeFileSync('/tmp/prod/package.json',JSON.stringify({name:'x',private:true,type:'module',dependencies:p.dependencies}))"
-          (cd /tmp/prod && npm install --omit=dev --no-audit --no-fund)
-          cd /tmp/prod
-          DATABASE_PATH=/tmp/prod/g.db PORT=4010 node dist/main.js &
-          for i in $(seq 1 30); do curl -fs localhost:4010/v1/health && exit 0; sleep 1; done
-          echo "API did not become healthy"; exit 1
+
+  test:
+    name: API tests (unit + integration, SQLite and Redis)
+    runs-on: ubuntu-latest
     services:
       redis:
         image: redis:7-alpine
         ports: ["6379:6379"]
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # unit + SQLite repository/FTS/geo/API integration suites (every endpoint of docs/API.md). Real SQLite (":memory:" or temp
+      # files), never skipped; the browser suite is not part of `pnpm test`
+      - run: pnpm test
+      # optional Redis cache path, against a real Redis
+      - name: Redis integration tests
+        run: REDIS_URL=redis://localhost:6379 pnpm --filter @grocery/api test:integration
+        env:
+          CI: "true"
 
   e2e:
-    name: Playwright end-to-end
+    name: End-to-end (demo data) with axe
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -60,15 +77,37 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @grocery/e2e exec playwright install --with-deps chromium
-      # includes tests/accessibility.spec.ts: axe on every route and sheet state (light + dark), 44 px targets, focus rings,
-      # keyboard-only journey, 200 % text / 320 px reflow
-      - run: pnpm test:e2e
+      # the config starts a demo-data API (in-memory SQLite) and the web app. Includes tests/accessibility.spec.ts: axe on every
+      # route and sheet state (light + dark), 44 px targets, focus rings, keyboard-only journey, 200 % text / 320 px reflow
+      - run: pnpm e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report
           path: apps/e2e/test-results
           retention-days: 7
+
+  build:
+    name: Production build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Production API bundle boots with plain node and answers /v1/health
+        run: |
+          mkdir /tmp/prod && cp -r apps/api/dist apps/api/migrations /tmp/prod/
+          node -e "const p=require('./apps/api/package.json');require('fs').writeFileSync('/tmp/prod/package.json',JSON.stringify({name:'x',private:true,type:'module',dependencies:p.dependencies}))"
+          (cd /tmp/prod && npm install --omit=dev --no-audit --no-fund)
+          cd /tmp/prod
+          DATABASE_PATH=/tmp/prod/g.db PORT=4010 node dist/main.js &
+          for i in $(seq 1 30); do curl -fs localhost:4010/v1/health && exit 0; sleep 1; done
+          echo "API did not become healthy"; exit 1
 
   docker:
     name: Docker images build and API health

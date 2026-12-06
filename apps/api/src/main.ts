@@ -94,6 +94,7 @@ async function main() {
     sampleBasket: { barcodes: popular[0]?.barcodes ?? [] },
     clubRegistry: loadClubRegistry(resolve(env.CLUBS_FILE), log),
     refresher: refresher ? { status: async () => ({ ...(await refresher.status()), queuedRequests: priceIlClient?.queued ?? 0 }), prewarm: (area) => refresher.prewarm(area) } : undefined,
+    priceSource: priceIlClient ? { health: () => priceIlClient.health() } : undefined,
     storeSync: basket ? { status: () => holder.sync?.status() ?? { ready: false, storeCount: 0, geocoding: null }, prioritize: (ids) => holder.sync?.prioritize(ids) } : undefined,
   });
   appLog = app.log;

@@ -97,10 +97,38 @@ export interface AppDeps {
   refresher?: { status(): Promise<Record<string, unknown>>; prewarm?(area: { lat: number; lng: number; radiusKm: number; productIds: string[] }): Promise<number> };
   /** a new user's starter basket (GET /v1/baskets/sample): staple barcodes first (data/popular-baskets.json), searches as a fallback */
   sampleBasket?: { barcodes: string[]; queries?: string[] };
+  /** the price source's rate limiter and request queue (PriceIL), for GET /v1/health */
+  priceSource?: { health(): PriceSourceHealth };
   now?: () => Date;
   /** capture log output (tests) */
   logStream?: Writable;
 }
+
+/** the price source's request limiter as /v1/health reports it: counts and times only */
+export const PriceSourceHealthSchema = z.object({
+  limit: z.number().describe('requests allowed per window (client side; the free PriceIL plan allows 20, the client uses 18)'),
+  windowSeconds: z.number(),
+  available: z.number().describe('requests still free in the current window'),
+  blockedForSeconds: z.number().describe('the source answered 429: nothing is sent for this long (0 = not blocked)'),
+  waiting: z.number().describe('requests waiting for a token or a connection slot'),
+  inFlight: z.number(),
+  maxInFlight: z.number(),
+  keyed: z.boolean().describe('an API key is configured (the key itself is never shown)'),
+});
+export type PriceSourceHealth = z.infer<typeof PriceSourceHealthSchema>;
+export const HealthResponseSchema = z.object({
+  status: z.enum(['ok', 'degraded', 'error']).describe('error (HTTP 503): the database does not answer; degraded: up, but store data is still loading or the price source is blocking us'),
+  provider: z.string(),
+  uptimeSeconds: z.number(),
+  database: z.object({ ok: z.boolean(), latencyMs: z.number() }),
+  stores: z.object({ ready: z.boolean(), count: z.number() }),
+  priceSource: PriceSourceHealthSchema.nullable().describe('null with demo data (no external price source)'),
+  queue: z.object({ depth: z.number().describe('fetch jobs queued or running'), byStatus: z.record(z.number()) }).nullable(),
+  cache: z
+    .object({ rows: z.number(), stale: z.number().describe('prices older than PRICE_CACHE_TTL_HOURS (still served, refreshed in the background)'), staleAfterHours: z.number(), oldest: z.string().nullable(), newest: z.string().nullable() })
+    .nullable(),
+  lastRefresh: z.object({ at: z.string(), jobs: z.number() }).nullable().describe('the last plan of the background refresh (null: not run yet, or refresh off)'),
+});
 
 export async function buildApp(deps: AppDeps) {
   const { env } = deps;
@@ -192,10 +220,54 @@ export async function buildApp(deps: AppDeps) {
     async (v1) => {
       const r = v1.withTypeProvider<ZodTypeProvider>();
 
-      r.get('/health', { schema: { tags: ['meta'], response: { 200: z.object({ status: z.literal('ok'), provider: z.string() }) } }, config: { rateLimit: false } }, async () => ({
-        status: 'ok' as const,
-        provider: deps.data.provider.name,
-      }));
+      // liveness and the state an operator needs: never a secret, a URL or a path (test/health.test.ts checks the output)
+      const startedAt = Date.now();
+      r.get(
+        '/health',
+        {
+          schema: {
+            tags: ['meta'],
+            summary: 'Health: database round trip, store data, price-source rate limit and queue, price-cache freshness, last background refresh. 503 when the database does not answer',
+            response: { 200: HealthResponseSchema, 503: HealthResponseSchema },
+          },
+          config: { rateLimit: false },
+        },
+        async (_req, reply) => {
+          const now = deps.now?.() ?? new Date();
+          const t = performance.now();
+          let dbOk = true;
+          let storeCount = 0;
+          try {
+            storeCount = await deps.stores.count();
+          } catch {
+            dbOk = false;
+          }
+          const database = { ok: dbOk, latencyMs: Math.round((performance.now() - t) * 10) / 10 };
+          const sync = deps.storeSync?.status();
+          const stores = { ready: sync ? sync.ready : true, count: sync ? sync.storeCount : storeCount };
+          const priceSource = deps.priceSource?.health() ?? null;
+          let queue: z.infer<typeof HealthResponseSchema>['queue'] = null;
+          let cache: z.infer<typeof HealthResponseSchema>['cache'] = null;
+          let lastRefresh: z.infer<typeof HealthResponseSchema>['lastRefresh'] = null;
+          if (dbOk && deps.prices) {
+            try {
+              const byStatus = await deps.prices.cache.jobCounts();
+              queue = { depth: (byStatus.queued ?? 0) + (byStatus.running ?? 0), byStatus };
+              const c = await deps.prices.cache.count();
+              const stale = await deps.prices.cache.countOlderThan(new Date(now.getTime() - env.PRICE_CACHE_TTL_HOURS * 3_600_000));
+              cache = { rows: c.rows, stale, staleAfterHours: env.PRICE_CACHE_TTL_HOURS, oldest: c.oldest, newest: c.newest };
+              const plan = (await deps.refresher?.status())?.lastPlan as { at: string; jobs: number } | null | undefined;
+              lastRefresh = plan ?? null;
+            } catch {
+              dbOk = false;
+              database.ok = false;
+            }
+          }
+          const status = !dbOk ? 'error' : !stores.ready || (priceSource?.blockedForSeconds ?? 0) > 0 ? 'degraded' : 'ok';
+          if (!dbOk) reply.status(503);
+          return { status, provider: deps.data.provider.name, uptimeSeconds: Math.round((Date.now() - startedAt) / 1000), database, stores, priceSource, queue, cache, lastRefresh } as const;
+        },
+      );
 
       r.get(
         '/status',

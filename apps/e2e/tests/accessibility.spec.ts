@@ -10,7 +10,7 @@ import { contrastOf, focusRing, targetAudit } from '../scripts/a11y-audit.mjs';
  * back to the opener); a live region for the auto-refresh; never colour alone; 200 % text and 320 px reflow; and the whole
  * new-user → results journey with the keyboard only.
  */
-const WEB = 'http://localhost:3000';
+const WEB = `http://localhost:${process.env.E2E_WEB_PORT ?? '3000'}`;
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 
 async function axe(page: Page) {
