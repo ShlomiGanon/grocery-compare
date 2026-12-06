@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULTS, type CompareOption, type CompareResponse, type Persisted } from '@grocery/client';
 import { launchPlan, refreshDecision, requestKeyOf, RESULT_FRESH_MS, savedResultIsFresh } from './launch';
-import { clubsNote, clubStateSentence, offlineNote, resultsAnnouncement, resultsState, splitOptions, storeAt } from './results';
+import { clubsNote, clubStateSentence, offlineNote, resultsAnnouncement, resultsState, speakable, splitOptions, storeAt } from './results';
 import { deviceLocation, locationStep } from './location';
 import { canSubmitCredentials, LOGOUT_PATCH, ratioShown, signedInNote, stepRadius, stepRatio, stepWeight, weightText } from './preferences';
 
@@ -132,6 +132,11 @@ describe('results', () => {
     expect(clubStateSentence(5)).toContain('(5)');
     expect(clubStateSentence(undefined)).toContain('נכללים');
     expect(clubStateSentence(200)).toContain('נכללים');
+  });
+  it('says ₪ amounts in the server sentences as words, with their sign', () => {
+    expect(speakable('+₪12.5 מהזול ביותר')).toBe('פלוס 12.5 שקלים מהזול ביותר');
+    expect(speakable('זול ב-₪3 · −₪4 בנסיעה')).toBe('זול ב-3 שקלים · מינוס 4 שקלים בנסיעה');
+    expect(speakable('בלי סכומים')).toBe('בלי סכומים');
   });
   it('offline: the saved result stays with a note, only for connection errors', () => {
     const r = result([option('a', 1)]);

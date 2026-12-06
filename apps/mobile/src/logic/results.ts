@@ -73,3 +73,7 @@ export function clubStateSentence(clubDeals: number | undefined): string {
   if (clubDeals !== undefined && clubDeals < FEW_CLUB_DEALS) return `כרגע מעט מבצעי מועדון ברשת (${clubDeals}), ולכן ההשפעה על המחיר קטנה.`;
   return 'מבצעי מועדון של הרשת נכללים במחירים.';
 }
+
+/** "₪12" amounts inside the server's sentences (comparison line, explanation), said as "12 שקלים" by VoiceOver / TalkBack */
+export const speakable = (text: string) =>
+  text.replace(/(?:(?<=^|\s)([+−-]))?₪(\d+(?:\.\d+)?)/g, (_m, sign: string | undefined, n: string) => `${sign === '+' ? 'פלוס ' : sign ? 'מינוס ' : ''}${n} שקלים`);
