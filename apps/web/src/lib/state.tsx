@@ -3,93 +3,34 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ABORTED, createApiClient, type ApiClient, type TokenStore } from './api-client';
 import { errorCode, errorText } from './errors';
-import type { CompareRequestInput, CompareResponse, RankingMode, UserPreferences } from './types';
-import { num } from './format';
+import type { CompareResponse, UserPreferences } from './types';
+import {
+  DEFAULTS,
+  RESULT_VERSION,
+  addLine,
+  changeQty as changeQtyOf,
+  compareRequest,
+  fingerprint,
+  fromServerPreferences,
+  preferencesOf,
+  readPersisted as readSaved,
+  removeLine as removeLineOf,
+  withAreaName,
+  withLocation,
+  type BasketLine,
+  type Persisted,
+  type UserLocation,
+} from '@grocery/client/core';
 
-/** bump whenever the compare response format or its meaning changes: results saved by another version are discarded, not rendered */
-export const RESULT_VERSION = 8; // 8: ranking modes, partial-basket stores (complete, missingItems), comparisonLine; 7: meta.clubs (club data per chain); 6: partial + pending (time budget); 5: unlocatedOptions + meta.unlocatedStores / borrowedPriceRatio
+// the state model, its request and its pure updates live in the shared client package (also used by the Expo app)
+export { RESULT_VERSION, RECENT_LOCATIONS, placeName, preferencesOf, compareRequest, fingerprint } from '@grocery/client/core';
+export type { BasketLine, UserLocation, Persisted } from '@grocery/client/core';
 
-export interface BasketLine {
-  productId: string;
-  nameHe: string;
-  qty: number;
-  /** UI hint only (quantity step); never used for pricing. */
-  isWeighted?: boolean;
-}
-export interface UserLocation {
-  lat: number;
-  lng: number;
-  label: string;
-  /** the town of the nearest stores (from the server); null/absent until known */
-  area?: string | null;
-}
-/** how many recent locations are kept */
-export const RECENT_LOCATIONS = 3;
-const sameLocation = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lng - b.lng) < 1e-4;
-/** the short name of a location for the location bar: the area when known, otherwise the label up to its first comma */
-export const placeName = (l: UserLocation) => l.area || l.label.split(',')[0]!.trim();
-interface Persisted {
-  basket: BasketLine[];
-  location: UserLocation | null;
-  radiusKm: number;
-  clubs: string[];
-  distanceWeight: number;
-  /** also compare stores whose location is unknown (shown separately, ranked by price only) */
-  includeUnlocated: boolean;
-  /** the user's borrowed-price ratio; null = the server's default (range and default come from GET /v1/settings) */
-  borrowedPriceRatio: number | null;
-  /** how the results are ordered */
-  rankingMode: RankingMode;
-  /** the last RECENT_LOCATIONS places, newest first */
-  recentLocations: UserLocation[];
-  /** the basket is the starter basket the app filled in for a new user (not chosen by them) */
-  sampleBasket?: boolean;
-  last: CompareResponse | null;
-  /** the request `last` answers (its JSON): an identical request is never sent again by the auto-refresh */
-  lastRequestKey?: string | null;
-  /** RESULT_VERSION the saved `last` was produced under */
-  lastVersion?: number;
-  /** fingerprint() of the saved `last` as it was saved (written by persist, read once on load) */
-  lastFingerprint?: string | null;
-}
-
-const DEFAULTS: Persisted = { basket: [], location: null, radiusKm: 5, clubs: [], distanceWeight: 0.5, includeUnlocated: false, borrowedPriceRatio: null, rankingMode: 'cheapest', recentLocations: [], sampleBasket: false, last: null, lastRequestKey: null, lastVersion: RESULT_VERSION };
-
-/** the preferences kept on the server (GET/PUT /v1/me/preferences), from the state */
-export function preferencesOf(s: Persisted): UserPreferences {
-  const loc = (l: UserLocation) => ({ lat: l.lat, lng: l.lng, label: l.label.slice(0, 300), area: l.area ?? null });
-  return {
-    clubs: [...s.clubs].sort(),
-    rankingMode: s.rankingMode,
-    distanceWeight: s.distanceWeight,
-    includeUnlocated: s.includeUnlocated,
-    radiusKm: s.radiusKm,
-    ...(s.borrowedPriceRatio !== null ? { borrowedPriceRatio: s.borrowedPriceRatio } : {}),
-    lastLocation: s.location ? loc(s.location) : null,
-    recentLocations: s.recentLocations.slice(0, RECENT_LOCATIONS).map(loc),
-  };
-}
 /** how long preference changes must stay unchanged before they are written to the server */
 export const PREFS_SAVE_MS = 800;
 const KEY = 'gc_state_v1';
 const TOKEN_KEY = 'gc_token';
 
-/**
- * Fingerprint of a saved result (FNV-1a, 32 bit, over its JSON). Every result in the state passed the response schema when it
- * arrived (api-client), and the fingerprint is saved with it: on the next page load a result whose JSON still has that fingerprint,
- * saved by this RESULT_VERSION, is the very result that was checked, and is shown without loading the validator (Zod, ~76 kB) and
- * checking it again. Anything else (another version, an edited or damaged entry) is checked in full and dropped if it fails, as before.
- * Phase 9: that download and check sat on the critical path of the results and store pages, which render nothing until hydrated.
- * It guards against accident, not against someone editing their own storage (who gains nothing from it).
- */
-export function fingerprint(s: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return `${s.length.toString(36)}.${(h >>> 0).toString(36)}`;
-}
 /** the fingerprint of each result object, computed once (the state is saved after every change) */
 const fingerprints = new WeakMap<object, string>();
 const fingerprintOf = (last: CompareResponse) => {
@@ -135,19 +76,6 @@ export interface CompareRun {
 /** how long settings must stay unchanged before the results are refreshed automatically */
 export const AUTO_REFRESH_MS = 400;
 
-/** the comparison request for the current state, or null when it cannot run (no location or an empty basket) */
-export function compareRequest(s: Persisted): CompareRequestInput | null {
-  if (!s.location || s.basket.length === 0) return null;
-  return {
-    items: s.basket.map((l) => ({ productId: l.productId, qty: l.qty })),
-    location: { lat: s.location.lat, lng: s.location.lng },
-    radiusKm: s.radiusKm,
-    // borrowedPriceRatio null = the server's configured default
-    preferences: { clubs: [...s.clubs].sort(), rankingMode: s.rankingMode, distanceWeight: s.distanceWeight, includeUnlocated: s.includeUnlocated, ...(s.borrowedPriceRatio !== null ? { borrowedPriceRatio: s.borrowedPriceRatio } : {}) },
-    topN: 5,
-  };
-}
-
 interface Ctx extends Persisted {
   hydrated: boolean;
   /** a saved result was found but is unusable (older format / invalid): it was discarded, the user should re-run the comparison */
@@ -174,30 +102,8 @@ interface Ctx extends Persisted {
 
 const StateCtx = createContext<Ctx | null>(null);
 
-/**
- * parses saved state; a saved result from another app version (or one that fails the schema) is dropped, not rendered. The schema
- * check (and Zod with it) is loaded only when there is a saved result to check, so it stays out of every page's first load.
- */
-async function readPersisted(raw: string): Promise<{ state: Persisted; discardedLast: boolean } | null> {
-  try {
-    const saved = { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Persisted>) };
-    let discardedLast = false;
-    if (saved.last && saved.lastVersion === RESULT_VERSION && saved.lastFingerprint === fingerprint(JSON.stringify(saved.last))) {
-      fingerprints.set(saved.last, saved.lastFingerprint); // the very result that was checked on arrival
-    } else if (saved.last) {
-      const { validateCompareResponse } = await import('@grocery/shared');
-      const check = validateCompareResponse(saved.last);
-      if (saved.lastVersion !== RESULT_VERSION || !check.ok) {
-        console.warn('discarding a saved comparison result: it was produced by another version of the app or does not match the schema', { savedVersion: saved.lastVersion, currentVersion: RESULT_VERSION, problems: check.ok ? [] : check.problems });
-        saved.last = null;
-        discardedLast = true;
-      }
-    }
-    return { state: saved, discardedLast };
-  } catch {
-    return null;
-  }
-}
+/** parses saved state (shared rules); a result that is trusted by its fingerprint is remembered so it is not fingerprinted again */
+const readPersisted = (raw: string) => readSaved(raw, (last, fp) => fingerprints.set(last, fp));
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Persisted>(DEFAULTS);
@@ -259,28 +165,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, []);
   // any change the user makes to the basket makes it theirs (no longer the starter basket)
   const setBasket = useCallback((basket: BasketLine[]) => setState((s) => ({ ...s, basket, sampleBasket: false })), []);
-  const addProduct = useCallback((p: { id: string; nameHe: string; isWeighted: boolean }) => {
-    setState((s) => {
-      if (s.basket.some((l) => l.productId === p.id)) return s;
-      return { ...s, sampleBasket: false, basket: [...s.basket, { productId: p.id, nameHe: p.nameHe, qty: 1, isWeighted: p.isWeighted }] };
-    });
-  }, []);
-  const changeQty = useCallback((productId: string, dir: 1 | -1) => {
-    setState((s) => ({
-      ...s,
-      sampleBasket: false,
-      basket: s.basket.flatMap((l) => {
-        if (l.productId !== productId) return [l];
-        const step = l.isWeighted ? 0.5 : 1;
-        const qty = Math.round((l.qty + dir * step) * 10) / 10;
-        return qty > 0 ? [{ ...l, qty }] : [];
-      }),
-    }));
-  }, []);
-  const removeLine = useCallback(
-    (productId: string) => setState((s) => ({ ...s, sampleBasket: false, basket: s.basket.filter((l) => l.productId !== productId) })),
-    [],
-  );
+  const addProduct = useCallback((p: { id: string; nameHe: string; isWeighted: boolean }) => setState((s) => addLine(s, p)), []);
+  const changeQty = useCallback((productId: string, dir: 1 | -1) => setState((s) => changeQtyOf(s, productId, dir)), []);
+  const removeLine = useCallback((productId: string) => setState((s) => removeLineOf(s, productId)), []);
 
   // ---- the comparison runner: one at a time, the newest wins; settings changes refresh the results after a short pause ----
   const [run, setRun] = useState<CompareRun>({ loading: false, live: null, error: null, mismatch: false });
@@ -346,16 +233,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   // ---- location: recent places, area name and pre-warm ----
   const setLocation = useCallback((loc: UserLocation) => {
     const s = stateRef.current;
-    const known = s.recentLocations.find((r) => sameLocation(r, loc));
-    const next: UserLocation = { ...loc, area: loc.area ?? known?.area ?? null };
-    setState((st) => ({ ...st, location: next, recentLocations: [next, ...st.recentLocations.filter((r) => !sameLocation(r, next))].slice(0, RECENT_LOCATIONS) }));
+    const next = withLocation(s, loc).location!;
+    setState((st) => withLocation(st, loc));
     // one request: the area name for the bar, and the area's prices queued at background priority before the first comparison
     api
       .prepareArea({ location: { lat: next.lat, lng: next.lng }, radiusKm: s.radiusKm, productIds: s.basket.map((l) => l.productId) })
       .then(({ area }) => {
         if (!area || area === next.area) return;
-        const named = (l: UserLocation) => (sameLocation(l, next) ? { ...l, area } : l);
-        setState((st) => ({ ...st, location: st.location ? named(st.location) : st.location, recentLocations: st.recentLocations.map(named) }));
+        setState((st) => withAreaName(st, next, area));
       })
       .catch(() => undefined); // best effort: the label stays, and a comparison fetches what it needs itself
   }, []);
@@ -368,18 +253,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     try {
       const p = await api.getPreferences();
       // an account that never saved preferences has nothing to give: this device's settings are written to it instead
-      if (p.savedAt) {
-        const loc = (l: NonNullable<UserPreferences['lastLocation']>): UserLocation => ({ lat: l.lat, lng: l.lng, label: l.label, area: l.area });
-        const fromServer: Partial<Persisted> = {
-          clubs: p.clubs,
-          rankingMode: p.rankingMode,
-          distanceWeight: p.distanceWeight,
-          includeUnlocated: p.includeUnlocated,
-          radiusKm: p.radiusKm,
-          borrowedPriceRatio: p.borrowedPriceRatio ?? null,
-          ...(p.lastLocation ? { location: loc(p.lastLocation) } : {}),
-          ...(p.recentLocations.length ? { recentLocations: p.recentLocations.map(loc) } : {}),
-        };
+      const fromServer = fromServerPreferences(p);
+      if (fromServer) {
         serverPrefs.current = JSON.stringify(preferencesOf({ ...stateRef.current, ...fromServer }));
         setState((s) => ({ ...s, ...fromServer }));
       }
@@ -420,27 +295,4 @@ export function useAppState(): Ctx {
 }
 
 // Display-only formatting helpers (no calculations on prices).
-export { money, km } from './format';
-/** pack size for display: 0.75 kg -> 750 גרם, 0.5 l -> 500 מ״ל */
-export function sizeText(s: { value: number; unit: 'kg' | 'l' | 'unit' } | null | undefined): string {
-  if (!s) return '';
-  const n = num;
-  if (s.unit === 'kg') return s.value < 1 ? `${n(s.value * 1000)} גרם` : `${n(s.value)} ק״ג`;
-  if (s.unit === 'l') return s.value < 1 ? `${n(s.value * 1000)} מ״ל` : `${n(s.value)} ליטר`;
-  return `${n(s.value)} יח׳`;
-}
-
-/** "street, city" for display; the city is not repeated when the source's address already ends with it ("בעלי המלאכה 3 , נתיבות") */
-export const storeAddress = (s: { address?: string | null; city: string }) => {
-  const a = (s.address ?? '').replace(/[\s,]+$/, '').trim();
-  if (!a) return s.city || 'כתובת לא ידועה';
-  const norm = (x: string) => x.replace(/["'״׳-]/g, ' ').replace(/\s+/g, ' ').trim();
-  return norm(a).endsWith(norm(s.city)) ? a.replace(/\s+,/g, ',') : `${a}, ${s.city}`;
-};
-export const dateTime = (iso: string) => {
-  try {
-    return new Date(iso).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' });
-  } catch {
-    return iso;
-  }
-};
+export { money, km, sizeText, storeAddress, dateTime } from './format';

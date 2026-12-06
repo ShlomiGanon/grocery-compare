@@ -17,7 +17,7 @@ const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? rootEnv('NEXT_PUBLIC_API_URL')
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  transpilePackages: ['@grocery/shared'],
+  transpilePackages: ['@grocery/shared', '@grocery/client'],
   reactStrictMode: true,
   ...(apiUrl ? { env: { NEXT_PUBLIC_API_URL: apiUrl } } : {}),
 };
