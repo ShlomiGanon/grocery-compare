@@ -45,10 +45,18 @@ Install it at **user** scope from inside a `claude` session:
 Choose "user" scope when asked (so it is not written into the project). Verify with `/apple-design` (listed as
 `apple-design:apple-design`); it should load the HIG reference skill. Restart the session if it does not appear.
 
-**In the Claude desktop app** (Code tab) the `/plugin` dialog is not available. There, add the plugin **"Mobile App Design (iOS)"**
-(UXKIN) from the Anthropic plugin directory instead and start a new session; its skills `ios-screens`, `ios-flows` and `ios-review`
-count as the Apple design skill for AGENTS.md (D-35). Its UXKIN MCP server is optional and not used: the agent sends no project
-data to it.
+**In the Claude desktop app** (Code tab) the `/plugin` dialog is not available. Install from a PowerShell terminal with the
+`claude` command instead (how machine B got it, 2026-12-07); a running session may pick it up, otherwise start a new one:
+
+```text
+claude plugin marketplace add tzzs/apple-design-skill
+claude plugin install apple-design@tzzs --scope user
+claude plugin list        # must show apple-design
+```
+
+Fallback, only if that install is not possible: the directory plugin **"Mobile App Design (iOS)"** (UXKIN); its skills
+`ios-screens`, `ios-flows` and `ios-review` also count as the Apple design skill for AGENTS.md (D-35). Its UXKIN MCP server is
+optional and not used: the agent sends no project data to it.
 
 ## 4. Local CLAUDE.md that points to AGENTS.md
 

@@ -194,6 +194,9 @@ source. The plan ([WORK_PLAN.md](WORK_PLAN.md)) holds the full text of each phas
   Design (iOS)" (UXKIN; skills `ios-screens`, `ios-flows`, `ios-review`) satisfies AGENTS.md's rule for UI work. Reason: the Claude
   desktop app has no `/plugin` dialog for `tzzs/apple-design-skill`, and `apple-design` is not in the plugin directory. Its optional
   UXKIN MCP server is not used. With neither skill loaded, still no UI work.
+- **Update, same day:** `apple-design` was then installed on machine B from a terminal (`claude plugin marketplace add
+  tzzs/apple-design-skill`, `claude plugin install apple-design@tzzs --scope user`; [AGENT_SETUP.md](AGENT_SETUP.md)) and loads,
+  so the Phase 12 screens use it. "Mobile App Design (iOS)" stays an accepted fallback.
 - **Reversible:** yes; one rule in AGENTS.md. **Source:** owner, in the Phase 12 screens session.
 
 ### D-37 · 2026-12-08 · Machine A runs only the Phase 10 3-day run; development on machine B (owner)
