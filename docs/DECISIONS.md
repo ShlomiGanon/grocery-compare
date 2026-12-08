@@ -180,3 +180,21 @@ source. The plan ([WORK_PLAN.md](WORK_PLAN.md)) holds the full text of each phas
   the per-user routes for Node.js and gitleaks: they never need a prompt and give the same tools. Items 12 and 13 (all-users, no
   per-user route) are still tried through winget for such an account and skipped for a standard user.
 - **Reversible:** yes; one condition in `:PLAN_ROUTES`. **Source:** owner instruction; [SETUP.md](SETUP.md#restricted-networks-and-non-admin-accounts).
+
+### D-37 · 2026-12-08 · Machine A runs only the Phase 10 3-day run; development on machine B (owner)
+- **Context:** with the :4010 API running, machine A (6 GB) had about 500 MB free: too little for the test suite (about 2 GB free)
+  or a typecheck (about 1.5 GB) without risking the run.
+- **Decision:** machine A is dedicated to the 3-day run, its day checks and the Phase 10 finish. All Phase 11 and Phase 12 work,
+  tests and builds happen on machine B. Phase 11 groundwork (code and tests on the layer branches) goes on before v1.1.0; nothing
+  of it is merged into `main` before v1.1.0.
+- **Reversible:** yes, after v1.1.0 is tagged. **Source:** owner instruction.
+
+### D-38 · 2026-12-08 · Phase 10 3-day run restarted as run 2: 2026-12-08, 09, 10 (owner)
+- **Context:** run 1's API was started as a background child of an agent session and stopped with it (log ends 17:57 Israel time on
+  2026-12-06, no error or crash line, no crash in the Windows logs, machine asleep only from 19:01). Day 1 (2026-12-06) had
+  passed; day 2 never ran.
+- **Decision:** with the owner's go, the database was backed up (`backups/grocery-before-run2-20261208.db`) and the API restarted
+  with the same settings, created through WMI so no session owns it ([RUNBOOK.md](RUNBOOK.md#starting-the-run-api)). The three
+  days count from the restart: 2026-12-08 (passed: all four chains, Victory's first run), 09, 10. v1.1.0 follows day 3.
+- **Consequences:** v1.1.0 moves from 2026-12-08 to 2026-12-10 at the earliest. Run 1's day-1 impact rows stay as a reference.
+- **Source:** owner instruction.

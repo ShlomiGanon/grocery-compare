@@ -560,6 +560,9 @@ Phase 11 — evaluate transparency files as the regular-price source. Branch fea
   tracked Markdown: `AGENTS.md` (entry point) and `docs/AGENT_SETUP.md` (one-time setup). A local `.claude/CLAUDE.md` holds only
   "Read AGENTS.md first."
 - **Git email unchanged** (owner, 2026-12-06): no history rewrite and no noreply switch for now.
+- **Phase 10 run 2 and a dedicated machine A** (owner, 2026-12-08): run 1 stopped after day 1 with the agent session that had
+  started it, so the 3-day run restarted on 2026-12-08 (days 2026-12-08, 09, 10; v1.1.0 after day 3). Machine A runs only that;
+  Phase 11 groundwork and Phase 12 continue on machine B (docs/DECISIONS.md D-37, D-38).
 
 ---
 
