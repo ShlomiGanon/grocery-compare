@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Image, Platform, Text, View, type LayoutChangeEvent } from 'react-native';
 import type { MapMarker, MapSurfaceProps } from './provider';
 import { OSM_ATTRIBUTION, tileLayout } from './osm-tiles';
 
@@ -28,8 +28,9 @@ export function makeOsmSurface(tileUrl: string, userAgent: string) {
     return (
       <View style={{ flex: 1, direction: 'ltr', overflow: 'hidden' }} onLayout={onLayout} testID={testID}>
         {layout?.tiles.map((t) => (
-          // OpenStreetMap's tile policy asks every app to say who it is (User-Agent); tiles are cached by the image loader
-          <Image key={t.key} source={{ uri: t.url, headers: { 'User-Agent': userAgent } }} style={{ position: 'absolute', left: t.left, top: t.top, width: 256, height: 256 }} />
+          // OpenStreetMap's tile policy asks every app to say who it is (User-Agent); tiles are cached by the image loader. A browser
+          // sends its own User-Agent and Referer and may not set them, so the web build loads the plain URL.
+          <Image key={t.key} source={Platform.OS === 'web' ? { uri: t.url } : { uri: t.url, headers: { 'User-Agent': userAgent } }} style={{ position: 'absolute', left: t.left, top: t.top, width: 256, height: 256 }} />
         ))}
         {layout
           ? markers.map((m) => {

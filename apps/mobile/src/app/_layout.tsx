@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { I18nManager, useColorScheme, View } from 'react-native';
+import { I18nManager, Platform, useColorScheme, View } from 'react-native';
 import { DarkTheme, DefaultTheme, LocaleProvider, Stack, ThemeProvider, type NativeStackNavigationOptions } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -14,6 +14,12 @@ import { useColors } from '../ui/theme';
 if (!I18nManager.isRTL) {
   I18nManager.allowRTL(true);
   I18nManager.forceRTL(true);
+}
+// In a browser, I18nManager does nothing: the page's own direction and language make the layout right to left (react-native-web
+// follows the document's dir) and let the browser and screen readers treat the text as Hebrew.
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  document.documentElement.dir = 'rtl';
+  document.documentElement.lang = 'he';
 }
 
 /** the services are built once; a missing or bad EXPO_PUBLIC_API_URL is shown, not thrown on every render */

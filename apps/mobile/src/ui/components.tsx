@@ -49,11 +49,12 @@ export type IconName = keyof typeof ICONS;
 /** decorative by default (hidden from the screen reader): the control around it carries the name */
 export function Icon({ name, size = 20, color }: { name: IconName; size?: number; color: string }) {
   const icon = ICONS[name];
-  // SF Symbols' ".forward" glyphs mirror by themselves in a right-to-left layout; Material glyphs do not
-  const flip = 'mirror' in icon && icon.mirror && Platform.OS === 'android' && I18nManager.isRTL;
+  // SF Symbols' ".forward" glyphs mirror by themselves in a right-to-left layout; Material glyphs (Android, and the web build, which
+  // draws the same Material Symbols font) do not. In a browser I18nManager does not know the layout is RTL; the page always is.
+  const flip = 'mirror' in icon && icon.mirror && ((Platform.OS === 'android' && I18nManager.isRTL) || Platform.OS === 'web');
   return (
     <View accessible={false} importantForAccessibility="no-hide-descendants" style={flip ? styles.flip : undefined}>
-      <SymbolView name={{ ios: icon.ios, android: icon.android }} size={size} tintColor={color} />
+      <SymbolView name={{ ios: icon.ios, android: icon.android, web: icon.android }} size={size} tintColor={color} />
     </View>
   );
 }

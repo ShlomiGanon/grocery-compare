@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { I18nManager, Pressable } from 'react-native';
+import { I18nManager, Platform, Pressable } from 'react-native';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { Icon, Txt } from '../ui/components';
 import { MIN_TARGET, space, useColors } from '../ui/theme';
@@ -35,7 +35,8 @@ export function SwipeToDelete({ children, onDelete, testID }: { children: ReactN
     </Pressable>
   );
   // the trailing side: physical left in RTL, right in LTR
-  const trailing = I18nManager.isRTL ? { renderLeftActions: action } : { renderRightActions: action };
+  // in a browser I18nManager does not know the layout is right to left; the page always is (app/_layout.tsx)
+  const trailing = I18nManager.isRTL || Platform.OS === 'web' ? { renderLeftActions: action } : { renderRightActions: action };
   return (
     <ReanimatedSwipeable
       ref={ref}
