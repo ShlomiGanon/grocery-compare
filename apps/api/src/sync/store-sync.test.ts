@@ -272,6 +272,26 @@ describe('automatic background pass', () => {
   });
 });
 
+describe('STORE_SYNC_ENABLED=false', () => {
+  it('a due sync is not run and no timer is set: the provider is never asked for stores; the stored stores are served as ready', async () => {
+    const h = freshDb();
+    handles.push(h);
+    const stores = new KyselyStoreRepository(h.db);
+    let asked = 0;
+    const list = () => [store('1', 'הרצל 1', 'פתח תקוה', { lat: PT.lat, lng: PT.lng })];
+    await new StoreSync(fakeProvider(list), stores, null, { intervalHours: 24, geocode: 'off', initialIntervalMs: 0, periodicIntervalMs: 0, autoAddressPass: false }).run();
+    // two days later the sync is due, but it is off
+    const later = new Date(Date.now() + 48 * 3_600_000);
+    const off = new StoreSync(fakeProvider(() => (asked++, list())), stores, null, { intervalHours: 24, geocode: 'off', initialIntervalMs: 0, periodicIntervalMs: 0, autoAddressPass: false, enabled: false, now: () => later });
+    expect(await off.isDue()).toBe(true);
+    await off.start();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(asked).toBe(0);
+    expect(off.status()).toMatchObject({ ready: true, storeCount: 1 });
+    off.stop();
+  });
+});
+
 describe('"loading store data" state', () => {
   it('an empty answer while the first sync is running means loading, not "no stores"', async () => {
     const ctx = await createTestContext({ empty: true, storeSync: { status: () => ({ ready: false, storeCount: 0, geocoding: null }), prioritize: () => {} } });

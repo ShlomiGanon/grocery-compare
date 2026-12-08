@@ -15,6 +15,21 @@ import type { DistanceProvider, StoreRepository } from '../repos/stores';
 import { Budget } from './budget';
 import { applyClubPricing } from '../engine/clubs';
 import type { ClubCatalog } from '../clubs/catalog';
+import { PRICEIL_CHAIN } from '../providers/priceil/priceil-provider';
+import type { PromotionRepository } from '../transparency/repo';
+import { toEnginePromos } from '../transparency/promos';
+
+/** promotions from the chains' transparency files (Phase 10): read from the local database, never fetched during a comparison */
+export interface PromotionSource {
+  repo: Pick<PromotionRepository, 'forStores'>;
+  /** promotions from an older file are not applied */
+  maxAgeHours: number;
+  /** chains whose files are read */
+  chains: ReadonlySet<string>;
+  /** the chain's last run failed as a whole: regular prices only until a run succeeds */
+  chainFailed(chainId: string): boolean;
+}
+type PromoData = CompareOption['promoData'];
 
 /** The price source failed (or answered nothing usable): the route turns it into PROVIDER_UNAVAILABLE / PROVIDER_RATE_LIMIT. */
 export class ProviderUnavailableError extends Error {
@@ -96,6 +111,8 @@ interface Collected {
   partial: boolean;
   /** stores whose prices were still being fetched when the budget ran out */
   pending: string[];
+  /** the store's promotion data state (default: none) */
+  promoData?: (store: StoreInfo) => PromoData;
   /** how many of the stores in range the comparison considered (basket sources: a bounded area, see areaStores) */
   considered?: number;
 }
@@ -123,6 +140,8 @@ export class CompareService {
       prices?: { cache: PriceCacheRepository; fetcher: PriceFetcher };
       /** which chains have loyalty-club data */
       clubs?: ClubCatalog;
+      /** chain promotions from the transparency files (basket price sources) */
+      promotions?: PromotionSource;
     },
   ) {}
 
@@ -138,7 +157,7 @@ export class CompareService {
       currency: 'ILS' as const,
       vatIncluded: true as const,
       provider: data.provider.name,
-      promotionsIncluded: !isBasketProvider(data.provider),
+      promotionsIncluded: !isBasketProvider(data.provider) || !!this.deps.promotions,
       approximateLocations: false,
       storesLoading: false,
       locationsRefining: false,
@@ -282,8 +301,10 @@ export class CompareService {
         store: c.store,
         basket: lines,
         quotes: c.quotes,
-        // the one club rule (applyClubPricing): club-only promotions count only at chains with club data, and only for members
-        promos: applyClubPricing(collected.promos.get(c.store.id) ?? [], { chainHasClubData: clubChains.has(c.store.chainId), userClubs }).promos,
+        // the one club rule (applyClubPricing): club-only promotions count only at chains with club data, and only for members;
+        // a chain whose source price may already include sales gets none of its promotions (data/clubs.json promo_on_top)
+        promos: applyClubPricing(collected.promos.get(c.store.id) ?? [], { chainHasClubData: clubChains.has(c.store.chainId), userClubs, promoOnTop: this.deps.clubs?.promoOnTop(c.store.chainId) ?? true }).promos,
+        promoData: collected.promoData ? collected.promoData(c.store) : { state: 'current', publishedAt: null },
         userClubs,
         userDistanceWeight: req.preferences.distanceWeight,
         now,
@@ -419,7 +440,41 @@ export class CompareService {
     const carriesAll = (s: StoreInfo) => fullyKnown(s) && priced.every((p) => known.get(s.id)!.get(p.id)!.matchKind !== 'missing');
     // at most MAX_UNLOCATED_STORES stores with no known location: for now those the cache knows best (re-chosen below with the compare rows)
     let unlocatedSel = [...unlocated].sort((a, b) => uncached(a).length - uncached(b).length || a.id.localeCompare(b.id)).slice(0, config.MAX_UNLOCATED_STORES);
-    const picture = (sizes = new Map<string, Size | null>()) => finish(this.fromCache(basket, priced, unreferenced, candidates, unlocatedSel, known, borrowedRatio, outstanding(), sizes, now));
+    // chain promotions for the stores in play (local database): the barcodes of each basket product are its PriceIL aliases plus the
+    // barcode each store's price was found under
+    const P = this.deps.promotions;
+    const aliasBarcodes = new Map<string, Set<string>>();
+    if (P) for (const [pid, codes] of await this.deps.data.registry.codesFor(PRICEIL_CHAIN, pricedIds)) aliasBarcodes.set(pid, new Set(codes.filter((c) => c.startsWith('b:')).map((c) => c.slice(2))));
+    let promoByStore = new Map<string, { publishedAt: Date; promos: Promo[] }>();
+    const barcodesAt = (storeId: string) => {
+      const m = new Map<string, Set<string>>();
+      for (const pid of pricedIds) {
+        const set = new Set(aliasBarcodes.get(pid) ?? []);
+        const code = known.get(storeId)?.get(pid)?.itemCode;
+        if (code) set.add(code);
+        m.set(pid, set);
+      }
+      return m;
+    };
+    const loadPromos = async () => {
+      if (!P) return;
+      const inPlay = [...candidates, ...unlocatedSel].filter((s) => P.chains.has(s.chainId) && !P.chainFailed(s.chainId));
+      if (!inPlay.length) return;
+      const all = new Set<string>();
+      for (const s of inPlay) for (const set of barcodesAt(s.id).values()) for (const b of set) all.add(b);
+      const got = await P.repo.forStores(inPlay.map((s) => s.id), [...all], now, P.maxAgeHours);
+      promoByStore = new Map([...got].map(([id, sp]) => [id, { publishedAt: sp.publishedAt, promos: toEnginePromos(sp.promos, barcodesAt(id)) }]));
+    };
+    const promoData = (s: StoreInfo): PromoData => {
+      if (!P || !P.chains.has(s.chainId)) return { state: 'none', publishedAt: null };
+      const sp = P.chainFailed(s.chainId) ? undefined : promoByStore.get(s.id);
+      return sp ? { state: 'current', publishedAt: sp.publishedAt.toISOString() } : { state: 'not_current', publishedAt: null };
+    };
+    const picture = (sizes = new Map<string, Size | null>()) => {
+      const c = finish(this.fromCache(basket, priced, unreferenced, candidates, unlocatedSel, known, borrowedRatio, outstanding(), sizes, now));
+      return { ...c, promos: new Map([...promoByStore].map(([id, sp]) => [id, sp.promos])), promoData };
+    };
+    await loadPromos();
     onSnapshot?.(picture());
 
     // stale-while-revalidate: stale answers are used now and refreshed in the background, nearest stores first
@@ -551,6 +606,8 @@ export class CompareService {
       { candidateStores: candidates.length, fromCache: candidates.filter(fullyKnown).length - answered, fetched: answered, pending: pending.length, queuedForRefresh: split.length, chainsInRange: chainsInRange.size },
       `basket compare: ${candidates.length} stores in range, ${candidates.filter(fullyKnown).length} known (${answered} fetched now), ${pending.length} pending, ${split.length} refresh jobs queued`,
     );
+    // stores priced during this comparison may have found products under other barcodes
+    if (answered) await loadPromos();
     return picture(sizes);
   }
 

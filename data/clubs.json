@@ -1,12 +1,19 @@
 {
-  "description": "Loyalty-club data per chain of the real price source (PriceIL). has_club_data: true only when a source supplies that chain's club prices; there are NO estimated discount rules. Research: docs/CLUBS_DATA.md.",
+  "description": "Loyalty-club data per chain. Real mode: PriceIL supplies regular prices only; club and promotion prices come from the chains' own price-transparency files (PromoFull, docs/TRANSPARENCY_NOTES.md). has_club_data: true only for chains whose files are read; clubs maps the files' ClubID codes to the names shown in the club selector; promo_on_top: the chain's promotions are applied on top of PriceIL's price, which was checked to be the regular price (2026-12-06, step 0). There are NO estimated discount rules. Research: docs/CLUBS_DATA.md.",
   "source": "priceil",
-  "researched": "2026-12-01",
+  "researched": "2026-12-06",
   "chains": [
     {
       "chainId": "7290027600007",
       "nameHe": "שופרסל",
-      "has_club_data": false
+      "has_club_data": true,
+      "promo_on_top": true,
+      "clubs": [
+        {
+          "code": "2",
+          "nameHe": "מועדון האשראי של שופרסל"
+        }
+      ]
     },
     {
       "chainId": "7290172900007",
@@ -16,12 +23,26 @@
     {
       "chainId": "7290055700007",
       "nameHe": "קרפור",
-      "has_club_data": false
+      "has_club_data": true,
+      "promo_on_top": true,
+      "clubs": [
+        {
+          "code": "2",
+          "nameHe": "מועדון קרפור (אשראי או אפליקציה)"
+        }
+      ]
     },
     {
       "chainId": "7290058140886",
       "nameHe": "רמי לוי שיווק השקמה",
-      "has_club_data": false
+      "has_club_data": true,
+      "promo_on_top": true,
+      "clubs": [
+        {
+          "code": "1",
+          "nameHe": "מועדון הלקוחות של רמי לוי"
+        }
+      ]
     },
     {
       "chainId": "7290058160839",
@@ -51,7 +72,14 @@
     {
       "chainId": "7290696200003",
       "nameHe": "ויקטורי",
-      "has_club_data": false
+      "has_club_data": true,
+      "promo_on_top": true,
+      "clubs": [
+        {
+          "code": "2",
+          "nameHe": "מועדון האשראי של ויקטורי"
+        }
+      ]
     },
     {
       "chainId": "7290873255550",

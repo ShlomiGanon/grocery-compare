@@ -54,10 +54,10 @@ export async function basketPath(web) {
   return (await fetch(web + '/basket')).ok ? '/basket' : '/';
 }
 
-/** basket of three demo products, location by GPS, first comparison; ends on the results with the results on screen */
-export async function buildState(page, web) {
+/** basket of demo products (three by default), location by GPS, first comparison; ends on the results with the results on screen */
+export async function buildState(page, web, products = ['חלב', 'לחם', 'ביצים']) {
   await page.goto(web + (await basketPath(web)));
-  for (const q of ['חלב', 'לחם', 'ביצים']) await addFirst(page, q);
+  for (const q of products) await addFirst(page, q);
   await page.goto(web + '/location');
   await page.getByRole('button', { name: /השתמש(ו)? במיקום שלי/ }).click();
   await page.getByText(/המיקום הנוכחי שלי/).first().waitFor();

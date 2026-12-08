@@ -73,6 +73,11 @@ export default function StoreDetailPage() {
           הסכום כאן הוא רק עבור המוצרים הזמינים, ולכן הוא אינו סכום של סל מלא.
         </div>
       )}
+      {option.promoData?.state === 'not_current' && (
+        <div className="notice warn" data-testid="promos-not-current-note">
+          קובץ המבצעים של הסניף הזה אינו עדכני (ישן מ-36 שעות או שלא התקבל), ולכן המחירים כאן הם מחירים רגילים, בלי מבצעים והטבות מועדון.
+        </div>
+      )}
       <p className="comparison-line tabular"><Speakable text={option.comparisonLine} /></p>
 
       <div className="card">
@@ -118,6 +123,13 @@ export default function StoreDetailPage() {
                   {it.priceSource === 'name' && <span className="badge warn" data-testid="price-source-name">מחיר לפי התאמת שם</span>}
                   {it.match?.sizeStatus === 'different' && <span className="badge warn" data-testid="size-different">גודל שונה מהמבוקש</span>}
                   {it.priceSource === 'chain' && <span className="badge warn" data-testid="price-source-chain">מחיר מסניף אחר ברשת · זמינות בסניף לא מאומתת</span>}
+                  {/* the tag is a word ("מבצע" / "מועדון") with an icon; its colour only repeats it */}
+                  {it.promo && (
+                    <span className={it.promo.clubOnly ? 'badge club' : 'badge ok'} data-testid="item-promo-tag">
+                      <Tag className="icon" aria-hidden="true" />
+                      {it.promo.clubOnly ? 'מועדון' : 'מבצע'}
+                    </span>
+                  )}
                 </strong>
                 <span>
                   {/* the struck price is said as "מחיר קודם", not only shown crossed out (never a visual-only meaning) */}
@@ -143,6 +155,14 @@ export default function StoreDetailPage() {
               )}
               <div className="muted">
                 <span className="num">{it.qty}</span> <span aria-hidden="true">×</span><span className="sr-only">כפול</span> <Money value={it.unitPrice} />
+                {it.clubPrice !== null && it.clubPrice !== undefined && it.clubPrice < it.unitPrice && (
+                  <span data-testid="item-club-price">
+                    {' · '}
+                    <span className="sr-only">מחיר רגיל ליחידה </span>
+                    <Money value={it.unitPrice} className="strike" /> מחיר מועדון ליחידה <Money value={it.clubPrice} />
+                  </span>
+                )}
+                {it.promoEndsAt && <> · המבצע בתוקף עד {dateTime(it.promoEndsAt)}</>}
                 {' · '}
                 עודכן {dateTime(it.priceUpdatedAt)}
                 {it.isStale && (
