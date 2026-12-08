@@ -148,3 +148,25 @@ describe('daily schedule (Israel time)', () => {
     expect(israelClock(new Date('2026-12-31T22:30:00Z'))).toEqual({ date: '2027-01-01', minutes: 30 });
   });
 });
+
+describe('area coverage (Phase 11 fitness check C2)', () => {
+  it("counts each chain's stores in the compared areas and how many of them a file store feeds", async () => {
+    const near = [
+      { id: '525', chainId: SHUF, chainName: 'שופרסל', name: 'א', city: 'תל אביב', distanceKm: 0.5 },
+      { id: '526', chainId: SHUF, chainName: 'שופרסל', name: 'ב', city: 'תל אביב', distanceKm: 1.2 },
+      { id: '527', chainId: SHUF, chainName: 'שופרסל', name: 'ג (לא ממופה)', city: 'תל אביב', distanceKm: 1.5 },
+      { id: '489', chainId: RAMI, chainName: 'רמי לוי', name: 'ד', city: 'תל אביב', distanceKm: 0.8 },
+    ];
+    const withUnmapped = {
+      near: async () => near as never,
+      allStores: async () => [...near, { id: '999', chainId: SHUF }] as never,
+    } as unknown as StoreRepository;
+    const h = freshDb();
+    const shuf = adapter(SHUF, 'shufersal', {});
+    const rami = adapter(RAMI, 'rami_levy', {});
+    const ingest = new TransparencyIngest({ repo: new PromotionRepository(h.db), adapters: [shuf.a, rami.a], mapping, stores: withUnmapped, compareLog, config: { REFRESH_LOG_DAYS: 30, REFRESH_STORES_PER_AREA: 40, CITY_LEVEL_MIN_DISTANCE_KM: 0 }, now: () => NOW });
+    expect(Object.fromEntries(await ingest.coverage())).toEqual({ [SHUF]: { inAreas: 3, mapped: 2 }, [RAMI]: { inAreas: 1, mapped: 1 } });
+    expect([...(await ingest.targets()).get(SHUF)!.keys()]).toEqual(['1', '2']); // targets unchanged by the refactor
+    await h.close();
+  });
+});
