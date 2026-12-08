@@ -18,6 +18,7 @@ import type { ClubCatalog } from '../clubs/catalog';
 import { PRICEIL_CHAIN } from '../providers/priceil/priceil-provider';
 import type { PromotionRepository } from '../transparency/repo';
 import { toEnginePromos } from '../transparency/promos';
+import { barcodeVariants, type FilePriceSource } from '../prices/files/compare-source';
 
 /** promotions from the chains' transparency files (Phase 10): read from the local database, never fetched during a comparison */
 export interface PromotionSource {
@@ -30,6 +31,8 @@ export interface PromotionSource {
   chainFailed(chainId: string): boolean;
 }
 type PromoData = CompareOption['promoData'];
+/** where a store's regular prices came from (design note section 7): its chain's files, or PriceIL; with the file's publish time */
+type StorePriceSource = { source: 'files' | 'priceil'; publishedAt: string | null };
 
 /** The price source failed (or answered nothing usable): the route turns it into PROVIDER_UNAVAILABLE / PROVIDER_RATE_LIMIT. */
 export class ProviderUnavailableError extends Error {
@@ -115,6 +118,8 @@ interface Collected {
   promoData?: (store: StoreInfo) => PromoData;
   /** how many of the stores in range the comparison considered (basket sources: a bounded area, see areaStores) */
   considered?: number;
+  /** the store's price source (basket sources; default: none, as for demo data) */
+  priceSource?: (store: StoreInfo) => StorePriceSource;
 }
 
 /**
@@ -142,6 +147,8 @@ export class CompareService {
       clubs?: ClubCatalog;
       /** chain promotions from the transparency files (basket price sources) */
       promotions?: PromotionSource;
+      /** regular prices from the chains' own files, per store (Phase 11 Layer 1; only when PRICE_FILES_MODE=on) */
+      files?: FilePriceSource;
     },
   ) {}
 
@@ -225,6 +232,7 @@ export class CompareService {
       unlocated = all; // the basket path picks the most promising MAX_UNLOCATED_STORES itself (it knows the nationwide compare rows)
     }
     const basketIds = basket.map((b) => b.product.id);
+    const gtins = new Map(products.filter((p) => p.gtin && qtyById.has(p.id)).map((p) => [p.id, p.gtin!]));
 
     // 3. prices. This comparison's source requests are urgent while it runs and drop to background priority once it has answered.
     const basketSource = isBasketProvider(data.provider) ? data.provider : null;
@@ -233,7 +241,7 @@ export class CompareService {
     const respond = (c: Collected, final: boolean) => this.respond(req, structuredClone(base), basket, candidates.length, c, now, final, budget);
     try {
       const collected = basketSource
-        ? await this.collectViaCache(req, basketSource, basket, candidates, now, base.borrowedPriceRatio, budget, unlocated, urgency, opts.onProgress ? (c) => opts.onProgress!(respond(c, false)) : undefined)
+        ? await this.collectViaCache(req, basketSource, basket, candidates, now, base.borrowedPriceRatio, budget, unlocated, urgency, gtins, opts.onProgress ? (c) => opts.onProgress!(respond(c, false)) : undefined)
         : await this.collectPerChain(basket, [...candidates, ...unlocated.slice(0, config.MAX_UNLOCATED_STORES)], base.failedChains, budget);
       return respond(collected, true);
     } finally {
@@ -305,6 +313,7 @@ export class CompareService {
         // a chain whose source price may already include sales gets none of its promotions (data/clubs.json promo_on_top)
         promos: applyClubPricing(collected.promos.get(c.store.id) ?? [], { chainHasClubData: clubChains.has(c.store.chainId), userClubs, promoOnTop: this.deps.clubs?.promoOnTop(c.store.chainId) ?? true }).promos,
         promoData: collected.promoData ? collected.promoData(c.store) : { state: 'current', publishedAt: null },
+        storePriceSource: collected.priceSource?.(c.store),
         userClubs,
         userDistanceWeight: req.preferences.distanceWeight,
         now,
@@ -405,6 +414,7 @@ export class CompareService {
     budget: Budget,
     unlocated: StoreInfo[],
     urgency: Urgency,
+    gtins: ReadonlyMap<string, string>,
     onSnapshot?: (c: Collected) => void,
   ): Promise<Collected> {
     const { config } = this.deps;
@@ -435,6 +445,14 @@ export class CompareService {
 
     // 1. what the cache knows about every candidate (and the unknown-location stores the user asked for)
     const known = await prices.cache.read([...candidates, ...unlocated].map((s) => s.id), pricedIds);
+    // 1b. stores served from their chain's files (design note section 7): products with one barcode are priced from store_prices,
+    // replacing what the cache holds; a barcode the file does not list is "not sold there". Group products stay on PriceIL.
+    const filesAt = this.fromFiles(known, [...candidates, ...unlocated], priced, gtins, now);
+    const isFromFiles = (storeId: string, productId: string) => !!filesAt.get(storeId)?.products.has(productId);
+    const priceSource = (s: StoreInfo): StorePriceSource => {
+      const f = filesAt.get(s.id);
+      return f ? { source: 'files', publishedAt: f.publishedAt.toISOString() } : { source: 'priceil', publishedAt: null };
+    };
     const uncached = (s: StoreInfo) => priced.filter((p) => !known.get(s.id)?.has(p.id));
     const fullyKnown = (s: StoreInfo) => uncached(s).length === 0;
     const carriesAll = (s: StoreInfo) => fullyKnown(s) && priced.every((p) => known.get(s.id)!.get(p.id)!.matchKind !== 'missing');
@@ -472,7 +490,7 @@ export class CompareService {
     };
     const picture = (sizes = new Map<string, Size | null>()) => {
       const c = finish(this.fromCache(basket, priced, unreferenced, candidates, unlocatedSel, known, borrowedRatio, outstanding(), sizes, now));
-      return { ...c, promos: new Map([...promoByStore].map(([id, sp]) => [id, sp.promos])), promoData };
+      return { ...c, promos: new Map([...promoByStore].map(([id, sp]) => [id, sp.promos])), promoData, priceSource };
     };
     await loadPromos();
     onSnapshot?.(picture());
@@ -483,7 +501,7 @@ export class CompareService {
     [...candidates, ...unlocatedSel].forEach((s, i) => {
       const old = priced.filter((p) => {
         const c = known.get(s.id)?.get(p.id);
-        return !!c && now.getTime() - c.fetchedAt.getTime() > ttlMs;
+        return !!c && !isFromFiles(s.id, p.id) && now.getTime() - c.fetchedAt.getTime() > ttlMs;
       });
       if (old.length) jobs.push({ storeId: s.id, productIds: old.map((p) => p.id), priority: i / 1000 });
     });
@@ -609,6 +627,43 @@ export class CompareService {
     // stores priced during this comparison may have found products under other barcodes
     if (answered) await loadPromos();
     return picture(sizes);
+  }
+
+  /**
+   * Overlays the chains' file prices on the cache's answers (in place) for the stores served from files, and returns those stores
+   * with the publish time of their file and the products priced from it. A product's barcode is its GTIN, or the barcode PriceIL
+   * knows it by; a PriceIL group (several barcodes) has none and stays on PriceIL. The entries look like exact PriceIL answers
+   * (same units: per 100 g when weighted), timed at the file's publish time, so the rest of the path is unchanged.
+   */
+  private fromFiles(
+    known: Map<string, Map<string, CachedPrice>>,
+    stores: StoreInfo[],
+    priced: SourceProduct[],
+    gtins: ReadonlyMap<string, string>,
+    now: Date,
+  ): Map<string, { publishedAt: Date; products: Set<string> }> {
+    const out = new Map<string, { publishedAt: Date; products: Set<string> }>();
+    const F = this.deps.files;
+    if (!F) return out;
+    const filesStores = F.filesStores(stores, now);
+    if (!filesStores.size) return out;
+    const codes = new Map<string, string[]>();
+    for (const p of priced) {
+      const code = gtins.get(p.id) ?? (p.ref.kind === 'barcode' ? p.ref.code : null);
+      if (code) codes.set(p.id, barcodeVariants(code));
+    }
+    const rows = codes.size ? F.pricesAt([...filesStores.keys()], [...new Set([...codes.values()].flat())]) : new Map();
+    for (const [storeId, publishedAt] of filesStores) {
+      const m = known.get(storeId) ?? known.set(storeId, new Map()).get(storeId)!;
+      const at = rows.get(storeId);
+      for (const [productId, variants] of codes) {
+        const code = variants.find((v) => at?.has(v));
+        const row = code ? at!.get(code)! : null;
+        m.set(productId, { storeId, productId, price: row ? row.price : null, matchKind: row ? 'exact' : 'missing', itemCode: code ?? null, itemName: null, fetchedAt: publishedAt });
+      }
+      out.set(storeId, { publishedAt, products: new Set(codes.keys()) });
+    }
+    return out;
   }
 
   /**

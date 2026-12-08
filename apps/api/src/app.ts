@@ -56,6 +56,8 @@ import type { PriceFetcher } from './prices/fetcher';
 import type { PriceCacheRepository } from './prices/price-cache';
 import { ClubCatalog, type ClubRegistryFile } from './clubs/catalog';
 import { TransparencyHealthSchema, type TransparencyHealth } from './transparency/status';
+import type { FilePriceSource } from './prices/files/compare-source';
+import { PriceFilesHealthSchema, priceFilesTrouble, type PriceFilesHealth } from './prices/files/status';
 import type { PromotionSource } from './compare/service';
 
 /**
@@ -105,6 +107,11 @@ export interface AppDeps {
   transparency?: { status(now: Date): Promise<TransparencyHealth> };
   /** chain promotions for comparisons and the clubs those chains offer (Phase 10) */
   promotions?: PromotionSource;
+  /**
+   * the chains' price files (Phase 11 Layer 1): `status` for GET /v1/health and /v1/status (shadow and on); `compare` prices stores
+   * served from files in comparisons (only with PRICE_FILES_MODE=on)
+   */
+  priceFiles?: { status(): PriceFilesHealth; compare?: FilePriceSource };
   now?: () => Date;
   /** capture log output (tests) */
   logStream?: Writable;
@@ -135,6 +142,7 @@ export const HealthResponseSchema = z.object({
     .nullable(),
   lastRefresh: z.object({ at: z.string(), jobs: z.number() }).nullable().describe('the last plan of the background refresh (null: not run yet, or refresh off)'),
   promotions: TransparencyHealthSchema.nullable().describe("promotions from the chains' transparency files (null: demo data, or TRANSPARENCY_ENABLED=false)"),
+  prices: PriceFilesHealthSchema.nullable().describe("regular prices from the chains' price files (null: PRICE_FILES_MODE=off, demo data, or TRANSPARENCY_ENABLED=false)"),
 });
 
 export async function buildApp(deps: AppDeps) {
@@ -221,6 +229,7 @@ export async function buildApp(deps: AppDeps) {
     prices: deps.prices,
     clubs,
     promotions: deps.promotions,
+    files: deps.priceFiles?.compare,
   });
 
   /* ---------------------------------- v1 ---------------------------------- */
@@ -279,11 +288,19 @@ export async function buildApp(deps: AppDeps) {
               promotions = null;
             }
           }
-          // a chain whose last run failed keeps regular prices: up, but degraded
+          let prices: PriceFilesHealth | null = null;
+          if (dbOk && deps.priceFiles) {
+            try {
+              prices = deps.priceFiles.status();
+            } catch {
+              prices = null;
+            }
+          }
+          // a chain whose last run failed keeps regular prices: up, but degraded; so is a chain meant to be on files that fell back
           const promoTrouble = !!promotions?.chains.some((c) => c.lastRun && !c.lastRun.ok);
-          const status = !dbOk ? 'error' : !stores.ready || (priceSource?.blockedForSeconds ?? 0) > 0 || promoTrouble ? 'degraded' : 'ok';
+          const status = !dbOk ? 'error' : !stores.ready || (priceSource?.blockedForSeconds ?? 0) > 0 || promoTrouble || priceFilesTrouble(prices) ? 'degraded' : 'ok';
           if (!dbOk) reply.status(503);
-          return { status, provider: deps.data.provider.name, uptimeSeconds: Math.round((Date.now() - startedAt) / 1000), database, stores, priceSource, queue, cache, lastRefresh, promotions } as const;
+          return { status, provider: deps.data.provider.name, uptimeSeconds: Math.round((Date.now() - startedAt) / 1000), database, stores, priceSource, queue, cache, lastRefresh, promotions, prices } as const;
         },
       );
 
@@ -293,13 +310,13 @@ export async function buildApp(deps: AppDeps) {
           schema: {
             tags: ['meta'],
             summary: 'Store data status: ready flag, store count by location precision, background geocoding progress; price cache and refresh queue',
-            response: { 200: z.object({ provider: z.string(), stores: z.object({ ready: z.boolean(), count: z.number(), byPrecision: z.record(z.number()), geocoding: z.object({ done: z.number(), total: z.number() }).nullable() }), prices: z.record(z.unknown()).nullable(), promotions: TransparencyHealthSchema.nullable() }) },
+            response: { 200: z.object({ provider: z.string(), stores: z.object({ ready: z.boolean(), count: z.number(), byPrecision: z.record(z.number()), geocoding: z.object({ done: z.number(), total: z.number() }).nullable() }), prices: z.record(z.unknown()).nullable(), promotions: TransparencyHealthSchema.nullable(), priceFiles: PriceFilesHealthSchema.nullable() }) },
           },
           config: { rateLimit: false },
         },
         async () => {
           const s = deps.storeSync?.status();
-          return { provider: deps.data.provider.name, stores: { ready: s ? s.ready : true, count: s ? s.storeCount : await deps.stores.count(), byPrecision: await deps.stores.precisionCounts(), geocoding: s?.geocoding ?? null }, prices: deps.refresher ? await deps.refresher.status() : null, promotions: deps.transparency ? await deps.transparency.status(deps.now?.() ?? new Date()) : null };
+          return { provider: deps.data.provider.name, stores: { ready: s ? s.ready : true, count: s ? s.storeCount : await deps.stores.count(), byPrecision: await deps.stores.precisionCounts(), geocoding: s?.geocoding ?? null }, prices: deps.refresher ? await deps.refresher.status() : null, promotions: deps.transparency ? await deps.transparency.status(deps.now?.() ?? new Date()) : null, priceFiles: deps.priceFiles ? deps.priceFiles.status() : null };
         },
       );
 

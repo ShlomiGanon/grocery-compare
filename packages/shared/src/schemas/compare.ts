@@ -173,6 +173,13 @@ export const CompareOptionSchema = z.object({
    * data for this chain. publishedAt: when the chain published the file applied.
    */
   promoData: z.object({ state: z.enum(['current', 'not_current', 'none']), publishedAt: z.string().nullable() }).default({ state: 'none', publishedAt: null }),
+  /**
+   * Where the store's regular prices came from: files = the chain's own price-transparency file (Phase 11); priceil = the external
+   * price source; null = demo data. Products PriceIL knows only as a group are priced through PriceIL even at a files store.
+   */
+  priceSource: z.enum(['files', 'priceil']).nullable().default(null),
+  /** when the chain published the price file applied (priceSource files only, else null) */
+  pricesPublishedAt: z.string().nullable().default(null),
 });
 export type CompareOption =z.infer<typeof CompareOptionSchema>;
 

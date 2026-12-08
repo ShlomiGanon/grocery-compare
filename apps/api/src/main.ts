@@ -25,6 +25,7 @@ import { resolve } from 'node:path';
 import { loadEvalBarcodes, PriceFileIngest } from './prices/files/ingest';
 import { PriceFileRepository } from './prices/files/repo';
 import { PriceFileScheduler } from './prices/files/scheduler';
+import { priceFilesStatus } from './prices/files/status';
 import { createAdapter } from './transparency/adapters';
 import { loadTransparencyStores, parseChainList, TransparencyIngest, TransparencyScheduler } from './transparency/ingest';
 import { PromotionRepository } from './transparency/repo';
@@ -120,15 +121,19 @@ async function main() {
           const adapters = parseChainList(env.PRICE_FILES_CHAINS, log)
             .map((k) => createAdapter(k, { timeoutMs: env.TRANSPARENCY_TIMEOUT_MS }))
             .filter((a) => enabled.has(a.chainId) || (log.warn({ chain: a.key }, 'PRICE_FILES_CHAINS names a chain not in TRANSPARENCY_CHAINS; ignored'), false));
+          const repo = new PriceFileRepository(handle.raw);
           const ingest = new PriceFileIngest({
-            repo: new PriceFileRepository(handle.raw),
+            repo,
             adapters,
             targets: () => transparency.ingest.targets(),
             coverage: async (chainId) => (await transparency.ingest.coverage()).get(chainId) ?? { inAreas: 0, mapped: 0 },
             evalBarcodes: loadEvalBarcodes(resolve(env.PRICE_FILES_EVAL_FILE), log),
             log,
           });
-          return new PriceFileScheduler(ingest, { runAt: env.PRICE_FILES_RUN_AT, deltas: env.PRICE_FILES_DELTAS, state: { get: (k) => stores.getState(k), set: (k, v) => stores.setState(k, v) }, log });
+          const scheduler = new PriceFileScheduler(ingest, { runAt: env.PRICE_FILES_RUN_AT, deltas: env.PRICE_FILES_DELTAS, state: { get: (k) => stores.getState(k), set: (k, v) => stores.setState(k, v) }, log });
+          // /v1/health and /v1/status: each chain's source by the checks, and the shadow price differences
+          const status = () => priceFilesStatus({ repo, chains: adapters.map((a) => ({ key: a.key, chainId: a.chainId })), mode: env.PRICE_FILES_MODE });
+          return { scheduler, status };
         })()
       : null;
   if (env.PRICE_FILES_MODE === 'shadow' && !priceFiles) log.warn({}, 'PRICE_FILES_MODE=shadow needs PriceIL basket mode with TRANSPARENCY_ENABLED; price files are off');
@@ -147,6 +152,8 @@ async function main() {
       promotions && transparency
         ? { status: (now) => transparencyStatus({ ingest: transparency.ingest, repo: promotions, adapters: transparency.adapters, maxAgeHours: env.TRANSPARENCY_MAX_AGE_HOURS, lastRunDay: () => transparency.scheduler.lastRunDay }, now) }
         : undefined,
+    // shadow only (D-41): the status blocks, no compare source; PRICE_FILES_MODE=on is not offered yet
+    priceFiles: priceFiles ? { status: priceFiles.status } : undefined,
     storeSync: basket ? { status: () => holder.sync?.status() ?? { ready: false, storeCount: 0, geocoding: null }, prioritize: (ids) => holder.sync?.prioritize(ids) } : undefined,
   });
   appLog = app.log;
@@ -180,7 +187,7 @@ async function main() {
     refresher?.stop();
     backups?.stop();
     transparency?.scheduler.stop();
-    priceFiles?.stop();
+    priceFiles?.scheduler.stop();
     await app.close();
     await cache.close();
     await handle.close();
@@ -194,7 +201,7 @@ async function main() {
   refresher?.start();
   backups?.start();
   transparency?.scheduler.start();
-  priceFiles?.start();
+  priceFiles?.scheduler.start();
 
   // one-time: give every saved PriceIL product its pack size from the source's own fields (background, rate-limited)
   if (isBasketProvider(provider) && !(await stores.getState('size_backfill_v1'))) {

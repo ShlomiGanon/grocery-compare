@@ -134,6 +134,98 @@ export class PriceFileRepository {
       .map((r) => r.id);
   }
 
+  /**
+   * Regular prices of these barcodes at these stores, for the compare path (design note section 7): store id → barcode → price
+   * (per 100 g when weighted) and the item's own update time. A barcode a store's file does not list is simply absent.
+   */
+  pricesAt(storeIds: readonly string[], barcodes: readonly string[]): Map<string, Map<string, { price: number; priceUpdatedAt: string | null }>> {
+    const out = new Map<string, Map<string, { price: number; priceUpdatedAt: string | null }>>();
+    if (!storeIds.length || !barcodes.length) return out;
+    for (const part of chunks([...barcodes])) {
+      const rows = this.orm
+        .select({ storeId: storePrices.storeId, barcode: storePrices.barcode, price: storePrices.price, priceUpdatedAt: storePrices.priceUpdatedAt })
+        .from(storePrices)
+        .where(and(inArray(storePrices.storeId, [...storeIds]), inArray(storePrices.barcode, part)))
+        .all();
+      for (const r of rows) (out.get(r.storeId) ?? out.set(r.storeId, new Map()).get(r.storeId)!).set(r.barcode, { price: r.price, priceUpdatedAt: r.priceUpdatedAt });
+    }
+    return out;
+  }
+
+  /** per chain, for /v1/status: stores with price rows, stores served from files, the newest full and delta file */
+  chainSummary(chainId: string): { stores: number; storesOnFiles: number; lastFullAt: string | null; lastDeltaAt: string | null } {
+    return this.orm.get<{ stores: number; storesOnFiles: number; lastFullAt: string | null; lastDeltaAt: string | null }>(sql`
+      SELECT count(*) AS stores,
+             coalesce(sum(served_from = 'files'), 0) AS storesOnFiles,
+             max(full_published_at) AS lastFullAt,
+             max(delta_published_at) AS lastDeltaAt
+      FROM store_price_state WHERE chain_id = ${chainId}`);
+  }
+
+  /** the failing chain-level checks of the chain's newest pass (ids), for /v1/status */
+  failingChecks(chainId: string): string[] {
+    const last = this.orm.get<{ run: number | null }>(sql`SELECT max(run_id) AS run FROM fitness_results WHERE chain_id = ${chainId} AND store_id IS NULL AND "check" <> 'C6'`);
+    if (last.run === null) return [];
+    return this.orm
+      .all<{ check: string }>(sql`SELECT DISTINCT "check" FROM fitness_results WHERE run_id = ${last.run} AND chain_id = ${chainId} AND store_id IS NULL AND passed = 0 ORDER BY "check"`)
+      .map((r) => r.check);
+  }
+
+  /** the newest agreement check (C6) of a chain, for /v1/status */
+  lastAgreement(chainId: string): { checkedAt: string; passed: boolean; value: number | null } | null {
+    const row = this.orm
+      .select({ checkedAt: fitnessResults.checkedAt, passed: fitnessResults.passed, value: fitnessResults.value })
+      .from(fitnessResults)
+      .where(and(eq(fitnessResults.chainId, chainId), eq(fitnessResults.check, 'C6')))
+      .orderBy(sql`${fitnessResults.checkedAt} DESC`)
+      .limit(1)
+      .get();
+    return row ?? null;
+  }
+
+  /**
+   * Shadow mode's price differences (design note section 11): over the (store, barcode) pairs that PriceIL priced as exact in
+   * `price_cache` and that the store's file lists, the relative differences |file − PriceIL| / PriceIL. No PriceIL call: only what
+   * the cache already holds.
+   */
+  shadowDiffs(chainId: string, limit = 5000): number[] {
+    return this.orm
+      .all<{ d: number }>(sql`
+        SELECT abs(sp.price - pc.price) / pc.price AS d
+        FROM price_cache pc
+        JOIN store_price_state st ON st.store_id = pc.store_id AND st.chain_id = ${chainId}
+        JOIN store_prices sp ON sp.store_id = pc.store_id AND sp.barcode = pc.item_code
+        WHERE pc.match_kind = 'exact' AND pc.price > 0
+        ORDER BY pc.fetched_at DESC
+        LIMIT ${limit}`)
+      .map((r) => r.d);
+  }
+
+  /**
+   * Agreement-check pairs (C6): (store, product, barcode, file price) at the chain's stores that PriceIL priced as exact and whose
+   * file lists the same barcode, newest PriceIL answer first. Taken from as few stores as possible (the stores with the most pairs
+   * first), so that re-asking PriceIL costs few requests.
+   */
+  agreementPairs(chainId: string, n: number): Array<{ storeId: string; productId: string; barcode: string; filePrice: number; cachedPrice: number; fetchedAt: string }> {
+    const rows = this.orm.all<{ storeId: string; productId: string; barcode: string; filePrice: number; cachedPrice: number; fetchedAt: string }>(sql`
+      SELECT pc.store_id AS storeId, pc.product_id AS productId, pc.item_code AS barcode, sp.price AS filePrice, pc.price AS cachedPrice, pc.fetched_at AS fetchedAt
+      FROM price_cache pc
+      JOIN store_price_state st ON st.store_id = pc.store_id AND st.chain_id = ${chainId}
+      JOIN store_prices sp ON sp.store_id = pc.store_id AND sp.barcode = pc.item_code
+      WHERE pc.match_kind = 'exact' AND pc.price > 0
+      ORDER BY pc.fetched_at DESC, pc.store_id, pc.product_id`);
+    const byStore = new Map<string, typeof rows>();
+    for (const r of rows) (byStore.get(r.storeId) ?? byStore.set(r.storeId, []).get(r.storeId)!).push(r);
+    const out: typeof rows = [];
+    for (const list of [...byStore.values()].sort((a, b) => b.length - a.length || a[0].storeId.localeCompare(b[0].storeId))) {
+      for (const r of list) {
+        if (out.length >= n) return out;
+        out.push(r);
+      }
+    }
+    return out;
+  }
+
   // ---------- the chain's source ----------
 
   /** a chain's source state; a chain never seen starts on PriceIL, unpinned, with no agreement result */
