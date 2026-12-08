@@ -22,6 +22,9 @@ import { PriceCacheRepository } from './prices/price-cache';
 import { loadPopularBaskets, PriceRefresher } from './prices/refresher';
 import { loadClubRegistry } from './clubs/catalog';
 import { resolve } from 'node:path';
+import { loadEvalBarcodes, PriceFileIngest } from './prices/files/ingest';
+import { PriceFileRepository } from './prices/files/repo';
+import { PriceFileScheduler } from './prices/files/scheduler';
 import { createAdapter } from './transparency/adapters';
 import { loadTransparencyStores, parseChainList, TransparencyIngest, TransparencyScheduler } from './transparency/ingest';
 import { PromotionRepository } from './transparency/repo';
@@ -109,6 +112,26 @@ async function main() {
         return { adapters, ingest, scheduler };
       })()
     : null;
+  // Phase 11 Layer 1 in shadow mode: the chains' price files are ingested and checked; the comparison stays on PriceIL
+  const priceFiles =
+    transparency && env.PRICE_FILES_MODE === 'shadow'
+      ? (() => {
+          const enabled = new Set(transparency.ingest.chainIds);
+          const adapters = parseChainList(env.PRICE_FILES_CHAINS, log)
+            .map((k) => createAdapter(k, { timeoutMs: env.TRANSPARENCY_TIMEOUT_MS }))
+            .filter((a) => enabled.has(a.chainId) || (log.warn({ chain: a.key }, 'PRICE_FILES_CHAINS names a chain not in TRANSPARENCY_CHAINS; ignored'), false));
+          const ingest = new PriceFileIngest({
+            repo: new PriceFileRepository(handle.raw),
+            adapters,
+            targets: () => transparency.ingest.targets(),
+            coverage: async (chainId) => (await transparency.ingest.coverage()).get(chainId) ?? { inAreas: 0, mapped: 0 },
+            evalBarcodes: loadEvalBarcodes(resolve(env.PRICE_FILES_EVAL_FILE), log),
+            log,
+          });
+          return new PriceFileScheduler(ingest, { runAt: env.PRICE_FILES_RUN_AT, deltas: env.PRICE_FILES_DELTAS, state: { get: (k) => stores.getState(k), set: (k, v) => stores.setState(k, v) }, log });
+        })()
+      : null;
+  if (env.PRICE_FILES_MODE === 'shadow' && !priceFiles) log.warn({}, 'PRICE_FILES_MODE=shadow needs PriceIL basket mode with TRANSPARENCY_ENABLED; price files are off');
   const app = await buildApp({
     env, data, stores, distance: straightLineDistance, accounts, geocoder, prices,
     // the new user's starter basket: the first popular basket's staples (curated barcodes)
@@ -157,6 +180,7 @@ async function main() {
     refresher?.stop();
     backups?.stop();
     transparency?.scheduler.stop();
+    priceFiles?.stop();
     await app.close();
     await cache.close();
     await handle.close();
@@ -170,6 +194,7 @@ async function main() {
   refresher?.start();
   backups?.start();
   transparency?.scheduler.start();
+  priceFiles?.start();
 
   // one-time: give every saved PriceIL product its pack size from the source's own fields (background, rate-limited)
   if (isBasketProvider(provider) && !(await stores.getState('size_backfill_v1'))) {

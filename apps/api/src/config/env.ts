@@ -131,6 +131,19 @@ const EnvSchema = z.object({
   TRANSPARENCY_STORES_FILE: z.string().default('../../data/transparency-stores.json'),
   /** per request to a chain's portal (ms) */
   TRANSPARENCY_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
+  // regular prices from the chains' own price files (Phase 11 Layer 1, docs/PHASE11_LAYER1_DESIGN.md section 11); PriceIL basket mode
+  // with the Phase 10 promotions on (the same target branches and store mapping)
+  /** off: nothing is ingested. shadow: the files are ingested and checked, the comparison stays on PriceIL. ("on", the per-chain
+   *  switch, comes with the compare path and needs the owner's agreement check C6 first) */
+  PRICE_FILES_MODE: z.enum(['off', 'shadow']).default('off'),
+  /** chains whose price files are ingested (a subset of TRANSPARENCY_CHAINS) */
+  PRICE_FILES_CHAINS: z.string().default('shufersal,rami_levy,carrefour,victory'),
+  /** the hourly Price files of Rami Levy and Victory (minute 20 of every hour after the daily pass, until 23:20) */
+  PRICE_FILES_DELTAS: bool.default('false'),
+  /** the daily full pass starts after this Israel time (the chains publish PriceFull by about 05:15) */
+  PRICE_FILES_RUN_AT: z.string().regex(/^\d{1,2}:\d{2}$/).default('07:00'),
+  /** the eval baskets whose barcodes fitness check C3 looks for; relative to the API's working directory */
+  PRICE_FILES_EVAL_FILE: z.string().default('../../data/eval-baskets.json'),
   /** what promo minPurchase is compared to: regular (default) | after_item_promos */
   MIN_PURCHASE_BASIS: z.enum(['regular', 'after_item_promos']).default('regular'),
   PROMO_MAX_STATES: z.coerce.number().default(50000),

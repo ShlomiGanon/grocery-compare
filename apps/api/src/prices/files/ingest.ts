@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { ChainAdapter, RemoteFile } from '../../transparency/adapters';
 import { basketOverlap, chainChecks, crossChainRatio, DEFAULT_THRESHOLDS, fileChecks, nextChainSource, storeAgeCheck, type CheckResult, type Thresholds } from './fitness';
 import { parsePrices } from './parse-prices';
@@ -57,6 +58,17 @@ export interface PriceFileIngestDeps {
   thresholds?: Thresholds;
   now?: () => Date;
   log?: Logger;
+}
+
+/** the eval baskets' barcodes (data/eval-baskets.json) for fitness check C3; a missing or broken file gives none (logged), so C3 fails safe */
+export function loadEvalBarcodes(path: string, log?: Logger): string[] {
+  try {
+    const baskets = JSON.parse(readFileSync(path, 'utf8')) as Array<{ items?: Array<{ barcode?: string }> }>;
+    return [...new Set(baskets.flatMap((b) => (b.items ?? []).map((i) => i.barcode ?? '')).filter(Boolean))];
+  } catch (e) {
+    log?.warn({ err: e instanceof Error ? e.message.replace(/[^ -~]/g, '?') : String(e) }, 'price files: eval baskets not read; check C3 keeps every chain on PriceIL');
+    return [];
+  }
 }
 
 const H = 3_600_000;
