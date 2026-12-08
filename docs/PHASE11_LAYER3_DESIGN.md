@@ -5,6 +5,12 @@ chain) and Layer 2 (`docs/PHASE11_LAYER2_DESIGN.md`: registry learning, store se
 that reads them. The engine itself (`evaluateStore`, `priceBasket`, `applyClubPricing`, `rank`) does not change: Layer 3 changes how
 its inputs are gathered and in what order stores are evaluated.
 
+Implementation (on `feature/11-layer3`, branched from `feature/11-layer2`, not merged before v1.1.0), in three stages with the
+choices in DECISIONS.md D-45. **Stage A (2026-12-08), results match:** `FAST_ENGINE=off|on` and `FAST_ENGINE_DEADLINE_MS`; the fast
+path answers from local data only (R3), kept pack sizes (`pack_sizes`), the fallback (R6, counted), `meta.engine` and
+`meta.snapshotAgeMs`, and the golden corpus of section 5 (300 seeded cases, CI). **Stage B** (snapshot and slice reads, the search
+bound, the `measure.mjs` rows, R1–R2) and **stage C** (`shadow`, `FAST_ENGINE_CHAINS`, health and status, R7–R8) are not built.
+
 ## 1. Requirements R1–R8
 
 | # | Requirement (plan, revision 4) | How it is met | Proven by |

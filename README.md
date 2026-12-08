@@ -360,6 +360,8 @@ The most important ones:
 | `TRANSPARENCY_RUN_AT` | Israel time after which the daily run starts (once a day; a failed chain is retried after an hour) | `06:30` |
 | `TRANSPARENCY_MAX_AGE_HOURS` | Promotions from an older file are not applied (regular price, "מבצעים לא עדכניים") | `36` |
 | `TRANSPARENCY_STORES_FILE` / `TRANSPARENCY_TIMEOUT_MS` | Chain file store → DB store map; timeout of one portal request | `../../data/transparency-stores.json` / `60000` |
+| `FAST_ENGINE` | Phase 11 Layer 3 (in progress): `off`, or `on` to answer comparisons from local data only (the price cache, the chains' files, kept pack sizes), with the current path as the fallback; stores not known locally are pending and fetched in the background. `on` on the real API waits for the owner | `off` |
+| `FAST_ENGINE_DEADLINE_MS` | Above this, a fast answer is dropped and the current path answers that request (counted) | `250` |
 | `PRICE_FILES_MODE` | Phase 11 (in progress): `off`, or `shadow` to ingest and check the chains' own price files each day while the comparison stays on PriceIL (needs `TRANSPARENCY_ENABLED`) | `off` |
 | `PRICE_FILES_CHAINS` | Chains whose price files are ingested (a subset of `TRANSPARENCY_CHAINS`) | all four |
 | `PRICE_FILES_DELTAS` | Also apply Rami Levy's and Victory's hourly Price files (minute 20 of each hour until 23:20) | `false` |
