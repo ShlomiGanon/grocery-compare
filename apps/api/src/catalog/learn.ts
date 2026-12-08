@@ -50,6 +50,12 @@ export function packSize(quantity: number | null, unit: string | null): { value:
   return n.unit === 'unit' ? null : { value: Math.round(n.value * 1e6) / 1e6, unit: n.unit };
 }
 
+/** the registry alias code of a chain's item: its barcode, or `i:<code>` for an internal code or one too short to be a barcode */
+export function aliasCodeOf(barcode: string, internal: boolean): { gtin: string | null; code: string } {
+  const gtin = internal ? null : normalizeGtin(barcode);
+  return { gtin, code: gtin ? barcode : `i:${barcode}` };
+}
+
 export class RegistryLearner {
   private q;
 
@@ -120,8 +126,7 @@ export class RegistryLearner {
   }
 
   private learnRow(chainId: string, row: ChainItemRow, report: LearnReport, touched: Set<string>) {
-    const gtin = row.internalCode ? null : normalizeGtin(row.barcode);
-    const code = gtin ? row.barcode : `i:${row.barcode}`;
+    const { gtin, code } = aliasCodeOf(row.barcode, !!row.internalCode);
     let id = this.q.alias.get(chainId, code) as string | undefined;
     if (!id && gtin)
       id = (this.q.byGtin.get(gtin) as string | undefined) ?? (this.q.alias.get(PRICEIL, `b:${row.barcode}`) as string | undefined) ?? (this.q.alias.get(PRICEIL, `b:${gtin}`) as string | undefined);
