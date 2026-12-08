@@ -1,6 +1,7 @@
 # Status — read this first
 
-Last updated: 2026-12-08, after merging `docs/phase10-run2` (the 3-day run restarted; machine A dedicated to it).
+Last updated: 2026-12-08, after merging `docs/phase10-run2` (the 3-day run restarted; machine A dedicated to it); on
+`feature/11-layer1`: Layer 1 built up to the compare path (migrations, adapters, ingestion, fitness, shadow mode).
 
 This file is the hand-over point between machines and sessions. Agents: start at [../AGENTS.md](../AGENTS.md). Every merge into `main` updates it in the same branch (the
 hygiene check warns when a branch does not touch it). Decisions and their reasons: [DECISIONS.md](DECISIONS.md). The full plan:
@@ -21,7 +22,7 @@ hygiene check warns when a branch does not touch it). Decisions and their reason
 | `main` | — | merge of `docs/phase10-run2` | always runnable | hosted CI on GitHub | — |
 | `feature/10-transparency-promos` | v1.0.0 line | the run-2 notes commit | Phase 10 (v1.1.0) | code done; 3-day run 2 on machine A, day 1 (2026-12-08) passed | day-2 (12-09) and day-3 (12-10) checks, then finish Phase 10 (below) — machine A only |
 | `spike/11-transparency-prices` | feature/10 | `effd5ac` | PriceFull evaluation (partial go) | done | after v1.1.0: cherry-pick the eval doc (plus the run-2 rows) into `feature/11-layer1`, delete the branch |
-| `feature/11-layer1` | `0af6847` | `67f3bfe` | Phase 11 Layer 1 prep: Drizzle schema, price record, fitness checks (25 tests) | prep verified, not merged | machine B: continue Layer 1 on the branch (adapters, incremental ingestion, per-store overwrite; design note §3–§5) with its tests; merge only after v1.1.0 (rebase onto `main` first); stop before `PRICE_FILES_MODE=on` / C6 |
+| `feature/11-layer1` | `0af6847`, with `main` and `feature/10-transparency-promos` merged in (D-40) | this STATUS commit | Phase 11 Layer 1: full Drizzle mirror, baseline and price-file migration, one runner with a backup first; Price kind and capabilities in the adapters; `parsePrices`; the repository (full apply in one transaction, deltas, hash skip, gap rule, cleanup); the daily and hourly passes with F1–F3, S1, C1–C5 and hysteresis; `PRICE_FILES_MODE=off|shadow` (D-41) | verified 2026-12-08 on a development machine (not A): typecheck, 612 API tests, an API start on `:memory:`, local CI lint / typecheck / test, hygiene; not run against the real portals | next on the branch: the compare path (§7, per-store source, `priceSource` in the response, `/v1/status` and `/v1/health` blocks) and `pnpm prices:agreement --dry-run`, stopping before C6 and `on`; the first measurements of §9 need a shadow run on real data; merge only after v1.1.0 |
 | `feature/12-mobile-expo` | `main` after the Layer 3 merge | `5f1cb66` | Phase 12: `@grocery/client`; `@grocery/mobile` on Expo SDK 58 with the screens (D-34, D-35, D-36 on the branch) | verified on machine B 2026-12-07: typecheck, 34 mobile tests, Metro bundles for iOS and Android, full local CI green; **not** run on a phone yet | machine B: rebase onto `main` (STATUS and DECISIONS conflict: keep both sides), then the items under "Not here yet" in `apps/mobile/README.md`; the phone run waits on the owner |
 
 Worktrees are per machine and not in git: recreate them on the new machine with `git worktree add ../gc-<name> <branch>` as needed.
@@ -59,7 +60,7 @@ Each check is read-only: `GET :4010/v1/health` and `/v1/status`, `promotions.las
 10 minutes of waking, but a day the machine stays asleep is a missed day, so keep it awake and on power during the day.
 
 After day 3 passes, on machine A: impact rows for days 1–3 of run 2, CHANGELOG 1.1.0, test suites (only after stopping the
-:4010 API, or with enough free memory), hygiene, merge `--no-ff`, tag `v1.1.0`, push; then rebase `feature/11-layer1`,
+:4010 API, or with enough free memory), hygiene, merge `--no-ff`, tag `v1.1.0`, push; then merge `main` into `feature/11-layer1` (D-40),
 cherry-pick the spike doc, delete `spike/11-transparency-prices`.
 
 ## Queue (in order)
@@ -68,8 +69,8 @@ cherry-pick the spike doc, delete `spike/11-transparency-prices`.
    Next: what is listed under "Not here yet" there (swipe to delete, the results map, UI tests); the phone run waits on the owner;
    no tag until v1.3.0's criteria are met ([MOBILE_PLAN.md](MOBILE_PLAN.md)).
 2. Machine B: Phase 11 groundwork on branches, with tests, nothing merged into `main` before v1.1.0: Layer 1 on
-   `feature/11-layer1` (chain adapters, incremental ingestion by file hash, per-store overwrite with orphan cleanup), then
-   Layer 2 and Layer 3 groundwork on their own branches, each per its design note.
+   `feature/11-layer1` — the adapters, ingestion, fitness and shadow mode are built (2026-12-08); next the compare path (§7)
+   without switching any chain; then Layer 2 and Layer 3 groundwork on their own branches, each per its design note.
 3. Machine A: Phase 10 run 2, days 2–3 (2026-12-09, 2026-12-10) and the finish (above).
 4. After v1.1.0: merge Phase 11 Layer 1 → 2 → 3 in order, each stopping before `PRICE_FILES_MODE=on` and the agreement check (C6).
 
@@ -99,6 +100,9 @@ guard.
 
 ## Known issues
 
+- `feature/10-transparency-promos` (found 2026-12-08): the e2e typecheck fails, `apps/e2e/scripts/ui-setup.d.mts` declares `buildState`
+  with two parameters while `tests/accessibility.spec.ts` passes three. One-line fix (as `dfa9fce` on `feature/11-layer1`), needed
+  before v1.1.0's local CI is green.
 - Machine B (2026-12-06): `winget install` hangs there (restricted network) and the account has no elevation. Node.js 26.14.0 LTS,
   pnpm 12.18.0 and gitleaks 8.30.1 were installed per-user, and `scripts/setup-windows.bat` now does the same by itself: winget with
   a hard timeout, per-user routes when winget is unusable or the run is not elevated, each item's route in the test list

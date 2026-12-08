@@ -198,3 +198,30 @@ source. The plan ([WORK_PLAN.md](WORK_PLAN.md)) holds the full text of each phas
   days count from the restart: 2026-12-08 (passed: all four chains, Victory's first run), 09, 10. v1.1.0 follows day 3.
 - **Consequences:** v1.1.0 moves from 2026-12-08 to 2026-12-10 at the earliest. Run 1's day-1 impact rows stay as a reference.
 - **Source:** owner instruction.
+
+### D-39 · 2026-12-08 · No promotion shortcut prices for weighted items in `store_prices` (default)
+- **Context:** `store_prices` keeps weighted items per 100 g (the `price_cache` convention), but the Phase 10 promotion tables do not
+  say per what weight a weighted item's promotion price is.
+- **Decision (agent, autonomy mode):** the shortcut columns (`promo_price`, `club_price` and their ends and club) stay empty for
+  weighted items; for the others they hold the best running single-unit offer (a unit price, or a percentage off the regular price,
+  with no minimum quantity above 1 and no minimum purchase). The promotion tables stay authoritative for the comparison.
+- **Reversible:** yes; one condition in `PriceFileRepository.recomputeShortcuts`. **Source:** design note, sections 2 and 5.
+
+### D-40 · 2026-12-08 · `feature/11-layer1` takes `main` and `feature/10-transparency-promos` by merge, not rebase (default)
+- **Context:** Layer 1 extends the Phase 10 adapters, which were not on its base (`0af6847`); rebasing a pushed branch needs a force
+  push.
+- **Decision (agent, autonomy mode):** `main` and then `feature/10-transparency-promos` were merged into `feature/11-layer1` (two
+  merge commits, no history rewritten). Nothing is merged into `main` before v1.1.0; once v1.1.0 is merged, the Phase 10 commits are
+  already on `main` and the branch merges (or rebases) without them. Nothing new was committed on `feature/10-transparency-promos`.
+- **Found on the way:** `apps/e2e/scripts/ui-setup.d.mts` on `feature/10-transparency-promos` still declares `buildState` with two
+  parameters while the accessibility spec passes three, so the e2e typecheck fails there; fixed on `feature/11-layer1` (`dfa9fce`),
+  and the same one-line fix is needed on the Phase 10 branch before v1.1.0.
+- **Reversible:** yes. **Source:** STATUS queue item 2, D-37.
+
+### D-41 · 2026-12-08 · `PRICE_FILES_MODE` is `off` or `shadow` until the compare path exists (default)
+- **Context:** the design note's flag has `off`, `shadow` and `on`; `on` makes the comparison read `store_prices` (section 7), which is
+  not built, and needs the owner's agreement check (C6) first.
+- **Decision (agent, autonomy mode):** the setting accepts `off` (default) and `shadow` only. Shadow needs PriceIL basket mode with the
+  Phase 10 promotions on, whose target branches, store mapping and area coverage it reuses. With no eval baskets file, C3 measures 0
+  and keeps every chain on PriceIL.
+- **Reversible:** yes; `on` is added with section 7. **Source:** design note, sections 7 and 11.

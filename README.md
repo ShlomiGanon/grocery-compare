@@ -355,6 +355,11 @@ The most important ones:
 | `TRANSPARENCY_RUN_AT` | Israel time after which the daily run starts (once a day; a failed chain is retried after an hour) | `06:30` |
 | `TRANSPARENCY_MAX_AGE_HOURS` | Promotions from an older file are not applied (regular price, "מבצעים לא עדכניים") | `36` |
 | `TRANSPARENCY_STORES_FILE` / `TRANSPARENCY_TIMEOUT_MS` | Chain file store → DB store map; timeout of one portal request | `../../data/transparency-stores.json` / `60000` |
+| `PRICE_FILES_MODE` | Phase 11 (in progress): `off`, or `shadow` to ingest and check the chains' own price files each day while the comparison stays on PriceIL (needs `TRANSPARENCY_ENABLED`) | `off` |
+| `PRICE_FILES_CHAINS` | Chains whose price files are ingested (a subset of `TRANSPARENCY_CHAINS`) | all four |
+| `PRICE_FILES_DELTAS` | Also apply Rami Levy's and Victory's hourly Price files (minute 20 of each hour until 23:20) | `false` |
+| `PRICE_FILES_RUN_AT` | Israel time after which the daily price-file pass starts | `07:00` |
+| `PRICE_FILES_EVAL_FILE` | The eval baskets whose barcodes fitness check C3 looks for | `../../data/eval-baskets.json` |
 | `STORE_SYNC_ENABLED` | `false`: serve the branches already in the database and never ask the price source for its store list | `true` |
 | `GOOGLE_GEOCODING_KEY` | Optional: locate stores with Google instead of Nominatim (much faster first start) | empty |
 | `REDIS_URL` | Optional shared cache instead of the in-memory LRU | `redis://localhost:6379` |
