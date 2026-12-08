@@ -19,7 +19,9 @@
     "audit:positions": "tsx scripts/audit-positions.ts",
     "transparency:stores": "tsx scripts/transparency-stores.ts",
     "transparency:impact": "tsx scripts/transparency-impact.ts",
-    "prices:agreement": "tsx scripts/prices-agreement.ts"
+    "prices:agreement": "tsx scripts/prices-agreement.ts",
+    "prices:eval-overlap": "tsx scripts/prices-eval-overlap.ts",
+    "index:memory": "node --expose-gc --import tsx scripts/measure-snapshot-memory.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",
