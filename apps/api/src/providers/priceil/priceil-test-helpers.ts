@@ -23,14 +23,14 @@ afterEach(async () => {
   while (handles.length) await handles.pop()!.close();
 });
 
-export function setup(opts: { handlers?: Parameters<typeof fakePriceIl>[0]; env?: Record<string, string>; locateCity?: (c: string) => Promise<{ lat: number; lng: number } | null> } = {}) {
+export function setup(opts: { handlers?: Parameters<typeof fakePriceIl>[0]; env?: Record<string, string>; locateCity?: (c: string) => Promise<{ lat: number; lng: number } | null>; /** requests per minute (default: the keyless 18; the test sleep returns at once) */ rateLimit?: number } = {}) {
   const h = freshDb();
   handles.push(h);
   const fake = fakePriceIl(opts.handlers);
   const logs: Array<{ obj: any; msg: string }> = [];
   const log = { info: (obj: unknown, msg?: string) => logs.push({ obj, msg: msg ?? '' }), warn: (obj: unknown, msg?: string) => logs.push({ obj, msg: msg ?? '' }) };
   const cache = new LruCache();
-  const client = new PriceIlClient({ baseUrl: 'https://api.priceil.dev', timeoutMs: 1000, maxRetries: 1, fetchImpl: fake.fetchImpl, sleep: async () => {}, cache, log });
+  const client = new PriceIlClient({ baseUrl: 'https://api.priceil.dev', timeoutMs: 1000, maxRetries: 1, fetchImpl: fake.fetchImpl, sleep: async () => {}, cache, log, rateLimit: opts.rateLimit });
   const provider = new PriceIlProvider({ client, ttl: { search: 3600, groups: 86400, basket: 900 }, log });
   const registry = new KyselyProductRegistry(h.db);
   const stores = new KyselyStoreRepository(h.db);

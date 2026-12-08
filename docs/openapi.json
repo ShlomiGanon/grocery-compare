@@ -3487,6 +3487,19 @@
                             "productDetails": 0,
                             "networkRequests": 0
                           }
+                        },
+                        "engine": {
+                          "type": "string",
+                          "enum": [
+                            "fast",
+                            "classic"
+                          ],
+                          "default": "classic"
+                        },
+                        "snapshotAgeMs": {
+                          "type": "number",
+                          "nullable": true,
+                          "default": null
                         }
                       },
                       "required": [

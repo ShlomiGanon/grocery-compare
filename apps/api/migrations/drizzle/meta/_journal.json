@@ -22,6 +22,13 @@
       "when": 1796737062647,
       "tag": "0002_registry_learning",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796738320642,
+      "tag": "0003_pack_sizes",
+      "breakpoints": true
     }
   ]
 }

@@ -57,6 +57,7 @@ import type { PriceCacheRepository } from './prices/price-cache';
 import { ClubCatalog, type ClubRegistryFile } from './clubs/catalog';
 import { TransparencyHealthSchema, type TransparencyHealth } from './transparency/status';
 import type { FilePriceSource } from './prices/files/compare-source';
+import type { PackSizeRepository } from './prices/pack-sizes';
 import { PriceFilesHealthSchema, priceFilesTrouble, type PriceFilesHealth } from './prices/files/status';
 import type { PromotionSource } from './compare/service';
 
@@ -112,6 +113,8 @@ export interface AppDeps {
    * served from files in comparisons (only with PRICE_FILES_MODE=on)
    */
   priceFiles?: { status(): PriceFilesHealth; compare?: FilePriceSource };
+  /** pack sizes known locally (Phase 11 Layer 3): basket price sources */
+  packSizes?: PackSizeRepository;
   now?: () => Date;
   /** capture log output (tests) */
   logStream?: Writable;
@@ -230,6 +233,7 @@ export async function buildApp(deps: AppDeps) {
     clubs,
     promotions: deps.promotions,
     files: deps.priceFiles?.compare,
+    packSizes: deps.packSizes,
   });
 
   /* ---------------------------------- v1 ---------------------------------- */

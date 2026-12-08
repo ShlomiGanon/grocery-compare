@@ -19,6 +19,7 @@ import { PRICEIL_CHAIN } from '../providers/priceil/priceil-provider';
 import type { PromotionRepository } from '../transparency/repo';
 import { toEnginePromos } from '../transparency/promos';
 import { barcodeVariants, type FilePriceSource } from '../prices/files/compare-source';
+import type { PackSizeRepository } from '../prices/pack-sizes';
 
 /** promotions from the chains' transparency files (Phase 10): read from the local database, never fetched during a comparison */
 export interface PromotionSource {
@@ -58,6 +59,7 @@ export type CompareConfig = Pick<
   | 'PRICEIL_TOP_CANDIDATES' | 'PRICEIL_MAX_TOTAL_CALLS' | 'PRICEIL_MAX_DETAIL_CALLS' | 'PRICEIL_TRUST_COMPARE_MISSING' | 'PRICEIL_FALLBACK_PENALTY'
   | 'CHAIN_FALLBACK_COUNTS_AS_FOUND' | 'PRICEIL_MAX_BORROWED_SHARE' | 'PRICEIL_MAX_BORROWED_PRICE_RATIO' | 'CITY_LEVEL_MIN_DISTANCE_KM'
   | 'MAX_UNLOCATED_STORES' | 'COMPARE_BUDGET_MS' | 'PRICE_CACHE_TTL_HOURS' | 'PRICEIL_BATCH_SIZE' | 'REFRESH_STORES_PER_AREA' | 'SHOW_PARTIAL_STORES'
+  | 'FAST_ENGINE' | 'FAST_ENGINE_DEADLINE_MS'
 >;
 
 type CompareMetaDraft = CompareResponse['meta'];
@@ -149,8 +151,13 @@ export class CompareService {
       promotions?: PromotionSource;
       /** regular prices from the chains' own files, per store (Phase 11 Layer 1; only when PRICE_FILES_MODE=on) */
       files?: FilePriceSource;
+      /** pack sizes known locally (Phase 11 Layer 3, D-45): read before any product-details lookup, and kept after one */
+      packSizes?: PackSizeRepository;
     },
   ) {}
+
+  /** fast-path answers and fallbacks to the classic path since start (Phase 11 Layer 3) */
+  readonly fastStats = { fast: 0, fallbacks: 0, lastFallbackReason: null as string | null };
 
   /** `opts.onProgress` receives intermediate answers (the cached stores at once, then after every batch of fetches) for streaming */
   async compare(req: CompareRequest, opts: { onProgress?: (r: CompareResponse) => void } = {}): Promise<CompareResponse> {
@@ -184,6 +191,8 @@ export class CompareService {
       clubs: { demo: this.deps.clubs?.demo ?? false, chains: [] as ChainClub[] },
       rankingMode: req.preferences.rankingMode,
       partialStoresShown: config.SHOW_PARTIAL_STORES,
+      engine: 'classic' as 'fast' | 'classic',
+      snapshotAgeMs: null as number | null,
     };
 
     // 1. candidate stores (SQLite) + optional routed distance. City-level stores get no distance advantage from their placeholder position.
@@ -239,9 +248,29 @@ export class CompareService {
     const urgency = userUrgency();
     const base = structuredClone(meta);
     const respond = (c: Collected, final: boolean) => this.respond(req, structuredClone(base), basket, candidates.length, c, now, final, budget);
+    // Phase 11 Layer 3: the fast path answers from local data only; any error, or an answer later than the deadline, falls back to
+    // the classic path for this request
+    if (basketSource && config.FAST_ENGINE === 'on') {
+      const started = performance.now();
+      try {
+        const collected = await withDeadline(
+          this.collectViaCache(req, basketSource, basket, candidates, now, base.borrowedPriceRatio, budget, unlocated, urgency, gtins, true),
+          config.FAST_ENGINE_DEADLINE_MS,
+        );
+        const res = this.respond(req, { ...structuredClone(base), engine: 'fast' }, basket, candidates.length, collected, now, true, budget);
+        if (performance.now() - started > config.FAST_ENGINE_DEADLINE_MS) throw new Error('fast path deadline passed');
+        this.fastStats.fast++;
+        urgency.level = URGENCY.BACKGROUND;
+        return res;
+      } catch (e) {
+        this.fastStats.fallbacks++;
+        this.fastStats.lastFallbackReason = e instanceof Error ? e.message : String(e);
+        this.deps.log?.warn({ err: this.fastStats.lastFallbackReason, ms: Math.round(performance.now() - started) }, 'fast compare path failed; the classic path answers');
+      }
+    }
     try {
       const collected = basketSource
-        ? await this.collectViaCache(req, basketSource, basket, candidates, now, base.borrowedPriceRatio, budget, unlocated, urgency, gtins, opts.onProgress ? (c) => opts.onProgress!(respond(c, false)) : undefined)
+        ? await this.collectViaCache(req, basketSource, basket, candidates, now, base.borrowedPriceRatio, budget, unlocated, urgency, gtins, false, opts.onProgress ? (c) => opts.onProgress!(respond(c, false)) : undefined)
         : await this.collectPerChain(basket, [...candidates, ...unlocated.slice(0, config.MAX_UNLOCATED_STORES)], base.failedChains, budget);
       return respond(collected, true);
     } finally {
@@ -415,6 +444,8 @@ export class CompareService {
     unlocated: StoreInfo[],
     urgency: Urgency,
     gtins: ReadonlyMap<string, string>,
+    /** the fast path (Layer 3): local data only, no call to the price source; stores not known locally are queued and pending */
+    local: boolean,
     onSnapshot?: (c: Collected) => void,
   ): Promise<Collected> {
     const { config } = this.deps;
@@ -509,7 +540,7 @@ export class CompareService {
     // 2. fetch what is not known yet, within the budget
     const needFetch = candidates.filter((s) => !fullyKnown(s));
     const compareRows = new Map<string, { total: number; missing: Set<string> }>();
-    if (needFetch.length || unlocated.some((s) => !fullyKnown(s))) {
+    if (!local && (needFetch.length || unlocated.some((s) => !fullyKnown(s)))) {
       calls.compare = 1;
       const byRef = new Map(priced.map((p) => [p.ref.kind === 'group' ? `group:${p.ref.id}` : p.ref.code, p.id]));
       try {
@@ -545,6 +576,14 @@ export class CompareService {
     const untriedChains = () => [...chainsInRange].filter((c) => !triedChains.has(c)).length;
     let completeCount = fromCacheComplete.length;
     let answered = 0;
+    // the fast path asks nothing: every store it does not know locally is fetched in the background first, and the answer is partial
+    if (local) {
+      for (const s of [...needFetch, ...unlocatedSel.filter((x) => !fullyKnown(x))]) {
+        pending.push(s.id);
+        jobs.push({ storeId: s.id, productIds: uncached(s).map((p) => p.id), priority: 0 });
+      }
+      queue.length = 0;
+    }
 
     /** fetch one store's unknown products: pending when the budget runs out or its first attempt failed (retried in the background) */
     const fetchOne = async (s: StoreInfo) => {
@@ -577,20 +616,20 @@ export class CompareService {
       onSnapshot?.(picture());
     }
     // the budget ran out with stores still to ask: the answer is partial (those stores go to the background refresh below)
-    if (budget.expired() && queue.length && (completeCount < config.PRICEIL_TOP_CANDIDATES || untriedChains() > 0)) timedOut = true;
+    if (!local && budget.expired() && queue.length && (completeCount < config.PRICEIL_TOP_CANDIDATES || untriedChains() > 0)) timedOut = true;
     // nothing could be checked at all: an error, never a false "not found" (stores still outstanding are not a failure)
     if (calls.totals > 0 && !answered && !outstanding() && ![...candidates, ...unlocatedSel].some(fullyKnown))
       throw new ProviderUnavailableError('the price source did not answer any basket breakdown');
     // stores with no known location (asked for by the user): after the search above, with their own small call budget
     const unlocatedToFetch = unlocatedSel.filter((s) => !fullyKnown(s));
-    if (unlocatedToFetch.length && !budget.expired()) {
+    if (!local && unlocatedToFetch.length && !budget.expired()) {
       calls.totals += unlocatedToFetch.length;
       await Promise.all(unlocatedToFetch.map((s) => fetchOne(s)));
     }
 
     // 3. the rest of the area goes to the background refresh: the stores this comparison could not ask, nearest and most promising first
     queue.slice(0, config.REFRESH_STORES_PER_AREA).forEach((c, i) => jobs.push({ storeId: c.s.id, productIds: uncached(c.s).map((p) => p.id), priority: 1 + i / 1000 }));
-    for (const id of pending) {
+    if (!local) for (const id of pending) {
       const s = candidates.find((c) => c.id === id) ?? unlocatedSel.find((c) => c.id === id);
       if (s && uncached(s).length) jobs.push({ storeId: id, productIds: uncached(s).map((p) => p.id), priority: 0.5 });
     }
@@ -608,17 +647,25 @@ export class CompareService {
             const c = known.get(s.id)!.get(p.id)!;
             if (c.matchKind === 'name' && c.itemCode && basket.find((b) => b.product.id === p.id)?.product.size) wanted.add(c.itemCode);
           }
-      await Promise.all(
-        [...wanted].slice(0, config.PRICEIL_MAX_DETAIL_CALLS).map(async (code) => {
-          calls.productDetails++;
-          try {
-            const r = await budget.race(source.productDetails(code, { urgency }));
-            if (r.done) sizes.set(code, r.value?.size ?? null);
-          } catch (e) {
-            log?.warn({ err: e instanceof Error ? e.message : String(e) }, 'product details lookup failed; the pack size is taken from the name');
-          }
-        }),
-      );
+      // sizes known locally first (both paths); only the classic path asks the source for the rest, and keeps the answers
+      for (const [code, size] of this.deps.packSizes?.local([...wanted]) ?? []) sizes.set(code, size);
+      const ask = [...wanted].filter((c) => !sizes.has(c));
+      if (local) this.fillSizesLater(source, ask.slice(0, config.PRICEIL_MAX_DETAIL_CALLS));
+      else
+        await Promise.all(
+          ask.slice(0, config.PRICEIL_MAX_DETAIL_CALLS).map(async (code) => {
+            calls.productDetails++;
+            try {
+              const r = await budget.race(source.productDetails(code, { urgency }));
+              if (r.done) {
+                sizes.set(code, r.value?.size ?? null);
+                if (r.value) this.deps.packSizes?.put(code, r.value.size ?? null, now);
+              }
+            } catch (e) {
+              log?.warn({ err: e instanceof Error ? e.message : String(e) }, 'product details lookup failed; the pack size is taken from the name');
+            }
+          }),
+        );
     }
     log?.info?.(
       { candidateStores: candidates.length, fromCache: candidates.filter(fullyKnown).length - answered, fetched: answered, pending: pending.length, queuedForRefresh: split.length, chainsInRange: chainsInRange.size },
@@ -627,6 +674,19 @@ export class CompareService {
     // stores priced during this comparison may have found products under other barcodes
     if (answered) await loadPromos();
     return picture(sizes);
+  }
+
+  /** the fast path's missing pack sizes: looked up after the answer, at background priority, and kept for the next comparison */
+  private fillSizesLater(source: BasketPriceProvider, codes: string[]) {
+    const sizes = this.deps.packSizes;
+    if (!codes.length || !sizes) return;
+    setImmediate(() => {
+      for (const code of codes)
+        source
+          .productDetails(code, { urgency: { level: URGENCY.BACKGROUND } })
+          .then((r) => r && sizes.put(code, r.size ?? null, (this.deps.now ?? (() => new Date()))()))
+          .catch(() => {});
+    });
   }
 
   /**
@@ -780,4 +840,13 @@ export function onePerBranch<T extends { s: { id: string; chainId: string; name:
     if (!cur || c.missing < cur.missing || (c.missing === cur.missing && (c.cost < cur.cost || (c.cost === cur.cost && c.s.id < cur.s.id)))) best.set(k, c);
   }
   return cands.filter((c) => best.get(branchKey(c.s)) === c);
+}
+
+/** resolves with `p`, or rejects once `ms` have passed (the fast path's deadline; `p` itself keeps running and is ignored) */
+function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('fast path deadline passed')), ms);
+  });
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
 }
