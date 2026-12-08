@@ -355,3 +355,47 @@ source. The plan ([WORK_PLAN.md](WORK_PLAN.md)) holds the full text of each phas
   check the golden corpus still passes (the order question above). The cold p95 would gain from the same. Stage C is not started.
 - **Reversible:** yes (`FAST_ENGINE=off`; with it off the snapshots are not created). **Source:** docs/PHASE11_LAYER3_DESIGN.md,
   sections 3, 4 and 6.
+
+### D-47 · 2026-12-08 · Layer 3 stage C on `feature/11-layer3`: shadow mode, per-chain control, health and status
+- **Context:** the owner asked for stage C on 2026-12-08, and for a separate findings file with the test environment
+  (docs/PHASE11_LAYER3_FINDINGS.md). The two stage B questions (the R2 gap, `FAST_ENGINE_STORES` = 300) were not answered, so stage
+  C takes the choices below, which work either way.
+- **Decision (agent, stage C):**
+  - **`FAST_ENGINE=shadow`.** The classic path answers every request. For a sample (`FAST_ENGINE_SHADOW_RATE`, 0.1), the fast path
+    runs after the answer is ready, from local data only, with **no side effect**: no `compare_log` row, no fetch job, no background
+    pack-size lookup, no PriceIL call. It runs on **the classic path's store set** (the nearest `REFRESH_STORES_PER_AREA`, whatever
+    `FAST_ENGINE_STORES` says) and on every chain, so the two answers can be compared whole, as the golden corpus does. At most one
+    shadow run at a time; a sample taken while one runs is counted as skipped.
+  - **Verdicts:** same, different, skipped (either answer partial, or a price changed between the two runs) or error. A difference
+    is logged as a warning with the path of the first difference (`$.options.0.finalTotal`, never the values), the 0.01° cell and
+    radius (not the location sent), the product ids and quantities, the mode, `topN`, the number of clubs, the time, and whether
+    either answer hit the promotion search bound. Counted in `/v1/health` (`snapshots.shadowDifferences`). Any difference blocks
+    moving to `on` (design section 5).
+  - **`FAST_ENGINE_CHAINS`** (`all`, or chain keys / chain ids): the fast path answers the named chains' stores from local data;
+    other chains' stores in the same comparison are gathered as on the classic path (fetched from PriceIL when not cached, within
+    the compare budget), and the results are ranked together. With a subset the fast deadline is `FAST_ENGINE_DEADLINE_MS +
+    COMPARE_BUDGET_MS`, since PriceIL may be waited for. With every store known locally a subset gives the classic answer (tested).
+  - **`pnpm prices:pin -- --chain <key> --source priceil|auto`** (design section 8): `priceil` pins the chain to PriceIL (the daily
+    checks no longer move it), `auto` hands it back to the checks. The compare paths read the chain's source per comparison, so a pin
+    takes effect at the next one, with no restart. Pinning to files is not offered. It writes the real database only when the
+    owner runs it; it was run here only for its usage message.
+  - **Health (`/v1/health` → `snapshots`, null with `off`):** engine, chains, areas, stores, size and cap, paused and for how long,
+    the oldest area's age, the hit rate, fast answers, fallbacks and the last fallback's kind (`deadline` or `error`, never the error
+    text), the shadow rate and counts. **Degraded** when the snapshots have been paused for more than 10 minutes; never because
+    they are cold.
+  - **Pause:** while the V8 heap is above 80 % of its limit, the snapshots keep nothing new (reads still answer, from SQLite as
+    the classic path does). Layer 2 has no memory-pressure guard to reuse, so it is the heap statistics.
+  - **`/v1/status` → `fastEngine`:** the health block plus the areas held, most recently used first, each with an **opaque id**
+    (a hash of the area key), radius, stores, rows, age and idle time. The design note lists "key"; the key is a 0.01° cell of a
+    user's location on a public endpoint, so it is not shown. **For the owner:** say if the key itself is wanted.
+  - **Not done from the design note, on purpose:** invalidating snapshots on a chain source change or a registry merge. The
+    snapshots hold rows per store and source, and the source and the canonical product ids are decided per comparison, so neither
+    change can serve a wrong row.
+- **Issues and edge cases met:** a fast answer given before the classic path ever ran in an area, or right after a pin brought
+  PriceIL name matches into a chain, can differ from the classic answer until the background pack-size lookup lands (D-45: the
+  fast path never asks PriceIL while answering). Shadow runs after the classic answer, so it does not see this. Two tests first
+  failed for this reason and were reordered (findings section 4).
+- **Measured:** the speed rows after stage C are unchanged within noise (warm p95 52.8 ms, cold 96.1 ms, stream first store p95
+  59.1 ms; findings section 4).
+- **Reversible:** yes (`FAST_ENGINE=off`; `prices:pin --source auto`). **Source:** docs/PHASE11_LAYER3_DESIGN.md, sections 5, 7, 8
+  and 9.

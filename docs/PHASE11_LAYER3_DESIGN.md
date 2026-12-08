@@ -11,8 +11,10 @@ path answers from local data only (R3), kept pack sizes (`pack_sizes`), the fall
 `meta.snapshotAgeMs`, and the golden corpus of section 5 (300 seeded cases, CI). **Stage B (2026-12-08, D-46):** area snapshots of
 exact rows (section 4, read-through, invalidated by price-change events), `FAST_ENGINE_STORES`, the states-only search bound, the
 streamed first store, preparation and warm-up, the speed rows (`engine:measure` in process instead of `measure.mjs`) and the CI
-guard; R1 met warm (p95 49 ms) and at the limit cold (p95 97–108 ms), R2 not met (first store p95 56 ms). **Stage C** (`shadow`,
-`FAST_ENGINE_CHAINS`, health and status, R7–R8) is not built.
+guard; R1 met warm (p95 49 ms) and at the limit cold (p95 97–108 ms), R2 not met (first store p95 56 ms). **Stage C (2026-12-08,
+D-47):** `FAST_ENGINE=shadow` with `FAST_ENGINE_SHADOW_RATE`, `FAST_ENGINE_CHAINS`, `pnpm prices:pin`, the `snapshots` block of
+`/v1/health` with the pause rule, and `fastEngine` in `/v1/status` (areas by an opaque id, not the key). Findings, with the test
+environment: [PHASE11_LAYER3_FINDINGS.md](PHASE11_LAYER3_FINDINGS.md). Rollout steps 2 and 3 (section 9) are the owner's.
 
 ## 1. Requirements R1–R8
 

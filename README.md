@@ -320,8 +320,11 @@ API it started, so an API you run by hand (for example on 4010) is never touched
   (`servedFrom`, `since`, `reason`, `pinned`), `failingChecks`, the newest agreement check, `stores` / `storesOnFiles`, the newest full
   and hourly file, and `shadow` (file price against PriceIL's cached exact price for the same branch and barcode: pairs, median
   difference, share within 5 %). With `on` (not offered yet) a chain cleared for files but on PriceIL makes `status` `degraded`.
-- `GET /v1/status`: store sync and background geocoding progress (the first start with real prices), the same `promotions` block, and
-  the `prices` block of health as `priceFiles`.
+- `GET /v1/health` → `snapshots` (Phase 11 Layer 3, with `FAST_ENGINE` `shadow` or `on`; null otherwise): the fast path's area
+  snapshots (areas, stores, size and cap, paused, oldest age, hit rate), fast answers and fallbacks, and the shadow counts
+  (`shadowDifferences`: any blocks moving to `on`). Snapshots paused for over 10 minutes make `status` `degraded`.
+- `GET /v1/status`: store sync and background geocoding progress (the first start with real prices), the same `promotions` block,
+  the `prices` block of health as `priceFiles`, and `fastEngine` (the `snapshots` block with the areas held, by an opaque id).
 - Logs: one line per request, `GET /v1/products/search 200 12ms` (and the error code for an error, e.g.
   `POST /v1/baskets/compare 400 3ms VALIDATION_ERROR`); JSON in production, one readable line in development, in English, with no
   query strings and no Hebrew (free text only as its length and a hash). `run.bat` also writes them to `logs\api.log`.
@@ -360,7 +363,9 @@ The most important ones:
 | `TRANSPARENCY_RUN_AT` | Israel time after which the daily run starts (once a day; a failed chain is retried after an hour) | `06:30` |
 | `TRANSPARENCY_MAX_AGE_HOURS` | Promotions from an older file are not applied (regular price, "מבצעים לא עדכניים") | `36` |
 | `TRANSPARENCY_STORES_FILE` / `TRANSPARENCY_TIMEOUT_MS` | Chain file store → DB store map; timeout of one portal request | `../../data/transparency-stores.json` / `60000` |
-| `FAST_ENGINE` | Phase 11 Layer 3 (in progress): `off`, or `on` to answer comparisons from local data only (the price cache, the chains' files, kept pack sizes), with the current path as the fallback; stores not known locally are pending and fetched in the background. `on` on the real API waits for the owner | `off` |
+| `FAST_ENGINE` | Phase 11 Layer 3 (in progress): `off`; `shadow` (the current path answers; for a sample the fast path runs afterwards with no side effect, and any difference is logged and counted); or `on` to answer comparisons from local data only (the price cache, the chains' files, kept pack sizes), with the current path as the fallback; stores not known locally are pending and fetched in the background. `shadow` and `on` on the real API wait for the owner | `off` |
+| `FAST_ENGINE_CHAINS` | Chains the fast path serves: `all`, or chain keys (`shufersal`, `rami_levy`, `carrefour`, `victory`) or chain ids; other chains' stores in the same comparison go the current way | `all` |
+| `FAST_ENGINE_SHADOW_RATE` | With `shadow`: the share of comparisons also run on the fast path (0–1) | `0.1` |
 | `FAST_ENGINE_DEADLINE_MS` | Above this, a fast answer is dropped and the current path answers that request (counted) | `250` |
 | `FAST_ENGINE_STORES` | Stores the fast path looks at per comparison: the nearest `REFRESH_STORES_PER_AREA` as before, the rest only when their prices are all known locally (never fetched for this) | `300` |
 | `SNAPSHOT_MEMORY_MB` / `SNAPSHOT_IDLE_MINUTES` | The fast path's in-memory area snapshots: estimated size cap (least recently used areas go first) and how long an unused area is kept | `256` / `120` |
