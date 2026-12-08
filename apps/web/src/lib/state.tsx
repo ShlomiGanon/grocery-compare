@@ -7,7 +7,7 @@ import type { CompareRequestInput, CompareResponse, RankingMode, UserPreferences
 import { num } from './format';
 
 /** bump whenever the compare response format or its meaning changes: results saved by another version are discarded, not rendered */
-export const RESULT_VERSION = 9; // 9: chain promotions and club prices (item promo / clubPrice / promoEndsAt, option promoData); 8: ranking modes, partial-basket stores (complete, missingItems), comparisonLine; 7: meta.clubs (club data per chain); 6: partial + pending (time budget); 5: unlocatedOptions + meta.unlocatedStores / borrowedPriceRatio
+export const RESULT_VERSION = 10; // 10: option priceSource / pricesPublishedAt (Phase 11 price files); 9: chain promotions and club prices (item promo / clubPrice / promoEndsAt, option promoData); 8: ranking modes, partial-basket stores (complete, missingItems), comparisonLine; 7: meta.clubs (club data per chain); 6: partial + pending (time budget); 5: unlocatedOptions + meta.unlocatedStores / borrowedPriceRatio
 
 export interface BasketLine {
   productId: string;
@@ -443,4 +443,11 @@ export const dateTime = (iso: string) => {
   } catch {
     return iso;
   }
+};
+
+/** the time alone when it is today ("06:30"), else the date and time */
+export const timeOrDateTime = (iso: string, now = new Date()) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toDateString() === now.toDateString() ? d.toLocaleTimeString('he-IL', { timeStyle: 'short' }) : dateTime(iso);
 };

@@ -6,7 +6,7 @@ import { LargeTitle } from '@/components/AppBar';
 import { ChainIcon, Total } from '@/components/StoreRow';
 import { chainStyle } from '@/lib/chain-style';
 import { useParams } from 'next/navigation';
-import { dateTime, km, sizeText, storeAddress, useAppState } from '@/lib/state';
+import { dateTime, km, sizeText, storeAddress, timeOrDateTime, useAppState } from '@/lib/state';
 import { Money, Speakable } from '@/components/Money';
 
 export default function StoreDetailPage() {
@@ -66,6 +66,13 @@ export default function StoreDetailPage() {
           <> · {km(option.distanceKm)}</>
         )}
       </p>
+
+      {/* where the regular prices came from (owner decision 6, Phase 11): one plain text line, here only; text, not colour */}
+      {option.priceSource && (
+        <p className="muted" data-testid="price-source-line">
+          {option.priceSource === 'files' && option.pricesPublishedAt ? `מחירים מקובץ הרשת, עודכן ${timeOrDateTime(option.pricesPublishedAt)}` : 'מחירים מספק חיצוני'}
+        </p>
+      )}
 
       {!option.complete && (
         <div className="notice warn" data-testid="partial-store-note">
