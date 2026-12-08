@@ -6,6 +6,7 @@ import { useAppState } from '../../../state/app-state';
 import { clubsNote, offlineNote, resultsAnnouncement, resultsState, splitOptions } from '../../../logic/results';
 import { LocationChooser } from '../../../features/location-chooser';
 import { StoreCard } from '../../../features/store-card';
+import { ResultsMap } from '../../../features/results-map';
 import { announce, Button, CardBody, Notice, Screen, Section, Segmented, Txt, styles } from '../../../ui/components';
 import { space, useColors } from '../../../ui/theme';
 
@@ -268,6 +269,7 @@ export default function CompareScreen() {
             </StateCard>
           ) : (
             <View style={{ gap: space.m }} accessibilityLabel="חנויות עם כל הסל">
+              {location ? <ResultsMap user={location} full={full} partial={partial} /> : null}
               <Txt variant="footnote" tone="secondaryLabel" accessibilityRole="header" style={{ paddingHorizontal: space.l }}>
                 חנויות עם כל הסל
               </Txt>
