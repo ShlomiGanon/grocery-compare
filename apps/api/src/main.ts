@@ -26,9 +26,11 @@ import { loadEvalBarcodes, PriceFileIngest } from './prices/files/ingest';
 import { PriceFileRepository } from './prices/files/repo';
 import { PriceFileScheduler } from './prices/files/scheduler';
 import { priceFilesStatus } from './prices/files/status';
+import { RegistryLearner } from './catalog/learn';
 import { createAdapter } from './transparency/adapters';
 import { loadTransparencyStores, parseChainList, TransparencyIngest, TransparencyScheduler } from './transparency/ingest';
 import { PromotionRepository } from './transparency/repo';
+import { FileStoreMapRepository } from './transparency/store-map';
 import { transparencyStatus } from './transparency/status';
 
 // optional repo-root .env (variables already set in the environment win)
@@ -108,7 +110,11 @@ async function main() {
   const transparency = promotions
     ? (() => {
         const adapters = parseChainList(env.TRANSPARENCY_CHAINS, log).map((k) => createAdapter(k, { timeoutMs: env.TRANSPARENCY_TIMEOUT_MS }));
-        const ingest = new TransparencyIngest({ repo: promotions, adapters, mapping: loadTransparencyStores(resolve(env.TRANSPARENCY_STORES_FILE), log), stores, compareLog: priceCache, popular, config: env, log });
+        // the file-store map lives in the database (Layer 2); the JSON file is its seed and manual-override file
+        const seedMap = loadTransparencyStores(resolve(env.TRANSPARENCY_STORES_FILE), log);
+        const storeMap = new FileStoreMapRepository(handle.raw);
+        storeMap.seed(seedMap, new Date());
+        const ingest = new TransparencyIngest({ repo: promotions, adapters, mapping: storeMap.asMappingFile(seedMap), stores, compareLog: priceCache, popular, config: env, log });
         const scheduler = new TransparencyScheduler(ingest, { runAt: env.TRANSPARENCY_RUN_AT, state: { get: (k) => stores.getState(k), set: (k, v) => stores.setState(k, v) }, log });
         return { adapters, ingest, scheduler };
       })()
@@ -122,6 +128,7 @@ async function main() {
             .map((k) => createAdapter(k, { timeoutMs: env.TRANSPARENCY_TIMEOUT_MS }))
             .filter((a) => enabled.has(a.chainId) || (log.warn({ chain: a.key }, 'PRICE_FILES_CHAINS names a chain not in TRANSPARENCY_CHAINS; ignored'), false));
           const repo = new PriceFileRepository(handle.raw);
+          const learner = new RegistryLearner(handle.raw);
           const ingest = new PriceFileIngest({
             repo,
             adapters,
@@ -129,6 +136,13 @@ async function main() {
             coverage: async (chainId) => (await transparency.ingest.coverage()).get(chainId) ?? { inAreas: 0, mapped: 0 },
             evalBarcodes: loadEvalBarcodes(resolve(env.PRICE_FILES_EVAL_FILE), log),
             log,
+            // Layer 2: the registry learns the new items of every chain whose files were applied (shadow and on only)
+            afterPass: (chainIds) => {
+              for (const chainId of chainIds) {
+                const r = learner.learnChain(chainId, new Date());
+                if (r.rows) log.info({ ...r }, `registry learned ${r.rows} chain items of ${chainId}: ${r.products} new products, ${r.aliases} new aliases`);
+              }
+            },
           });
           const scheduler = new PriceFileScheduler(ingest, { runAt: env.PRICE_FILES_RUN_AT, deltas: env.PRICE_FILES_DELTAS, state: { get: (k) => stores.getState(k), set: (k, v) => stores.setState(k, v) }, log });
           // /v1/health and /v1/status: each chain's source by the checks, and the shadow price differences
