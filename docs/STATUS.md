@@ -2,7 +2,9 @@
 
 Last updated: 2026-12-08, after merging `docs/phase10-run2` (the 3-day run restarted; machine A dedicated to it); on
 `feature/12-mobile-expo`: the branch rebased onto `main`, with the results map, swipe to delete and chain colours, then the map
-behind a map provider with OpenStreetMap as the default and Google Maps when keyed (D-49).
+behind a map provider with OpenStreetMap as the default and Google Maps when keyed (D-49); the owner's checks of the website and
+the mobile app completed (passed), with follow-ups in [WEB_IMPROVEMENTS.md](WEB_IMPROVEMENTS.md) and
+[MOBILE_IMPROVEMENTS.md](MOBILE_IMPROVEMENTS.md).
 
 This file is the hand-over point between machines and sessions. Agents: start at [../AGENTS.md](../AGENTS.md). Every merge into `main` updates it in the same branch (the
 hygiene check warns when a branch does not touch it). Decisions and their reasons: [DECISIONS.md](DECISIONS.md). The full plan:
@@ -76,6 +78,15 @@ cherry-pick the spike doc, delete `spike/11-transparency-prices`.
    Layer 2 and Layer 3 groundwork on their own branches, each per its design note.
 3. Machine A: Phase 10 run 2, days 2–3 (2026-12-09, 2026-12-10) and the finish (above).
 4. After v1.1.0: merge Phase 11 Layer 1 → 2 → 3 in order, each stopping before `PRICE_FILES_MODE=on` and the agreement check (C6).
+
+## Owner checks
+
+| Check | Date | State | Follow-ups |
+|---|---|---|---|
+| Website (`apps/web`) | 2026-12-08 | **completed** (passed) | [WEB_IMPROVEMENTS.md](WEB_IMPROVEMENTS.md) |
+| Mobile app (`apps/mobile`) | 2026-12-08 | **completed** (passed) | [MOBILE_IMPROVEMENTS.md](MOBILE_IMPROVEMENTS.md) |
+
+Fixes and improvements are logged in those two files only as the owner names them.
 
 ## Waiting on the owner
 
