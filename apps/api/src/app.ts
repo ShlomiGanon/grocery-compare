@@ -57,6 +57,7 @@ import type { PriceCacheRepository } from './prices/price-cache';
 import { ClubCatalog, type ClubRegistryFile } from './clubs/catalog';
 import { TransparencyHealthSchema, type TransparencyHealth } from './transparency/status';
 import type { FilePriceSource } from './prices/files/compare-source';
+import type { AreaSnapshots } from './compare/snapshots';
 import type { PackSizeRepository } from './prices/pack-sizes';
 import { PriceFilesHealthSchema, priceFilesTrouble, type PriceFilesHealth } from './prices/files/status';
 import type { PromotionSource } from './compare/service';
@@ -115,6 +116,10 @@ export interface AppDeps {
   priceFiles?: { status(): PriceFilesHealth; compare?: FilePriceSource };
   /** pack sizes known locally (Phase 11 Layer 3): basket price sources */
   packSizes?: PackSizeRepository;
+  /** the fast path's area snapshots (Phase 11 Layer 3); without them the fast path reads the database every time */
+  snapshots?: AreaSnapshots;
+  /** prepare the most compared areas' snapshots after start (main only) */
+  warmUpSnapshots?: boolean;
   now?: () => Date;
   /** capture log output (tests) */
   logStream?: Writable;
@@ -234,7 +239,13 @@ export async function buildApp(deps: AppDeps) {
     promotions: deps.promotions,
     files: deps.priceFiles?.compare,
     packSizes: deps.packSizes,
+    snapshots: deps.snapshots,
   });
+  // the most compared areas of the last 7 days, prepared in the background once the server runs (FAST_ENGINE=on only)
+  if (deps.warmUpSnapshots)
+    app.addHook('onReady', async () => {
+      setImmediate(() => void compare.warmUp().then((n) => n && app.log.info({ areas: n }, `fast compare path: ${n} area snapshots prepared`)).catch((e) => app.log.warn({ err: e instanceof Error ? e.message : String(e) }, 'area snapshot warm-up failed')));
+    });
 
   /* ---------------------------------- v1 ---------------------------------- */
   await app.register(
@@ -431,6 +442,8 @@ export async function buildApp(deps: AppDeps) {
         const counts = new Map<string, number>();
         for (const s of near) counts.set(s.city, (counts.get(s.city) ?? 0) + 1);
         const area = near.length ? [...counts.entries()].sort((a, b) => b[1] - a[1] || near.findIndex((s) => s.city === a[0]) - near.findIndex((s) => s.city === b[0]))[0]![0] : null;
+        // the fast path's area snapshot for this basket, built in the background (Phase 11 Layer 3; nothing when FAST_ENGINE=off)
+        void compare.prepareArea(location, radiusKm, productIds).catch((e) => req.log.warn({ err: e instanceof Error ? e.message : String(e) }, 'area snapshot preparation failed'));
         if (!deps.refresher?.prewarm) return { area, prewarm: { enabled: false, queued: 0 } };
         let queued = 0;
         try {

@@ -149,6 +149,12 @@ const EnvSchema = z.object({
   FAST_ENGINE: z.enum(['off', 'on']).default('off'),
   /** a fast answer that takes longer than this is dropped and the classic path answers instead */
   FAST_ENGINE_DEADLINE_MS: z.coerce.number().int().positive().default(250),
+  /** stores the fast path considers per area (design default 4): the nearest, chain-diverse set, of which only the first
+   *  REFRESH_STORES_PER_AREA are ever fetched from PriceIL; the others count only when their prices are already local */
+  FAST_ENGINE_STORES: z.coerce.number().int().min(1).max(1000).default(300),
+  /** the fast path's area snapshots: estimated memory cap (least recently used areas go first above it) and idle expiry */
+  SNAPSHOT_MEMORY_MB: z.coerce.number().positive().default(256),
+  SNAPSHOT_IDLE_MINUTES: z.coerce.number().positive().default(120),
   /** what promo minPurchase is compared to: regular (default) | after_item_promos */
   MIN_PURCHASE_BASIS: z.enum(['regular', 'after_item_promos']).default('regular'),
   PROMO_MAX_STATES: z.coerce.number().default(50000),

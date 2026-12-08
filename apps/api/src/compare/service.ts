@@ -2,8 +2,9 @@ import type { ChainClub, CompareOption, CompareRequest, CompareResponse, Product
 import type { PriceDataService } from '../cache/price-data';
 import { cleanSearch } from '../catalog/registry';
 import type { Env } from '../config/env';
-import { evaluateStore, isUnlocated, missingProducts, type LocatedStoreInfo, type StoreInfo } from '../engine/evaluate';
-import { rankOptions, rankUnlocated } from '../engine/rank';
+import { evaluateStore, isUnlocated, missingProducts, priceStore, type EvaluatedOption, type EvaluateInput, type LocatedStoreInfo, type StoreInfo, type StorePricing } from '../engine/evaluate';
+import { rankOptions, rankUnlocated, storesToDetail, type Rankable } from '../engine/rank';
+import { scoreStore } from '../engine/scoring';
 import type { BasketLine, EngineProduct, PriceQuote, Promo, ScoringConfig } from '../engine/types';
 import { compareSizes, parseSize, type Size } from '../providers/normalize/size';
 import { isBasketProvider, type BasketPriceProvider } from '../providers/price-provider';
@@ -20,6 +21,8 @@ import type { PromotionRepository } from '../transparency/repo';
 import { toEnginePromos } from '../transparency/promos';
 import { barcodeVariants, type FilePriceSource } from '../prices/files/compare-source';
 import type { PackSizeRepository } from '../prices/pack-sizes';
+import type { AreaSnapshots } from './snapshots';
+import { areaKey } from '../index/snapshot';
 
 /** promotions from the chains' transparency files (Phase 10): read from the local database, never fetched during a comparison */
 export interface PromotionSource {
@@ -59,7 +62,7 @@ export type CompareConfig = Pick<
   | 'PRICEIL_TOP_CANDIDATES' | 'PRICEIL_MAX_TOTAL_CALLS' | 'PRICEIL_MAX_DETAIL_CALLS' | 'PRICEIL_TRUST_COMPARE_MISSING' | 'PRICEIL_FALLBACK_PENALTY'
   | 'CHAIN_FALLBACK_COUNTS_AS_FOUND' | 'PRICEIL_MAX_BORROWED_SHARE' | 'PRICEIL_MAX_BORROWED_PRICE_RATIO' | 'CITY_LEVEL_MIN_DISTANCE_KM'
   | 'MAX_UNLOCATED_STORES' | 'COMPARE_BUDGET_MS' | 'PRICE_CACHE_TTL_HOURS' | 'PRICEIL_BATCH_SIZE' | 'REFRESH_STORES_PER_AREA' | 'SHOW_PARTIAL_STORES'
-  | 'FAST_ENGINE' | 'FAST_ENGINE_DEADLINE_MS'
+  | 'FAST_ENGINE' | 'FAST_ENGINE_DEADLINE_MS' | 'FAST_ENGINE_STORES'
 >;
 
 type CompareMetaDraft = CompareResponse['meta'];
@@ -73,13 +76,23 @@ export function dropImplausibleBorrowed(founds: Array<Map<string, { price: numbe
   if (!(ratio > 0)) return 0;
   const own = new Map<string, number[]>();
   for (const f of founds) for (const [pid, it] of f) if (it.fallback !== 'chain') (own.get(pid) ?? own.set(pid, []).get(pid)!).push(it.price);
+  // each product's median once (it was sorted again for every borrowed price: ~10 ms a comparison at 300 stores)
+  const medians = new Map<string, number>();
+  const medianOf = (pid: string, ref: number[]) => {
+    let m = medians.get(pid);
+    if (m === undefined) {
+      const sorted = [...ref].sort((a, b) => a - b);
+      m = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+      medians.set(pid, m);
+    }
+    return m;
+  };
   let dropped = 0;
   for (const f of founds)
     for (const [pid, it] of f) {
       const ref = own.get(pid);
       if (it.fallback !== 'chain' || !ref || ref.length < 2) continue;
-      const sorted = [...ref].sort((a, b) => a - b);
-      const median = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+      const median = medianOf(pid, ref);
       if (it.price > ratio * median) {
         f.delete(pid);
         dropped++;
@@ -122,6 +135,8 @@ interface Collected {
   considered?: number;
   /** the store's price source (basket sources; default: none, as for demo data) */
   priceSource?: (store: StoreInfo) => StorePriceSource;
+  /** fast path: the age of the area snapshot that answered without any database read, else null */
+  snapshotAgeMs?: number | null;
 }
 
 /**
@@ -153,11 +168,62 @@ export class CompareService {
       files?: FilePriceSource;
       /** pack sizes known locally (Phase 11 Layer 3, D-45): read before any product-details lookup, and kept after one */
       packSizes?: PackSizeRepository;
+      /** the fast path's area snapshots (Phase 11 Layer 3, D-46); without them it reads the database every time */
+      snapshots?: AreaSnapshots;
     },
   ) {}
 
   /** fast-path answers and fallbacks to the classic path since start (Phase 11 Layer 3) */
   readonly fastStats = { fast: 0, fallbacks: 0, lastFallbackReason: null as string | null };
+
+  /**
+   * Fills the area snapshot for a basket ahead of its comparison (`POST /v1/areas/prepare`, the start-up warm-up): the same stores
+   * and the same reads as the fast path, nothing else (no comparison, no compare log, no fetch queued). Returns the rows held for the
+   * area afterwards, or 0 when the fast path or its snapshots are off.
+   */
+  async prepareArea(location: { lat: number; lng: number }, radiusKm: number, productIds: readonly string[]): Promise<number> {
+    const { config, snapshots, prices } = this.deps;
+    if (config.FAST_ENGINE !== 'on' || !snapshots || !prices || !productIds.length || !isBasketProvider(this.deps.data.provider)) return 0;
+    const now = (this.deps.now ?? (() => new Date()))();
+    const near = await this.deps.stores.near(location.lat, location.lng, radiusKm, Math.max(config.MAX_CANDIDATE_STORES, 1000), { cityLevelMinKm: config.CITY_LEVEL_MIN_DISTANCE_KM });
+    const inRadius = await this.deps.distance.refine(location, near);
+    const stores = areaStores(inRadius, Math.max(config.FAST_ENGINE_STORES, config.REFRESH_STORES_PER_AREA));
+    const canon = await this.deps.data.registry.canonicalize([...productIds]);
+    const products = await this.deps.data.registry.getProducts([...new Set(canon.values())]);
+    const { priced } = await prices.fetcher.sourceProducts(products.map((p) => ({ id: p.id, nameHe: p.nameHe })));
+    if (!stores.length || !priced.length) return 0;
+    const ids = stores.map((s) => s.id);
+    snapshots.use(location, radiusKm, ids, now.getTime());
+    await snapshots.prices(ids, priced.map((p) => p.id), (s, p) => prices.cache.read(s, p));
+    const F = this.deps.files;
+    if (F) {
+      const filesStores = F.filesStores(stores, now);
+      const gtins = new Map(products.filter((p) => p.gtin).map((p) => [p.id, p.gtin!]));
+      const codes = [...new Set([...fileCodes(priced, gtins).values()].flat())];
+      if (filesStores.size && codes.length) snapshots.files([...filesStores.keys()], codes, (s, b) => F.pricesAt(s, b));
+    }
+    return snapshots.stats().rows;
+  }
+
+  /** start-up: prepares the areas compared most over the last 7 days (at most `areas`, each with the products compared there) */
+  async warmUp(areas = 10): Promise<number> {
+    const { prices } = this.deps;
+    if (this.deps.config.FAST_ENGINE !== 'on' || !this.deps.snapshots || !prices) return 0;
+    const now = (this.deps.now ?? (() => new Date()))();
+    const byArea = new Map<string, { location: { lat: number; lng: number }; radiusKm: number; products: Set<string>; n: number }>();
+    for (const c of await prices.cache.comparesSince(new Date(now.getTime() - 7 * 86_400_000))) {
+      const key = areaKey(c.lat, c.lng, c.radiusKm);
+      const a = byArea.get(key) ?? byArea.set(key, { location: { lat: c.lat, lng: c.lng }, radiusKm: c.radiusKm, products: new Set(), n: 0 }).get(key)!;
+      a.n++;
+      for (const id of c.productIds) if (a.products.size < 100) a.products.add(id);
+    }
+    let prepared = 0;
+    for (const a of [...byArea.values()].sort((x, y) => y.n - x.n).slice(0, areas)) {
+      await this.prepareArea(a.location, a.radiusKm, [...a.products]);
+      prepared++;
+    }
+    return prepared;
+  }
 
   /** `opts.onProgress` receives intermediate answers (the cached stores at once, then after every batch of fetches) for streaming */
   async compare(req: CompareRequest, opts: { onProgress?: (r: CompareResponse) => void } = {}): Promise<CompareResponse> {
@@ -257,7 +323,13 @@ export class CompareService {
           this.collectViaCache(req, basketSource, basket, candidates, now, base.borrowedPriceRatio, budget, unlocated, urgency, gtins, true),
           config.FAST_ENGINE_DEADLINE_MS,
         );
-        const res = this.respond(req, { ...structuredClone(base), engine: 'fast' }, basket, candidates.length, collected, now, true, budget);
+        const fastMeta = () => ({ ...structuredClone(base), engine: 'fast' as const, snapshotAgeMs: collected.snapshotAgeMs ?? null });
+        if (opts.onProgress) {
+          // R2: the most promising store goes out on its own first (one store priced), then the whole answer
+          this.respond(req, fastMeta(), basket, candidates.length, collected, now, false, budget, opts.onProgress, true);
+          await new Promise((r) => setTimeout(r, 0)); // a full event-loop turn: the event is written before the rest is priced
+        }
+        const res = this.respond(req, fastMeta(), basket, candidates.length, collected, now, true, budget);
         if (performance.now() - started > config.FAST_ENGINE_DEADLINE_MS) throw new Error('fast path deadline passed');
         this.fastStats.fast++;
         urgency.level = URGENCY.BACKGROUND;
@@ -279,7 +351,15 @@ export class CompareService {
   }
 
   /** steps 4-5: drop items no store nearby carries, evaluate the full-basket stores (and the partial ones when shown), rank (pure, no I/O) */
-  private respond(req: CompareRequest, meta: CompareMetaDraft, basket: BasketLine[], candidateCount: number, collected: Collected, now: Date, final: boolean, budget: Budget): CompareResponse {
+  /**
+   * `onFirst` (fast path, streaming): the first store priced, sent on its own before the rest are priced. That is the most promising
+   * full-basket store by its regular prices (cheapest, nearest or balanced, as the mode orders): an ordering only, the answer is
+   * the same (no store is skipped). With `firstOnly` it stops there (and returns null): the caller lets the event go out, then
+   * asks for the whole answer.
+   */
+  private respond(req: CompareRequest, meta: CompareMetaDraft, basket: BasketLine[], candidateCount: number, collected: Collected, now: Date, final: boolean, budget: Budget): CompareResponse;
+  private respond(req: CompareRequest, meta: CompareMetaDraft, basket: BasketLine[], candidateCount: number, collected: Collected, now: Date, final: boolean, budget: Budget, onFirst: (r: CompareResponse) => void, firstOnly: true): CompareResponse | null;
+  private respond(req: CompareRequest, meta: CompareMetaDraft, basket: BasketLine[], candidateCount: number, collected: Collected, now: Date, final: boolean, budget: Budget, onFirst?: (r: CompareResponse) => void, firstOnly = false): CompareResponse | null {
     const { config } = this.deps;
     const basketSource = isBasketProvider(this.deps.data.provider);
     meta.sourceCalls = collected.calls;
@@ -325,16 +405,31 @@ export class CompareService {
     const scoring = scoringFromConfig(config);
     const userClubs = new Set(req.preferences.clubs);
     const clubChains = new Set(meta.clubs.chains.filter((c) => c.clubData).map((c) => c.chainId));
-    const options = [];
+    const options: EvaluatedOption[] = [];
+    // the fast path: a state bound only, so the answer is the same on every machine (design note section 3); it prices every store,
+    // then builds the per-line detail only for the stores the ranking shows or compares against (same answer, see storesToDetail)
+    const fast = meta.engine === 'fast';
+    const pricedStores: Array<{ input: EvaluateInput; priced: StorePricing; isPartial: boolean; rankable: Rankable | null }> = [];
     const evalStart = performance.now();
     let remaining = complete.length + completeUnlocated.length + partial.length;
-    for (const c of [...complete, ...completeUnlocated, ...partial]) {
+    let order = [...complete, ...completeUnlocated, ...partial];
+    if (fast && onFirst && complete.length) {
+      const promise = (c: CheckedStore) => {
+        const regular = effective.reduce((s, b) => s + b.qty * c.quotes.get(b.product.id)!.price, 0);
+        const km = c.store.distanceKm ?? 0;
+        const mode = req.preferences.rankingMode;
+        return mode === 'nearest' ? km : mode === 'cheapest' ? regular : scoreStore({ finalTotal: regular, distanceKm: km, userDistanceWeight: req.preferences.distanceWeight }, scoring).score;
+      };
+      const first = complete.reduce((best, c) => (promise(c) < promise(best) || (promise(c) === promise(best) && c.store.id < best.store.id) ? c : best));
+      order = [first, ...order.filter((c) => c !== first)];
+    }
+    for (const c of order) {
       const isPartial = partialIds.has(c.store.id);
       const lines = isPartial ? effective.filter((b) => c.quotes.has(b.product.id)) : effective;
       // per-store promo time = fair share of what is left of the whole-request budget (capped)
       const left = config.PROMO_TOTAL_MILLIS - (performance.now() - evalStart);
       const maxMillis = Math.max(25, Math.min(config.PROMO_MAX_MILLIS, left / Math.max(1, remaining--)));
-      const opt = evaluateStore({
+      const input: EvaluateInput = {
         store: c.store,
         basket: lines,
         quotes: c.quotes,
@@ -348,22 +443,40 @@ export class CompareService {
         now,
         scoring,
         staleAfterHours: config.STALE_AFTER_HOURS,
-        promo: { minPurchaseBasis: config.MIN_PURCHASE_BASIS, maxStates: config.PROMO_MAX_STATES, maxMillis },
-      });
-      if (!opt.optimal && final) {
+        promo: fast ? { minPurchaseBasis: config.MIN_PURCHASE_BASIS, maxStates: config.PROMO_MAX_STATES } : { minPurchaseBasis: config.MIN_PURCHASE_BASIS, maxStates: config.PROMO_MAX_STATES, maxMillis },
+      };
+      const priced = priceStore(input);
+      if (!priced.pricing.optimal && final) {
         // search bound hit: totals are valid, but the promo assignment may be sub-optimal
         this.deps.log?.warn({ storeId: c.store.id, chainId: c.store.chainId, basketLines: effective.length, promos: (collected.promos.get(c.store.id) ?? []).length }, 'promo optimiser bound hit; option marked optimal=false');
       }
-      if (isPartial) {
+      const unlocatedStore = c.store.locationPrecision === 'unknown' || !c.store.location || c.store.distanceKm === null;
+      const rankable: Rankable | null = unlocatedStore
+        ? null
+        : { store: { id: c.store.id, locationPrecision: (c.store as LocatedStoreInfo).locationPrecision ?? 'exact' }, finalTotal: priced.pricing.total, distanceKm: r2(c.store.distanceKm!), score: priced.score, complete: !isPartial, missingItems: { length: isPartial ? effective.length - lines.length : 0 } };
+      pricedStores.push({ input, priced, isPartial, rankable });
+      if (onFirst && fast && pricedStores.length === 1 && rankable && !isPartial) {
+        const shown = rankOptions([evaluateStore(input, priced) as CompareOption], 1, req.preferences.rankingMode);
+        onFirst({ options: shown, unlocatedOptions: [], meta: structuredClone(meta), ...progress });
+      }
+      if (firstOnly) return null;
+    }
+    const detail = fast ? storesToDetail(pricedStores.flatMap((p) => (p.rankable ? [p.rankable] : [])), req.topN, req.preferences.rankingMode) : null;
+    let evaluatedLocated = 0;
+    for (const p of pricedStores) {
+      if (p.rankable) evaluatedLocated++;
+      if (detail && p.rankable && !detail.has(p.rankable)) continue;
+      const opt = evaluateStore(p.input, p.priced);
+      if (p.isPartial) {
         opt.complete = false;
-        opt.missingItems = effective.filter((b) => !c.quotes.has(b.product.id)).map((b) => ({ productId: b.product.id, nameHe: b.product.nameHe }));
+        opt.missingItems = effective.filter((b) => !p.input.quotes.has(b.product.id)).map((b) => ({ productId: b.product.id, nameHe: b.product.nameHe }));
         opt.basketItemCount = effective.length;
       }
       options.push(opt);
     }
     const located = options.filter((o) => !isUnlocated(o)) as CompareOption[];
     const unlocatedOpts = options.filter(isUnlocated);
-    meta.evaluatedStores = located.length;
+    meta.evaluatedStores = evaluatedLocated;
     meta.approximateLocations = [...complete, ...partial].some((c) => c.store.locationPrecision === 'city');
     if (final)
       this.deps.log?.info?.(
@@ -452,8 +565,12 @@ export class CompareService {
     const log = this.deps.log;
     const prices = this.deps.prices;
     // the stores this comparison considers: the same bounded, chain-diverse, nearest-first set the background refresh keeps fresh,
-    // so once that set is cached a repeat comparison needs no source call at all
-    const candidates = areaStores(inRadius, config.REFRESH_STORES_PER_AREA);
+    // so once that set is cached a repeat comparison needs no source call at all. The fast path looks further (FAST_ENGINE_STORES):
+    // the stores past that set count only when their prices are already local, and are never fetched or refreshed for it, so PriceIL
+    // load does not grow (design note, default 4)
+    // (areaStores sorts, then cuts: a longer list starts with the shorter one)
+    let candidates = areaStores(inRadius, local ? Math.max(config.FAST_ENGINE_STORES, config.REFRESH_STORES_PER_AREA) : config.REFRESH_STORES_PER_AREA);
+    const refreshSet = new Set(candidates.slice(0, config.REFRESH_STORES_PER_AREA).map((s) => s.id));
     if (!prices) throw new Error('the price cache is not configured for a basket price source');
     const requestsBefore = source.requestCount?.() ?? 0;
     const calls = { compare: 0, totals: 0, productDetails: 0, networkRequests: 0 };
@@ -474,11 +591,30 @@ export class CompareService {
     const pricedIds = priced.map((p) => p.id);
     await prices.cache.logCompare(pricedIds, req.location.lat, req.location.lng, req.radiusKm, now);
 
-    // 1. what the cache knows about every candidate (and the unknown-location stores the user asked for)
-    const known = await prices.cache.read([...candidates, ...unlocated].map((s) => s.id), pricedIds);
+    // 1. what the cache knows about every candidate (and the unknown-location stores the user asked for); the fast path reads it
+    // through the area snapshot, so a repeat comparison in the area reads no database
+    const snap = local ? this.deps.snapshots : undefined;
+    const inPlayIds = [...candidates, ...unlocated].map((s) => s.id);
+    const area = snap?.use(req.location, req.radiusKm, inPlayIds, now.getTime());
+    let readDb = !snap;
+    let known: Map<string, Map<string, CachedPrice>>;
+    if (snap) {
+      const r = await snap.prices(inPlayIds, pricedIds, (s, p) => prices.cache.read(s, p));
+      known = r.prices;
+      readDb ||= r.fromDb;
+    } else known = await prices.cache.read(inPlayIds, pricedIds);
+    const F = this.deps.files;
+    const filesVia: FilePriceSource['pricesAt'] | undefined =
+      snap && F
+        ? (st, b) => {
+            const r = snap.files(st, b, (s2, b2) => F.pricesAt(s2, b2));
+            readDb ||= r.fromDb;
+            return r.prices;
+          }
+        : undefined;
     // 1b. stores served from their chain's files (design note section 7): products with one barcode are priced from store_prices,
     // replacing what the cache holds; a barcode the file does not list is "not sold there". Group products stay on PriceIL.
-    const filesAt = this.fromFiles(known, [...candidates, ...unlocated], priced, gtins, now);
+    const filesAt = this.fromFiles(known, [...candidates, ...unlocated], priced, gtins, now, filesVia);
     const isFromFiles = (storeId: string, productId: string) => !!filesAt.get(storeId)?.products.has(productId);
     const priceSource = (s: StoreInfo): StorePriceSource => {
       const f = filesAt.get(s.id);
@@ -487,6 +623,7 @@ export class CompareService {
     const uncached = (s: StoreInfo) => priced.filter((p) => !known.get(s.id)?.has(p.id));
     const fullyKnown = (s: StoreInfo) => uncached(s).length === 0;
     const carriesAll = (s: StoreInfo) => fullyKnown(s) && priced.every((p) => known.get(s.id)!.get(p.id)!.matchKind !== 'missing');
+    if (local) candidates = candidates.filter((s) => refreshSet.has(s.id) || fullyKnown(s));
     // at most MAX_UNLOCATED_STORES stores with no known location: for now those the cache knows best (re-chosen below with the compare rows)
     let unlocatedSel = [...unlocated].sort((a, b) => uncached(a).length - uncached(b).length || a.id.localeCompare(b.id)).slice(0, config.MAX_UNLOCATED_STORES);
     // chain promotions for the stores in play (local database): the barcodes of each basket product are its PriceIL aliases plus the
@@ -521,7 +658,7 @@ export class CompareService {
     };
     const picture = (sizes = new Map<string, Size | null>()) => {
       const c = finish(this.fromCache(basket, priced, unreferenced, candidates, unlocatedSel, known, borrowedRatio, outstanding(), sizes, now));
-      return { ...c, promos: new Map([...promoByStore].map(([id, sp]) => [id, sp.promos])), promoData, priceSource };
+      return { ...c, promos: new Map([...promoByStore].map(([id, sp]) => [id, sp.promos])), promoData, priceSource, snapshotAgeMs: area && !readDb ? area.ageMs : null };
     };
     await loadPromos();
     onSnapshot?.(picture());
@@ -529,7 +666,7 @@ export class CompareService {
     // stale-while-revalidate: stale answers are used now and refreshed in the background, nearest stores first
     const ttlMs = config.PRICE_CACHE_TTL_HOURS * 3_600_000;
     const jobs: FetchJob[] = [];
-    [...candidates, ...unlocatedSel].forEach((s, i) => {
+    [...candidates.filter((s) => refreshSet.has(s.id)), ...unlocatedSel].forEach((s, i) => {
       const old = priced.filter((p) => {
         const c = known.get(s.id)?.get(p.id);
         return !!c && !isFromFiles(s.id, p.id) && now.getTime() - c.fetchedAt.getTime() > ttlMs;
@@ -701,18 +838,16 @@ export class CompareService {
     priced: SourceProduct[],
     gtins: ReadonlyMap<string, string>,
     now: Date,
+    /** where the file prices are read (the fast path: through its area snapshot) */
+    pricesAt?: FilePriceSource['pricesAt'],
   ): Map<string, { publishedAt: Date; products: Set<string> }> {
     const out = new Map<string, { publishedAt: Date; products: Set<string> }>();
     const F = this.deps.files;
     if (!F) return out;
     const filesStores = F.filesStores(stores, now);
     if (!filesStores.size) return out;
-    const codes = new Map<string, string[]>();
-    for (const p of priced) {
-      const code = gtins.get(p.id) ?? (p.ref.kind === 'barcode' ? p.ref.code : null);
-      if (code) codes.set(p.id, barcodeVariants(code));
-    }
-    const rows = codes.size ? F.pricesAt([...filesStores.keys()], [...new Set([...codes.values()].flat())]) : new Map();
+    const codes = fileCodes(priced, gtins);
+    const rows = codes.size ? (pricesAt ?? ((s, b) => F.pricesAt(s, b)))([...filesStores.keys()], [...new Set([...codes.values()].flat())]) : new Map();
     for (const [storeId, publishedAt] of filesStores) {
       const m = known.get(storeId) ?? known.set(storeId, new Map()).get(storeId)!;
       const at = rows.get(storeId);
@@ -746,10 +881,17 @@ export class CompareService {
   ): Omit<Collected, 'calls' | 'partial' | 'pending'> {
     const { config } = this.deps;
     const pricedIds = priced.map((p) => p.id);
-    const line = (pid: string) => basket.find((b) => b.product.id === pid)!;
+    const lines = new Map<string, BasketLine>();
+    for (const b of basket) if (!lines.has(b.product.id)) lines.set(b.product.id, b); // the first line, as find() gave it
+    const line = (pid: string) => lines.get(pid)!;
     // one record per physical branch (the feed lists some branches twice): the copy the cache knows best, then the nearer one
     const branches = new Map<string, LocatedStoreInfo>();
-    const score = (s: StoreInfo) => [...(known.get(s.id)?.values() ?? [])].filter((c) => c.matchKind !== 'missing').length;
+    const scores = new Map<string, number>();
+    const score = (s: StoreInfo) => {
+      let n = scores.get(s.id);
+      if (n === undefined) scores.set(s.id, (n = [...(known.get(s.id)?.values() ?? [])].filter((c) => c.matchKind !== 'missing').length));
+      return n;
+    };
     for (const s of candidates) {
       if (!known.get(s.id) || pricedIds.some((id) => !known.get(s.id)!.has(id))) continue;
       const k = branchKey(s);
@@ -828,6 +970,16 @@ export const branchKey = (s: { chainId: string; name: string; city: string }) =>
  * The stores a comparison considers in an area, and the background refresh keeps fresh: one record per physical branch, every chain's
  * nearest branch before any chain's second one, nearest first, at most n (REFRESH_STORES_PER_AREA).
  */
+/** the barcodes each product may be listed under in a chain's file: its GTIN, or the barcode PriceIL knows it by (groups: none) */
+function fileCodes(priced: readonly SourceProduct[], gtins: ReadonlyMap<string, string>): Map<string, string[]> {
+  const codes = new Map<string, string[]>();
+  for (const p of priced) {
+    const code = gtins.get(p.id) ?? (p.ref.kind === 'barcode' ? p.ref.code : null);
+    if (code) codes.set(p.id, barcodeVariants(code));
+  }
+  return codes;
+}
+
 export function areaStores<T extends { id: string; chainId: string; name: string; city: string; distanceKm: number }>(stores: T[], n: number): T[] {
   return chainDiverseOrder(onePerBranch(stores.map((s) => ({ s, missing: 0, cost: s.distanceKm })))).slice(0, n).map((c) => c.s);
 }
