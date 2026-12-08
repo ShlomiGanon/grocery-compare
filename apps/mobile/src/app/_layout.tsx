@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { I18nManager, useColorScheme, View } from 'react-native';
 import { DarkTheme, DefaultTheme, LocaleProvider, Stack, ThemeProvider, type NativeStackNavigationOptions } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { createMobileServices, type MobileServices } from '../platform';
 import { AppStateProvider } from '../state/app-state';
 import { Txt } from '../ui/components';
@@ -49,22 +50,25 @@ export default function RootLayout() {
   const sheet = { presentation: 'formSheet', sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true, headerShown: false, contentStyle: { backgroundColor: c.elevatedBackground } } satisfies NativeStackNavigationOptions;
 
   return (
-    <LocaleProvider direction="rtl">
-      <ThemeProvider value={theme}>
-        <StatusBar style="auto" />
-        {'error' in built ? (
-          <ConfigError message={built.error} />
-        ) : (
-          <AppStateProvider services={built.services}>
-            <Stack>
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              {/* short, focused tasks as sheets from anywhere: where to compare from, and the loyalty clubs */}
-              <Stack.Screen name="location" options={{ ...sheet, title: 'מיקום' }} />
-              <Stack.Screen name="clubs" options={{ ...sheet, title: 'מועדוני לקוחות' }} />
-            </Stack>
-          </AppStateProvider>
-        )}
-      </ThemeProvider>
-    </LocaleProvider>
+    // gestures (swipe to delete in the basket) need the gesture root around everything
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <LocaleProvider direction="rtl">
+        <ThemeProvider value={theme}>
+          <StatusBar style="auto" />
+          {'error' in built ? (
+            <ConfigError message={built.error} />
+          ) : (
+            <AppStateProvider services={built.services}>
+              <Stack>
+                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                {/* short, focused tasks as sheets from anywhere: where to compare from, and the loyalty clubs */}
+                <Stack.Screen name="location" options={{ ...sheet, title: 'מיקום' }} />
+                <Stack.Screen name="clubs" options={{ ...sheet, title: 'מועדוני לקוחות' }} />
+              </Stack>
+            </AppStateProvider>
+          )}
+        </ThemeProvider>
+      </LocaleProvider>
+    </GestureHandlerRootView>
   );
 }

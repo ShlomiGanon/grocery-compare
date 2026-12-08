@@ -4,7 +4,7 @@ import { useColorScheme, type TextStyle } from 'react-native';
  * The design tokens of docs/DESIGN_BRIEF.md (light and dark), so the phone app keeps the web's checked contrast pairs (every text
  * pair >= 4.5:1). Names follow the HIG's semantic colour roles. Components use these, never raw colours.
  */
-const LIGHT = {
+export const LIGHT = {
   systemBackground: '#F2F2F7',
   secondaryBackground: '#FFFFFF',
   tertiaryFill: '#E5E5EA',
@@ -22,10 +22,11 @@ const LIGHT = {
   elevatedFill: '#E5E5EA',
   warning: '#A34700',
   destructive: '#C4271C',
+  onDestructive: '#FFFFFF',
   club: '#5925DC',
 };
 export type Colors = typeof LIGHT;
-const DARK: Colors = {
+export const DARK: Colors = {
   systemBackground: '#000000',
   secondaryBackground: '#1C1C1E',
   tertiaryFill: '#2C2C2E',
@@ -43,6 +44,7 @@ const DARK: Colors = {
   elevatedFill: '#3A3A3C',
   warning: '#FFB340',
   destructive: '#FF6961',
+  onDestructive: '#000000',
   club: '#B9A6FF',
 };
 

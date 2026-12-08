@@ -42,6 +42,7 @@ const ICONS = {
   minus: { ios: 'minus', android: 'remove' },
   plus: { ios: 'plus', android: 'add' },
   close: { ios: 'xmark', android: 'close' },
+  trash: { ios: 'trash', android: 'delete' },
 } as const;
 export type IconName = keyof typeof ICONS;
 

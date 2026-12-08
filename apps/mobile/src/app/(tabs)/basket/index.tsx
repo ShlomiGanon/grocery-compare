@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { errorText, num, sizeText, type Product, type SavedBasket } from '@grocery/client';
 import { useAppState } from '../../../state/app-state';
+import { SwipeToDelete } from '../../../features/swipe-to-delete';
 import { Badge, Button, CardBody, Field, Icon, Notice, Screen, Section, Separator, Stepper, Txt, styles } from '../../../ui/components';
 import { MIN_TARGET, space, useColors } from '../../../ui/theme';
 
@@ -156,7 +157,7 @@ export default function BasketScreen() {
         </Section>
       ) : null}
 
-      <Section title={`הסל שלי (${basket.length})`} footer={basket.length === 0 ? undefined : 'הכמות יורדת ב־1 (או ב־0.5 ק״ג למוצר במשקל); בכמות 0 המוצר יוצא מהסל.'}>
+      <Section title={`הסל שלי (${basket.length})`} footer={basket.length === 0 ? undefined : 'הכמות יורדת ב־1 (או ב־0.5 ק״ג למוצר במשקל); בכמות 0 המוצר יוצא מהסל. אפשר גם להחליק שורה ימינה כדי למחוק אותה.'}>
         {basket.length === 0 ? (
           <CardBody>
             <Txt tone="secondaryLabel">הסל ריק. חפשו מוצרים בשדה החיפוש למעלה והוסיפו אותם.</Txt>
@@ -167,30 +168,33 @@ export default function BasketScreen() {
             return (
               <View key={l.productId}>
                 {i > 0 ? <Separator /> : null}
-                <View style={[styles.row, { flexWrap: 'wrap' }]}>
-                  <View style={[styles.grow, { minWidth: 120, gap: 2 }]}>
-                    <Txt>{l.nameHe}</Txt>
-                    <View style={{ flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' }}>
-                      {l.isWeighted ? <Badge text="ק״ג" /> : null}
-                      {notFound ? <Badge tone="warning" text="לא נמצא בסביבה" /> : null}
+                {/* swipe toward the trailing edge to delete (a shortcut; the remove button and the stepper stay the way for everyone) */}
+                <SwipeToDelete onDelete={() => removeLine(l.productId)} testID={`basket-line-${l.productId}`}>
+                  <View style={[styles.row, { flexWrap: 'wrap' }]}>
+                    <View style={[styles.grow, { minWidth: 120, gap: 2 }]}>
+                      <Txt>{l.nameHe}</Txt>
+                      <View style={{ flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' }}>
+                        {l.isWeighted ? <Badge text="ק״ג" /> : null}
+                        {notFound ? <Badge tone="warning" text="לא נמצא בסביבה" /> : null}
+                      </View>
                     </View>
+                    <Stepper
+                      label={`כמות ${l.nameHe}`}
+                      valueText={l.isWeighted ? `${num(l.qty)} ק״ג` : num(l.qty)}
+                      onStep={(d) => changeQty(l.productId, d)}
+                      decreaseLabel={`הפחת ${l.nameHe}`}
+                      increaseLabel={`הוסף ${l.nameHe}`}
+                    />
+                    <Pressable
+                      onPress={() => removeLine(l.productId)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`הסר ${l.nameHe}`}
+                      style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <Icon name="close" size={18} color={c.secondaryLabel} />
+                    </Pressable>
                   </View>
-                  <Stepper
-                    label={`כמות ${l.nameHe}`}
-                    valueText={l.isWeighted ? `${num(l.qty)} ק״ג` : num(l.qty)}
-                    onStep={(d) => changeQty(l.productId, d)}
-                    decreaseLabel={`הפחת ${l.nameHe}`}
-                    increaseLabel={`הוסף ${l.nameHe}`}
-                  />
-                  <Pressable
-                    onPress={() => removeLine(l.productId)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`הסר ${l.nameHe}`}
-                    style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center', justifyContent: 'center' }}
-                  >
-                    <Icon name="close" size={18} color={c.secondaryLabel} />
-                  </Pressable>
-                </View>
+                </SwipeToDelete>
               </View>
             );
           })
