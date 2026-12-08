@@ -3,4 +3,12 @@ node_modules
 .git
 **/node_modules
 .env
-data
+# the root data/ folder is tracked configuration (chains, clubs, popular baskets) and goes into the image; databases do not
+apps/api/data
+**/*.db
+**/*.db-*
+**/backups
+logs
+**/*.log
+.env.*
+**/.claude

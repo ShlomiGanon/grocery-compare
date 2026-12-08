@@ -48,22 +48,29 @@ job_e2e() {
 }
 job_build() {
   pnpm build || return 1
-  # the production API bundle boots with plain node (runtime dependencies only) on a throw-away database and answers /v1/health
+  # the production API bundle boots with plain node (runtime dependencies only) on a throw-away database and answers /v1/health.
+  # It uses its own port (CI_SMOKE_PORT, default 4099), refuses to start if something already listens there, and stops only the
+  # process it started: an API you run yourself on another port is never touched.
+  local port=${CI_SMOKE_PORT:-4099}
+  if (echo >"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+    echo "port $port is in use: set CI_SMOKE_PORT to a free port"
+    return 1
+  fi
   local dir
   dir=$(mktemp -d)
   cp -r apps/api/dist apps/api/migrations "$dir/"
   node -e "const p=require('./apps/api/package.json');require('fs').writeFileSync(process.argv[1]+'/package.json',JSON.stringify({name:'x',private:true,type:'module',dependencies:p.dependencies}))" "$dir"
   (cd "$dir" && npm install --omit=dev --no-audit --no-fund >/dev/null) || return 1
-  (cd "$dir" && DATABASE_PATH=:memory: PORT=4010 node dist/main.js >"$dir/api.log" 2>&1 &)
+  (cd "$dir" && DATABASE_PATH=:memory: PORT=$port node dist/main.js >"$dir/api.log" 2>&1 &)
   local ok=1
   for _ in $(seq 1 30); do
-    if curl -fs localhost:4010/v1/health; then ok=0; break; fi
+    if curl -fs "localhost:$port/v1/health"; then ok=0; break; fi
     sleep 1
   done
   echo
-  # stop the API started above (PowerShell on Windows, kill elsewhere)
+  # stop the API started above: the port was free before, so whatever listens on it now is ours (PowerShell on Windows, kill elsewhere)
   local pid
-  pid=$(node -e "require('net').connect(4010).on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))" 2>/dev/null && (command -v lsof >/dev/null && lsof -ti tcp:4010 || netstat -ano 2>/dev/null | awk '/:4010 .*LISTEN/{print $NF; exit}'))
+  pid=$(command -v lsof >/dev/null && lsof -ti "tcp:$port" || netstat -ano 2>/dev/null | awk -v p=":$port" '$2 ~ p"$" && /LISTEN/ {print $NF; exit}')
   if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || taskkill //F //PID "$pid" >/dev/null 2>&1; fi
   [ $ok -eq 0 ] || { echo "API did not become healthy"; cat "$dir/api.log"; }
   return $ok

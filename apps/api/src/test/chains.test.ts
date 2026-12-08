@@ -90,11 +90,32 @@ describe('matchChain', () => {
 
 const dbPath = resolve(__dirname, '../../data/grocery.db');
 
-describe.skipIf(!existsSync(dbPath))('matchChain over grocery.db', () => {
+// The checks below need the real branch list. scripts/setup-windows.bat creates the demo database at the same path (55
+// stores of 6 chains), so a file alone is not enough: only a database that went through a real store sync has the
+// stores_synced_at markers (the demo sync never writes them; see db/demo-guard.ts).
+function hasRealStoreSync(): boolean {
+  if (!existsSync(dbPath)) return false;
+  const db = new Database(dbPath, { readonly: true, fileMustExist: true });
+  try {
+    const t = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sync_state'").get();
+    return t !== undefined && db.prepare("SELECT 1 FROM sync_state WHERE key LIKE 'stores_synced_at%' LIMIT 1").get() !== undefined;
+  } finally {
+    db.close();
+  }
+}
+
+// describe.skipIf still runs the describe body while collecting, so the database is opened only when it holds real data
+const hasDb = hasRealStoreSync();
+function readDb() {
   const db = new Database(dbPath, { readonly: true, fileMustExist: true });
   const chains = db.prepare('SELECT id, name_he FROM chains').all() as Array<{ id: string; name_he: string }>;
   const stores = db.prepare('SELECT DISTINCT chain_id, name FROM stores').all() as Array<{ chain_id: string; name: string }>;
   db.close();
+  return { chains, stores };
+}
+
+describe.skipIf(!hasDb)('matchChain over grocery.db (real store sync only)', () => {
+  const { chains, stores } = hasDb ? readDb() : { chains: [], stores: [] };
   const byId = new Map(chains.map((c) => [c.id, c]));
 
   it('the registry has exactly the chains of the database', () => {

@@ -17,6 +17,23 @@ describe('Budget', () => {
     expect(await b.race(Promise.resolve('instant'))).toEqual({ done: false }); // nothing more is waited for once it is spent
   });
 
+  it('counts as spent once a race timed out, even if the clock has not reached the deadline yet', async () => {
+    // a frozen clock stands for a timer that fires a fraction of a millisecond early (seen on a shared CI runner)
+    const b = new Budget(20, () => 0);
+    expect(await b.race(later(200, 'late'))).toEqual({ done: false });
+    expect(b.expired()).toBe(true);
+    expect(b.remaining()).toBe(0);
+  });
+
+  it('a capped race that hits its cap leaves the budget running; one that hits the budget spends it', async () => {
+    const b = new Budget(1000);
+    expect(await b.race(later(200, 'late'), 20)).toEqual({ done: false });
+    expect(b.expired()).toBe(false);
+    const frozen = new Budget(20, () => 0);
+    expect(await frozen.race(later(200, 'late'), 3000)).toEqual({ done: false });
+    expect(frozen.expired()).toBe(true);
+  });
+
   it('rethrows an error that arrives in time', async () => {
     await expect(new Budget(200).race(Promise.reject(new Error('boom')))).rejects.toThrow('boom');
   });

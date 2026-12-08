@@ -1,7 +1,8 @@
 # Build context must be the monorepo root (see docker-compose.yml).
 # Stage 1: compile the API (+ packages/shared) to plain JavaScript with tsup.
 FROM node:20-alpine AS build
-RUN npm i -g pnpm
+# better-sqlite3 has no prebuilt binary for Alpine (musl) on every Node release: pnpm install may compile it
+RUN apk add --no-cache python3 make g++ && npm i -g pnpm
 WORKDIR /repo
 COPY . .
 RUN pnpm install --frozen-lockfile --filter @grocery/api...
@@ -23,8 +24,10 @@ COPY --from=deps /app/node_modules node_modules
 COPY --from=build /runtime-package.json package.json
 COPY --from=build /repo/apps/api/dist dist
 COPY --from=build /repo/apps/api/migrations migrations
+# tracked configuration read at runtime (outside /data, which is the database volume)
+COPY --from=build /repo/data/clubs.json /repo/data/popular-baskets.json config/
 RUN mkdir -p /data && chown node:node /data
-ENV DATABASE_PATH=/data/grocery.db
+ENV DATABASE_PATH=/data/grocery.db CLUBS_FILE=/app/config/clubs.json POPULAR_BASKETS_FILE=/app/config/popular-baskets.json
 VOLUME /data
 USER node
 EXPOSE 4000
