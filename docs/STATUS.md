@@ -1,6 +1,6 @@
 # Status — read this first
 
-Last updated: 2026-12-06, after merging `design/11-layer3`.
+Last updated: 2026-12-08, after merging `docs/phase10-run2` (the 3-day run restarted; machine A dedicated to it).
 
 This file is the hand-over point between machines and sessions. Agents: start at [../AGENTS.md](../AGENTS.md). Every merge into `main` updates it in the same branch (the
 hygiene check warns when a branch does not touch it). Decisions and their reasons: [DECISIONS.md](DECISIONS.md). The full plan:
@@ -11,18 +11,18 @@ hygiene check warns when a branch does not touch it). Decisions and their reason
 | | |
 |---|---|
 | Released | **v1.0.2** on `main` (tag at `bda59ad`); later merges on `main`: the mobile plan, the Phase 11 Layer 1, 2 and 3 design notes, the local-CI smoke-port fix, the hand-over docs, the fixes from the first hosted CI run |
-| In progress | **v1.1.0** (Phase 10, promotions and club prices from the chains' price-transparency files), branch `feature/10-transparency-promos`, waiting for its 3-day unattended run |
+| In progress | **v1.1.0** (Phase 10, promotions and club prices from the chains' price-transparency files), branch `feature/10-transparency-promos`, in its 3-day unattended run on machine A (run 2: 2026-12-08, 09, 10) |
 | Next | v1.2.0 (Phase 11, fast source-independent comparison, three layers), v1.3.0 (Phase 12, Expo app) |
 
 ## Branches
 
 | Branch | Base | HEAD | Purpose | State | Next action |
 |---|---|---|---|---|---|
-| `main` | — | merge of `design/11-layer3` | always runnable | hosted CI on GitHub | — |
-| `feature/10-transparency-promos` | v1.0.0 line | `759b1d6` | Phase 10 (v1.1.0) | code done; 3-day run on machine A, day 1 passed | day-2 and day-3 checks, then finish Phase 10 (below) — machine A only |
-| `spike/11-transparency-prices` | feature/10 | `effd5ac` | PriceFull evaluation (partial go) | done | after v1.1.0: cherry-pick the eval doc (plus the day-2/3 rows) into `feature/11-layer1`, delete the branch |
-| `feature/11-layer1` | `0af6847` | `67f3bfe` | Phase 11 Layer 1 prep: Drizzle schema, price record, fitness checks (25 tests) | prep verified, not merged | after v1.1.0: rebase onto `main`, implement Layer 1 per its design note, stop before `PRICE_FILES_MODE=on` / C6 |
-| `feature/12-mobile-expo` | `3d105b8` | `f7c687f` | Phase 12: shared client package `@grocery/client` | **not yet installed, typechecked or tested** | `pnpm install`, typecheck, `pnpm --filter @grocery/client test`, web e2e; then the Expo scaffold |
+| `main` | — | merge of `docs/phase10-run2` | always runnable | hosted CI on GitHub | — |
+| `feature/10-transparency-promos` | v1.0.0 line | the run-2 notes commit | Phase 10 (v1.1.0) | code done; 3-day run 2 on machine A, day 1 (2026-12-08) passed | day-2 (12-09) and day-3 (12-10) checks, then finish Phase 10 (below) — machine A only |
+| `spike/11-transparency-prices` | feature/10 | `effd5ac` | PriceFull evaluation (partial go) | done | after v1.1.0: cherry-pick the eval doc (plus the run-2 rows) into `feature/11-layer1`, delete the branch |
+| `feature/11-layer1` | `0af6847` | `67f3bfe` | Phase 11 Layer 1 prep: Drizzle schema, price record, fitness checks (25 tests) | prep verified, not merged | machine B: continue Layer 1 on the branch (adapters, incremental ingestion, per-store overwrite; design note §3–§5) with its tests; merge only after v1.1.0 (rebase onto `main` first); stop before `PRICE_FILES_MODE=on` / C6 |
+| `feature/12-mobile-expo` | `main` after the Layer 3 merge | `5f1cb66` | Phase 12: `@grocery/client`; `@grocery/mobile` on Expo SDK 58 with the screens (D-34, D-35, D-36 on the branch) | verified on machine B 2026-12-07: typecheck, 34 mobile tests, Metro bundles for iOS and Android, full local CI green; **not** run on a phone yet | machine B: rebase onto `main` (STATUS and DECISIONS conflict: keep both sides), then the items under "Not here yet" in `apps/mobile/README.md`; the phone run waits on the owner |
 
 Worktrees are per machine and not in git: recreate them on the new machine with `git worktree add ../gc-<name> <branch>` as needed.
 Every branch and tag is on GitHub (`origin` = `https://github.com/ShlomiGanon/grocery-compare`, private, default branch
@@ -32,7 +32,7 @@ Every branch and tag is on GitHub (`origin` = `https://github.com/ShlomiGanon/gr
 
 | Machine | Role | Keeps |
 |---|---|---|
-| **A** (the original machine, 6 GB RAM) | only the Phase 10 finish | the real API on port 4010 for the 3-day run (`PRICE_PROVIDER=priceil`, `REFRESH_ENABLED=false`, `STORE_SYNC_ENABLED=false`); its real database with the run's data, which exists **only there** and is not transferred |
+| **A** (the original machine, 6 GB RAM) | **only** the Phase 10 3-day run, its day checks and the Phase 10 finish (D-37): no Phase 11 or 12 work, no tests or builds while the run is on | the real API on port 4010 for the 3-day run (`PRICE_PROVIDER=priceil`, `REFRESH_ENABLED=false`, `STORE_SYNC_ENABLED=false`); its real database with the run's data, which exists **only there** and is not transferred |
 | **B** (the new machine) | everything else | a clone of the GitHub repository, set up from [SETUP.md](SETUP.md); starts in demo mode |
 
 Machine B never had the real data. When it needs real mode it syncs stores and prices itself from PriceIL and the chains' files;
@@ -41,24 +41,44 @@ on the free PriceIL plan (20 requests a minute) the first store sync and geocodi
 
 ## The Phase 10 3-day run (machine A)
 
-- Day 1 (2026-12-06): passed. Shufersal 24/24 branches, Rami Levy 11/11, Carrefour 14/15 (one network error); PriceIL limiter
-  untouched. Victory was enabled the same day, so its first run is 2026-12-07.
-- Day 2 (2026-12-07) and day 3 (2026-12-08): each checked on the owner's first message after 06:30 Israel time — read-only
-  `GET :4010/v1/health` and `/v1/status`, `promotions.lastRunDay` equals that day and every chain's `lastRun.ok` is true
-  ([RUNBOOK.md](RUNBOOK.md), "Day-N check").
-- After day 3 passes, on machine A: impact rows for days 2–3, CHANGELOG 1.1.0, test suites, hygiene, merge `--no-ff`, tag
-  `v1.1.0`, push; then rebase `feature/11-layer1`, cherry-pick the spike doc, delete `spike/11-transparency-prices`.
+**Run 1 (2026-12-06) ended after day 1.** Day 1 passed (Shufersal 24/24 branches, Rami Levy 11/11, Carrefour 14/15 with one
+network error). The API had been started as a background child of an agent session and stopped with it: its log ends at
+17:57 Israel time on 2026-12-06 with no error or crash line, Windows recorded no crash, and the machine first slept at 19:01.
+Day 2 never ran. On 2026-12-08 the owner approved a restart (D-38).
+
+**Run 2: 2026-12-08, 09 and 10** (started 2026-12-08 12:30 Israel time, detached from any session; [RUNBOOK.md](RUNBOOK.md#the-phase-10-3-day-run-machine-a)).
+
+| Day | Date | Result |
+|---|---|---|
+| 1 | 2026-12-08 | **passed**: `lastRunDay` 2026-12-08; Shufersal 24/24, Rami Levy 11/11, Carrefour 15/15, Victory 5/5 (its first run), no failed branch; 22,996 / 18,850 / 23,388 / 14,674 promotions kept |
+| 2 | 2026-12-09 | checked on the owner's first message after 06:30 Israel time |
+| 3 | 2026-12-10 | checked the same way; then finish Phase 10 |
+
+Each check is read-only: `GET :4010/v1/health` and `/v1/status`, `promotions.lastRunDay` equals that day and every chain's
+`lastRun.ok` is true ([RUNBOOK.md](RUNBOOK.md), "Day-N check"). Machine A sleeps at night; the job catches up within about
+10 minutes of waking, but a day the machine stays asleep is a missed day, so keep it awake and on power during the day.
+
+After day 3 passes, on machine A: impact rows for days 1–3 of run 2, CHANGELOG 1.1.0, test suites (only after stopping the
+:4010 API, or with enough free memory), hygiene, merge `--no-ff`, tag `v1.1.0`, push; then rebase `feature/11-layer1`,
+cherry-pick the spike doc, delete `spike/11-transparency-prices`.
 
 ## Queue (in order)
 
-1. Machine B: Phase 12 on `feature/12-mobile-expo` — verify `@grocery/client`, then the Expo SDK 58 scaffold (three tabs השוואה / סל /
-   חשבון, location and clubs as sheets, the 0-tap and 1-tap journeys, RTL, [DESIGN_BRIEF.md](DESIGN_BRIEF.md)); no tag until v1.3.0's
-   criteria are met ([MOBILE_PLAN.md](MOBILE_PLAN.md)).
-2. Machine A: Phase 10 days 2–3 and the finish (above).
-3. After v1.1.0: Phase 11 Layer 1 → 2 → 3, each stopping before `PRICE_FILES_MODE=on` and the agreement check (C6).
+1. Machine B: Phase 12 on `feature/12-mobile-expo` — the screens are built (2026-12-07, `apps/mobile/README.md` on the branch).
+   Next: what is listed under "Not here yet" there (swipe to delete, the results map, UI tests); the phone run waits on the owner;
+   no tag until v1.3.0's criteria are met ([MOBILE_PLAN.md](MOBILE_PLAN.md)).
+2. Machine B: Phase 11 groundwork on branches, with tests, nothing merged into `main` before v1.1.0: Layer 1 on
+   `feature/11-layer1` (chain adapters, incremental ingestion by file hash, per-store overwrite with orphan cleanup), then
+   Layer 2 and Layer 3 groundwork on their own branches, each per its design note.
+3. Machine A: Phase 10 run 2, days 2–3 (2026-12-09, 2026-12-10) and the finish (above).
+4. After v1.1.0: merge Phase 11 Layer 1 → 2 → 3 in order, each stopping before `PRICE_FILES_MODE=on` and the agreement check (C6).
 
 ## Waiting on the owner
 
+- Machine A awake and on power on 2026-12-09 and 2026-12-10, and a message to the agent there after 06:30 Israel time each day
+  (the day checks run on the owner's first message).
+- Phase 12: a run of the app on the owner's iPhone and Android phone in Expo Go (RTL, VoiceOver / TalkBack, 200 % text, the
+  location prompt).
 - The agreement check C6 (`pnpm prices:agreement`, about 5 PriceIL requests per chain) and any chain switch to `PRICE_FILES_MODE=on`.
 - The manual NVDA pass (checklist in [ACCESSIBILITY.md](ACCESSIBILITY.md)).
 - Apple / Google developer accounts and store submissions (Phase 12, later); chain logos (legal, [BRAND_ASSETS.md](BRAND_ASSETS.md)).
@@ -98,7 +118,7 @@ guard.
 | Phase | Tag | State | Plan section |
 |---|---|---|---|
 | 0–9 | v0.0.0 – v1.0.2 | done | [WORK_PLAN.md](WORK_PLAN.md#phase-0--git-repository-gitignore-readme-branch-main-tag-v000) |
-| 10 Promotions from transparency files | v1.1.0 | 3-day run | [Phase 10](WORK_PLAN.md#phase-10--club-and-promotion-prices-from-the-price-transparency-files-branch-feature10-transparency-promos-tag-v110) |
+| 10 Promotions from transparency files | v1.1.0 | 3-day run 2 (2026-12-08 – 10) | [Phase 10](WORK_PLAN.md#phase-10--club-and-promotion-prices-from-the-price-transparency-files-branch-feature10-transparency-promos-tag-v110) |
 | 11 Fast, source-independent comparison | v1.2.0 | Layer 1 prep; Layer 2 and 3 design notes merged | [Revision 4](WORK_PLAN.md#revision-4-2026-12-06--phase-11-redefined-phase-12-added), [Layer 1](PHASE11_LAYER1_DESIGN.md) |
-| 12 Expo app | v1.3.0 | client package started | [Revision 4](WORK_PLAN.md#revision-4-2026-12-06--phase-11-redefined-phase-12-added), [MOBILE_PLAN.md](MOBILE_PLAN.md) |
+| 12 Expo app | v1.3.0 | screens built on the branch; phone run open | [Revision 4](WORK_PLAN.md#revision-4-2026-12-06--phase-11-redefined-phase-12-added), [MOBILE_PLAN.md](MOBILE_PLAN.md) |
 | Repository rules, GitHub, two machines | — | this hand-over | [Revision 5](WORK_PLAN.md#revision-5-2026-12-06--repository-rules-github-two-machines) |

@@ -52,19 +52,22 @@ assigns. Where a decision is open and not reserved for the owner, pick a reasona
 
 | Machine | Does | Must not |
 |---|---|---|
-| **A** (original, 6 GB RAM) | the Phase 10 3-day run: the real API on **port 4010** (`PRICE_PROVIDER=priceil`, refresh and store sync off), the day-2 and day-3 checks, finishing Phase 10 | touch :4010 beyond read-only `GET /v1/health` and `GET /v1/status`: no restarts, tests, scripts or writes against it or its database; make PriceIL calls |
+| **A** (original, 6 GB RAM) | **only** the Phase 10 3-day run (D-37): the real API on **port 4010** (`PRICE_PROVIDER=priceil`, refresh and store sync off), the day-2 and day-3 checks, finishing Phase 10 | Phase 11 or 12 work, tests or builds while the run is on; touch :4010 beyond read-only `GET /v1/health` and `GET /v1/status`: no restarts (except with the owner's go, D-38), tests, scripts or writes against it or its database; make PriceIL calls |
 | **B** (new) | everything else | start a real-data run unless the task needs it ([docs/RUNBOOK.md](docs/RUNBOOK.md#first-start-with-real-prices)) |
 
-**Phase 10 checks on machine A:** on the owner's first message after 06:30 Israel time on 2026-12-07 and on 2026-12-08, first
-`GET :4010/v1/health`. Then, if the run happened, run that day's check without asking
-([docs/RUNBOOK.md](docs/RUNBOOK.md#day-n-check)): `promotions.lastRunDay` is today, every chain's `lastRun.ok` (Victory included
-from 12-07), `newestFileAt` from today. After day 3 passes, finish Phase 10 without asking:
-1. impact rows for days 2–3, CHANGELOG 1.1.0, test suites, hygiene;
+**Phase 10 checks on machine A (run 2, D-38):** day 1 (2026-12-08) passed. On the owner's first message after 06:30 Israel time
+on 2026-12-09 and on 2026-12-10, first `GET :4010/v1/health`. Then, if the run happened, run that day's check without asking
+([docs/RUNBOOK.md](docs/RUNBOOK.md#day-n-check)): `promotions.lastRunDay` is today, every chain's `lastRun.ok` (Victory
+included), `newestFileAt` from today. If the API does not answer, read its log and the database's last run and tell the owner;
+restart only with their go. After day 3 passes, finish Phase 10 without asking:
+1. impact rows for days 1–3 of run 2, CHANGELOG 1.1.0, hygiene; the test suites once there is enough free memory (stop the
+   :4010 API first if needed: the run is over);
 2. merge `--no-ff`, tag `v1.1.0`, push;
-3. rebase `feature/11-layer1`, cherry-pick the spike doc (`effd5ac` plus the day-2/3 rows), delete `spike/11-transparency-prices`.
+3. rebase `feature/11-layer1`, cherry-pick the spike doc (`effd5ac` plus the run-2 rows), delete `spike/11-transparency-prices`.
 
-**Phase 11 guard:** no Phase 11 database code is merged before v1.1.0. Layers 1 → 2 → 3 are implemented in order, each stopping
-before C6 and `PRICE_FILES_MODE=on`. Phase 12 (Expo) runs in parallel; it does not depend on the database.
+**Phase 11 guard:** no Phase 11 database code is merged before v1.1.0. Groundwork (code and tests on the layer branches) goes on
+on machine B meanwhile (owner, 2026-12-08). Layers 1 → 2 → 3 are merged in order, each stopping before C6 and
+`PRICE_FILES_MODE=on`. Phase 12 (Expo) runs in parallel; it does not depend on the database.
 
 ## Memory (RAM)
 
