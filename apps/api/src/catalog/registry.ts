@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { Product, Unit } from '@grocery/shared';
 import { matchKey, normalizeGtin } from '../providers/normalize/canonical';
+import { buildSearchText } from './search-text';
 
 /**
  * Product registry = the single source of truth for product identity.
@@ -138,7 +139,7 @@ export abstract class BaseRegistry implements ProductRegistry {
         size: item.size ?? null,
         isWeighted: item.isWeighted,
         matchKey: key ?? matchKey({ category: item.category, nameHe: item.nameHe, unit: unitOf(item) }),
-        searchText: cleanSearch(`${item.nameHe} ${item.brand ?? ''}`),
+        searchText: buildSearchText(item.nameHe, item.brand ?? null),
         mergedInto: null,
       });
     }

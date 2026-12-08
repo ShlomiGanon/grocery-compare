@@ -5,6 +5,7 @@ import { backupDatabase } from './db/backup';
 import { migrate, pendingMigrations } from './db/migrate';
 import type { LocatedStore, PriceProvider } from './providers/price-provider';
 import { KyselyStoreRepository } from './repos/stores';
+import { reindexSearchTextIfNeeded, SEARCH_TEXT_VERSION } from './catalog/search-text';
 
 /**
  * Brings the database to a ready state: migrations, then branches and the product registry synced from the
@@ -19,6 +20,8 @@ export async function bootstrapData(
   await backupBeforeMigrating(handle, say, opts.backupKeep);
   const applied = migrate(handle.raw);
   say(applied.length ? `migrations applied: ${applied.join(', ')}` : 'migrations: database already up to date');
+  const reindexed = reindexSearchTextIfNeeded(handle.raw);
+  if (reindexed) say(`search text rebuilt (normalization ${SEARCH_TEXT_VERSION}): ${reindexed} products changed`);
   const stores = new KyselyStoreRepository(handle.db);
   const registry = new KyselyProductRegistry(handle.db);
   if (opts.syncStores ?? true) {

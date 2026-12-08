@@ -1,7 +1,8 @@
 import { sql, type Selectable } from 'kysely';
 import type { Product } from '@grocery/shared';
 import type { Db, ProductsTable } from '../db/schema';
-import { BaseRegistry, cleanSearch, type ProductRecord } from './registry';
+import { BaseRegistry, type ProductRecord } from './registry';
+import { searchForm } from './search-text';
 
 const toProduct = (r: Selectable<ProductsTable>): Product => ({
   id: r.id,
@@ -115,7 +116,7 @@ export class KyselyProductRegistry extends BaseRegistry {
   }
 
   async search(q: string, limit: number, chainIds?: readonly string[]): Promise<Product[]> {
-    const s = cleanSearch(q);
+    const s = searchForm(q);
     if (!s) return [];
     if (chainIds && chainIds.length === 0) return [];
     const carried = chainIds
