@@ -1,9 +1,7 @@
 import type { CompareOption } from '@grocery/client';
+import { regionAround, type LatLng, type MapRegion } from '../maps/provider';
 
-export interface LatLng {
-  latitude: number;
-  longitude: number;
-}
+export type { LatLng, MapRegion };
 
 export interface MapPin {
   key: string;
@@ -13,16 +11,6 @@ export interface MapPin {
   /** a store that lacks items: a hollow pin under the filled ones, so it never looks like a recommendation (as on the web) */
   partial: boolean;
 }
-
-export interface MapRegion extends LatLng {
-  latitudeDelta: number;
-  longitudeDelta: number;
-}
-
-/** room around the outermost points, as a share of the span (the web fits with 30 px of padding) */
-const PAD = 0.25;
-/** the smallest span shown, about 1.1 km north to south, so one nearby store does not zoom the map in to the street */
-const MIN_DELTA = 0.01;
 
 /** the pins of a result: full baskets first, then the partial stores; a store with no known location is never on the map */
 export function mapPins(full: CompareOption[], partial: CompareOption[]): MapPin[] {
@@ -35,15 +23,17 @@ export function mapPins(full: CompareOption[], partial: CompareOption[]): MapPin
 
 /** the view that holds the user and every pin, with padding and a minimum span */
 export function fitRegion(user: { lat: number; lng: number }, pins: MapPin[]): MapRegion {
-  const lats = [user.lat, ...pins.map((p) => p.coordinate.latitude)];
-  const lngs = [user.lng, ...pins.map((p) => p.coordinate.longitude)];
-  const [minLat, maxLat, minLng, maxLng] = [Math.min(...lats), Math.max(...lats), Math.min(...lngs), Math.max(...lngs)];
-  return {
-    latitude: (minLat + maxLat) / 2,
-    longitude: (minLng + maxLng) / 2,
-    latitudeDelta: Math.max((maxLat - minLat) * (1 + 2 * PAD), MIN_DELTA),
-    longitudeDelta: Math.max((maxLng - minLng) * (1 + 2 * PAD), MIN_DELTA),
-  };
+  return regionAround({ latitude: user.lat, longitude: user.lng }, pins.map((p) => p.coordinate));
+}
+
+/** what the map draws, in drawing order: the user's dot, then the partial stores, then the full baskets on top of them */
+export type ResultMarker = { key: string; coordinate: LatLng } & ({ kind: 'user' } | { kind: 'store'; pin: MapPin });
+
+export function resultMarkers(user: { lat: number; lng: number }, pins: MapPin[]): ResultMarker[] {
+  return [
+    { key: 'user', kind: 'user', coordinate: { latitude: user.lat, longitude: user.lng } },
+    ...[...pins.filter((p) => p.partial), ...pins.filter((p) => !p.partial)].map((pin): ResultMarker => ({ key: pin.key, kind: 'store', coordinate: pin.coordinate, pin })),
+  ];
 }
 
 /**

@@ -6,5 +6,5 @@
     "jsx": "react-jsx",
     "customConditions": ["react-native"]
   },
-  "include": ["src"]
+  "include": ["src", "app.config.ts"]
 }
