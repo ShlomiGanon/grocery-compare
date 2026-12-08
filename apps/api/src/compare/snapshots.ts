@@ -1,4 +1,6 @@
 import type { Database } from 'better-sqlite3';
+import { createHash } from 'node:crypto';
+import { getHeapStatistics } from 'node:v8';
 import { areaKey } from '../index/snapshot';
 import type { FilePrice } from '../prices/files/compare-source';
 import type { CachedPrice } from '../prices/price-cache';
@@ -15,10 +17,19 @@ import { onPriceChange, type PriceChange } from '../prices/change-events';
  * Lifecycle: a store's rows are dropped when its prices change (`onPriceChange`), all rows when every store's may have. Areas are
  * used least-recently first: one idle for longer than `idleMinutes` is dropped, and the oldest go while the estimated size is over
  * `memoryMb`; a store's rows go with the last area that holds it.
+ *
+ * Pause (design section 4): while the process heap is above 80 % of its limit, nothing new is kept. Reads still answer (from the
+ * database, as the classic path does); nothing is turned off. Health reports how long the snapshots have been paused.
  */
 
 /** estimated bytes per held row (object, Date, map entry): for the memory cap only */
 const ROW_BYTES = 220;
+/** above this share of the heap limit, nothing new is kept */
+const PAUSE_AT = 0.8;
+const heapUse = () => {
+  const h = getHeapStatistics();
+  return h.used_heap_size / h.heap_size_limit;
+};
 
 interface StoreSlice {
   /** product id → cached answer; null = asked, no row */
@@ -45,6 +56,23 @@ export interface SnapshotStats {
   /** rows dropped because their store's prices changed, since start */
   invalidations: number;
   evictions: number;
+  /** nothing new is kept (heap above 80 % of its limit), and for how long */
+  paused: boolean;
+  pausedSeconds: number;
+  /** the oldest area's age (null: no area) */
+  oldestAgeSeconds: number | null;
+  /** comparisons served without a database read, of all (null: none yet) */
+  hitRate: number | null;
+}
+
+/** one area as /v1/status lists it: an opaque id (not the location), its stores, age, held rows and idle time */
+export interface SnapshotArea {
+  id: string;
+  radiusKm: number;
+  stores: number;
+  rows: number;
+  ageSeconds: number;
+  idleSeconds: number;
 }
 
 export class AreaSnapshots {
@@ -56,6 +84,7 @@ export class AreaSnapshots {
   private allGeneration = 0;
   private rows = 0;
   private counters = { warm: 0, cold: 0, invalidations: 0, evictions: 0 };
+  private pausedSince: number | null = null;
 
   constructor(
     private opts: {
@@ -64,6 +93,9 @@ export class AreaSnapshots {
       /** the snapshot's own database reads (prepared statements: the cold read is on the request path); else the caller's */
       readPrices?: (stores: string[], products: string[]) => Map<string, Map<string, CachedPrice>>;
       readFiles?: (stores: string[], barcodes: string[]) => Map<string, Map<string, FilePrice>>;
+      /** the heap in use, as a share of its limit (tests); default: V8's statistics */
+      heapUse?: () => number;
+      now?: () => number;
     },
   ) {}
 
@@ -103,9 +135,11 @@ export class AreaSnapshots {
           needProducts.add(p);
         }
     }
-    // stores whose prices changed while the read was in flight: answered from a fresh read of their own, and nothing kept
-    let raced = new Map<string, Map<string, CachedPrice>>();
+    // rows answered but not kept: stores whose prices changed while the read was in flight (a fresh read of their own), and
+    // everything read while paused
+    const unkept = new Map<string, Map<string, CachedPrice>>();
     if (needStores.size) {
+      const keep = !this.paused();
       const gens = this.generations(needStores);
       const got = this.opts.readPrices ? this.opts.readPrices([...needStores], [...needProducts]) : await read([...needStores], [...needProducts]);
       const changed: string[] = [];
@@ -114,23 +148,26 @@ export class AreaSnapshots {
           changed.push(s);
           continue;
         }
-        const slice = this.slice(s);
         const rows = got.get(s);
+        if (!keep) {
+          unkept.set(s, rows ?? new Map());
+          continue;
+        }
+        const slice = this.slice(s);
         for (const p of needProducts) if (!slice.prices.has(p)) this.hold(slice.prices, p, rows?.get(p) ?? null);
       }
-      if (changed.length) raced = this.opts.readPrices ? this.opts.readPrices(changed, [...productIds]) : await read(changed, [...productIds]);
+      if (changed.length) {
+        const fresh = this.opts.readPrices ? this.opts.readPrices(changed, [...productIds]) : await read(changed, [...productIds]);
+        for (const s of changed) unkept.set(s, fresh.get(s) ?? new Map());
+      }
     }
     const out = new Map<string, Map<string, CachedPrice>>();
     for (const s of storeIds) {
-      if (needStores.has(s) && !this.stores.has(s)) {
-        const fresh = raced.get(s);
-        if (fresh?.size) out.set(s, new Map(fresh));
-        continue;
-      }
       const held = this.stores.get(s)?.prices;
+      const extra = unkept.get(s);
       const m = new Map<string, CachedPrice>();
       for (const p of productIds) {
-        const row = held?.get(p);
+        const row = held?.has(p) ? held.get(p) : extra?.get(p);
         if (row) m.set(p, row);
       }
       // a store the cache knows nothing of is absent, as in the database read
@@ -152,20 +189,23 @@ export class AreaSnapshots {
           needCodes.add(b);
         }
     }
+    let unkept: Map<string, Map<string, FilePrice>> | null = null;
     if (needStores.size) {
       const got = (this.opts.readFiles ?? read)([...needStores], [...needCodes]);
-      for (const s of needStores) {
-        const slice = this.slice(s);
-        const rows = got.get(s);
-        for (const b of needCodes) if (!slice.files.has(b)) this.hold(slice.files, b, rows?.get(b) ?? null);
-      }
+      if (this.paused()) unkept = got;
+      else
+        for (const s of needStores) {
+          const slice = this.slice(s);
+          const rows = got.get(s);
+          for (const b of needCodes) if (!slice.files.has(b)) this.hold(slice.files, b, rows?.get(b) ?? null);
+        }
     }
     const out = new Map<string, Map<string, FilePrice>>();
     for (const s of storeIds) {
       const held = this.stores.get(s)?.files;
       const m = new Map<string, FilePrice>();
       for (const b of barcodes) {
-        const row = held?.get(b);
+        const row = held?.has(b) ? held.get(b) : unkept?.get(s)?.get(b);
         if (row) m.set(b, row);
       }
       if (m.size) out.set(s, m);
@@ -193,7 +233,11 @@ export class AreaSnapshots {
     }
   }
 
-  stats(): SnapshotStats {
+  stats(nowMs = this.opts.now?.() ?? Date.now()): SnapshotStats {
+    const paused = this.paused(nowMs);
+    let oldest: number | null = null;
+    for (const a of this.areas.values()) oldest = Math.min(oldest ?? a.builtAt, a.builtAt);
+    const served = this.counters.warm + this.counters.cold;
     return {
       areas: this.areas.size,
       stores: this.stores.size,
@@ -201,7 +245,40 @@ export class AreaSnapshots {
       memoryMb: Math.round(((this.rows * ROW_BYTES) / 1048576) * 10) / 10,
       capMb: this.opts.memoryMb,
       ...this.counters,
+      paused,
+      pausedSeconds: paused && this.pausedSince !== null ? Math.round((nowMs - this.pausedSince) / 1000) : 0,
+      oldestAgeSeconds: oldest === null ? null : Math.round((nowMs - oldest) / 1000),
+      hitRate: served ? Math.round((this.counters.warm / served) * 1000) / 1000 : null,
     };
+  }
+
+  /** the areas held, most recently used first; the id is a hash of the area key, so no location is shown */
+  areaList(nowMs = this.opts.now?.() ?? Date.now()): SnapshotArea[] {
+    return [...this.areas]
+      .reverse()
+      .map(([key, a]) => {
+        let rows = 0;
+        for (const s of a.stores) {
+          const slice = this.stores.get(s);
+          if (slice) rows += slice.prices.size + slice.files.size;
+        }
+        return {
+          id: createHash('sha256').update(key).digest('hex').slice(0, 10),
+          radiusKm: Number(key.split(',r').at(-1)) || 0,
+          stores: a.stores.size,
+          rows,
+          ageSeconds: Math.round((nowMs - a.builtAt) / 1000),
+          idleSeconds: Math.round((nowMs - a.usedAt) / 1000),
+        };
+      });
+  }
+
+  /** heap above 80 % of its limit: nothing new is kept; the time it started is remembered for health */
+  private paused(nowMs = this.opts.now?.() ?? Date.now()): boolean {
+    const over = (this.opts.heapUse ?? heapUse)() > PAUSE_AT;
+    if (!over) this.pausedSince = null;
+    else this.pausedSince ??= nowMs;
+    return over;
   }
 
   /** drops idle areas, then the least recently used while over the memory cap (never `keep`), and the stores no area holds */
@@ -249,7 +326,7 @@ export class AreaSnapshots {
 }
 
 /** the snapshots of one database, kept in step with its price changes (both the Kysely instance and the raw handle emit them) */
-export function areaSnapshots(env: { SNAPSHOT_MEMORY_MB: number; SNAPSHOT_IDLE_MINUTES: number }, db: { db: object; raw: Database }): AreaSnapshots {
+export function areaSnapshots(env: { SNAPSHOT_MEMORY_MB: number; SNAPSHOT_IDLE_MINUTES: number }, db: { db: object; raw: Database }, extra: { heapUse?: () => number; now?: () => number } = {}): AreaSnapshots {
   const prices = db.raw.prepare(
     'SELECT store_id, product_id, price, match_kind, item_code, item_name, fetched_at FROM price_cache WHERE store_id IN (SELECT value FROM json_each(?)) AND product_id IN (SELECT value FROM json_each(?))',
   );
@@ -257,6 +334,7 @@ export function areaSnapshots(env: { SNAPSHOT_MEMORY_MB: number; SNAPSHOT_IDLE_M
   const snaps = new AreaSnapshots({
     memoryMb: env.SNAPSHOT_MEMORY_MB,
     idleMinutes: env.SNAPSHOT_IDLE_MINUTES,
+    ...extra,
     // the same rows, in the same shape, as PriceCacheRepository.read and PriceFileRepository.pricesAt
     readPrices: (stores, products) => {
       const out = new Map<string, Map<string, CachedPrice>>();

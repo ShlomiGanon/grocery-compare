@@ -21,6 +21,7 @@
     "transparency:impact": "tsx scripts/transparency-impact.ts",
     "prices:agreement": "tsx scripts/prices-agreement.ts",
     "prices:eval-overlap": "tsx scripts/prices-eval-overlap.ts",
+    "prices:pin": "tsx scripts/prices-pin.ts",
     "index:memory": "node --expose-gc --import tsx scripts/measure-snapshot-memory.ts",
     "engine:measure": "tsx scripts/measure-fast-engine.ts"
   },

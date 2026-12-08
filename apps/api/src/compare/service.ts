@@ -23,6 +23,7 @@ import { barcodeVariants, type FilePriceSource } from '../prices/files/compare-s
 import type { PackSizeRepository } from '../prices/pack-sizes';
 import type { AreaSnapshots } from './snapshots';
 import { areaKey } from '../index/snapshot';
+import { CHAIN_IDS } from '../transparency/adapters';
 
 /** promotions from the chains' transparency files (Phase 10): read from the local database, never fetched during a comparison */
 export interface PromotionSource {
@@ -62,8 +63,25 @@ export type CompareConfig = Pick<
   | 'PRICEIL_TOP_CANDIDATES' | 'PRICEIL_MAX_TOTAL_CALLS' | 'PRICEIL_MAX_DETAIL_CALLS' | 'PRICEIL_TRUST_COMPARE_MISSING' | 'PRICEIL_FALLBACK_PENALTY'
   | 'CHAIN_FALLBACK_COUNTS_AS_FOUND' | 'PRICEIL_MAX_BORROWED_SHARE' | 'PRICEIL_MAX_BORROWED_PRICE_RATIO' | 'CITY_LEVEL_MIN_DISTANCE_KM'
   | 'MAX_UNLOCATED_STORES' | 'COMPARE_BUDGET_MS' | 'PRICE_CACHE_TTL_HOURS' | 'PRICEIL_BATCH_SIZE' | 'REFRESH_STORES_PER_AREA' | 'SHOW_PARTIAL_STORES'
-  | 'FAST_ENGINE' | 'FAST_ENGINE_DEADLINE_MS' | 'FAST_ENGINE_STORES'
+  | 'FAST_ENGINE' | 'FAST_ENGINE_DEADLINE_MS' | 'FAST_ENGINE_STORES' | 'FAST_ENGINE_CHAINS' | 'FAST_ENGINE_SHADOW_RATE'
 >;
+
+/** the chain ids FAST_ENGINE_CHAINS names (keys of the four file chains or chain ids), or null for every chain */
+export function fastEngineChains(value: string): Set<string> | null {
+  const tokens = value.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
+  if (!tokens.length || tokens.includes('all')) return null;
+  return new Set(tokens.map((t) => (t in CHAIN_IDS ? CHAIN_IDS[t as keyof typeof CHAIN_IDS] : t)));
+}
+
+/** how the fast path gathers (Phase 11 Layer 3, D-47) */
+interface FastGather {
+  /** the chains whose stores are answered from local data only (null: every chain); other chains' stores go the classic way */
+  chains?: ReadonlySet<string> | null;
+  /** stores considered (default FAST_ENGINE_STORES); the shadow run uses the classic path's set */
+  storeLimit?: number;
+  /** no side effects: no compare log, no fetch queued, no background lookups (the shadow run) */
+  quiet?: boolean;
+}
 
 type CompareMetaDraft = CompareResponse['meta'];
 
@@ -170,11 +188,53 @@ export class CompareService {
       packSizes?: PackSizeRepository;
       /** the fast path's area snapshots (Phase 11 Layer 3, D-46); without them it reads the database every time */
       snapshots?: AreaSnapshots;
+      /** the shadow sample's draw (tests); default Math.random */
+      random?: () => number;
     },
   ) {}
 
   /** fast-path answers and fallbacks to the classic path since start (Phase 11 Layer 3) */
   readonly fastStats = { fast: 0, fallbacks: 0, lastFallbackReason: null as string | null };
+  /**
+   * FAST_ENGINE=shadow (D-47): comparisons sampled; of them, answers equal to the classic one, different, skipped (an answer was
+   * partial, prices changed in between, or a shadow run was already going) and failed
+   */
+  readonly shadowStats = { sampled: 0, same: 0, differences: 0, skipped: 0, errors: 0, lastDifferenceAt: null as string | null };
+  private shadowRunning: Promise<void> | null = null;
+  /** read each time: the settings object is the environment's */
+  private get chains() {
+    return fastEngineChains(this.deps.config.FAST_ENGINE_CHAINS ?? 'all');
+  }
+
+  /** the fast path's state for /v1/health and /v1/status (null with FAST_ENGINE=off) */
+  engineStatus(nowMs: number) {
+    const { config, snapshots } = this.deps;
+    if (config.FAST_ENGINE === 'off') return null;
+    const st = snapshots?.stats(nowMs);
+    return {
+      engine: config.FAST_ENGINE,
+      chains: this.chains ? [...this.chains].sort() : ('all' as const),
+      areas: st?.areas ?? 0,
+      stores: st?.stores ?? 0,
+      memoryMb: st?.memoryMb ?? 0,
+      capMb: st?.capMb ?? 0,
+      paused: st?.paused ?? false,
+      pausedSeconds: st?.pausedSeconds ?? 0,
+      oldestAgeSeconds: st?.oldestAgeSeconds ?? null,
+      hitRate: st?.hitRate ?? null,
+      fastAnswers: this.fastStats.fast,
+      fallbacks: this.fastStats.fallbacks,
+      lastFallback: this.fastStats.lastFallbackReason === null ? null : this.fastStats.lastFallbackReason === 'fast path deadline passed' ? ('deadline' as const) : ('error' as const),
+      shadowRate: config.FAST_ENGINE_SHADOW_RATE,
+      shadowDifferences: this.shadowStats.differences,
+      shadow: { ...this.shadowStats },
+    };
+  }
+
+  /** the snapshot areas held, for /v1/status (opaque ids, no location) */
+  snapshotAreas(nowMs: number) {
+    return this.deps.config.FAST_ENGINE === 'off' ? [] : (this.deps.snapshots?.areaList(nowMs) ?? []);
+  }
 
   /**
    * Fills the area snapshot for a basket ahead of its comparison (`POST /v1/areas/prepare`, the start-up warm-up): the same stores
@@ -183,7 +243,7 @@ export class CompareService {
    */
   async prepareArea(location: { lat: number; lng: number }, radiusKm: number, productIds: readonly string[]): Promise<number> {
     const { config, snapshots, prices } = this.deps;
-    if (config.FAST_ENGINE !== 'on' || !snapshots || !prices || !productIds.length || !isBasketProvider(this.deps.data.provider)) return 0;
+    if (config.FAST_ENGINE === 'off' || !snapshots || !prices || !productIds.length || !isBasketProvider(this.deps.data.provider)) return 0;
     const now = (this.deps.now ?? (() => new Date()))();
     const near = await this.deps.stores.near(location.lat, location.lng, radiusKm, Math.max(config.MAX_CANDIDATE_STORES, 1000), { cityLevelMinKm: config.CITY_LEVEL_MIN_DISTANCE_KM });
     const inRadius = await this.deps.distance.refine(location, near);
@@ -208,7 +268,7 @@ export class CompareService {
   /** start-up: prepares the areas compared most over the last 7 days (at most `areas`, each with the products compared there) */
   async warmUp(areas = 10): Promise<number> {
     const { prices } = this.deps;
-    if (this.deps.config.FAST_ENGINE !== 'on' || !this.deps.snapshots || !prices) return 0;
+    if (this.deps.config.FAST_ENGINE === 'off' || !this.deps.snapshots || !prices) return 0;
     const now = (this.deps.now ?? (() => new Date()))();
     const byArea = new Map<string, { location: { lat: number; lng: number }; radiusKm: number; products: Set<string>; n: number }>();
     for (const c of await prices.cache.comparesSince(new Date(now.getTime() - 7 * 86_400_000))) {
@@ -318,10 +378,13 @@ export class CompareService {
     // the classic path for this request
     if (basketSource && config.FAST_ENGINE === 'on') {
       const started = performance.now();
+      // with FAST_ENGINE_CHAINS, other chains' stores may be fetched as on the classic path: their wait is bounded by the budget
+      const deadlineMs = config.FAST_ENGINE_DEADLINE_MS + (this.chains ? config.COMPARE_BUDGET_MS : 0);
       try {
+        const progress = this.chains && opts.onProgress ? (c: Collected) => opts.onProgress!(this.respond(req, { ...structuredClone(base), engine: 'fast' }, basket, candidates.length, c, now, false, budget)) : undefined;
         const collected = await withDeadline(
-          this.collectViaCache(req, basketSource, basket, candidates, now, base.borrowedPriceRatio, budget, unlocated, urgency, gtins, true),
-          config.FAST_ENGINE_DEADLINE_MS,
+          this.collectViaCache(req, basketSource, basket, candidates, now, base.borrowedPriceRatio, budget, unlocated, urgency, gtins, true, progress, { chains: this.chains }),
+          deadlineMs,
         );
         const fastMeta = () => ({ ...structuredClone(base), engine: 'fast' as const, snapshotAgeMs: collected.snapshotAgeMs ?? null });
         if (opts.onProgress) {
@@ -330,7 +393,7 @@ export class CompareService {
           await new Promise((r) => setTimeout(r, 0)); // a full event-loop turn: the event is written before the rest is priced
         }
         const res = this.respond(req, fastMeta(), basket, candidates.length, collected, now, true, budget);
-        if (performance.now() - started > config.FAST_ENGINE_DEADLINE_MS) throw new Error('fast path deadline passed');
+        if (performance.now() - started > deadlineMs) throw new Error('fast path deadline passed');
         this.fastStats.fast++;
         urgency.level = URGENCY.BACKGROUND;
         return res;
@@ -340,14 +403,75 @@ export class CompareService {
         this.deps.log?.warn({ err: this.fastStats.lastFallbackReason, ms: Math.round(performance.now() - started) }, 'fast compare path failed; the classic path answers');
       }
     }
+    let res: CompareResponse;
     try {
       const collected = basketSource
         ? await this.collectViaCache(req, basketSource, basket, candidates, now, base.borrowedPriceRatio, budget, unlocated, urgency, gtins, false, opts.onProgress ? (c) => opts.onProgress!(respond(c, false)) : undefined)
         : await this.collectPerChain(basket, [...candidates, ...unlocated.slice(0, config.MAX_UNLOCATED_STORES)], base.failedChains, budget);
-      return respond(collected, true);
+      res = respond(collected, true);
     } finally {
       urgency.level = URGENCY.BACKGROUND;
     }
+    // FAST_ENGINE=shadow: for a sample, the fast path runs after the answer is ready, from local data only and with no side effect
+    if (basketSource && config.FAST_ENGINE === 'shadow' && (this.deps.random ?? Math.random)() < config.FAST_ENGINE_SHADOW_RATE) {
+      this.shadowStats.sampled++;
+      const shadowOf = res;
+      const changesBefore = this.deps.snapshots?.stats(now.getTime()).invalidations ?? 0;
+      if (this.shadowRunning) this.shadowStats.skipped++;
+      else
+        this.shadowRunning = new Promise<void>((done) => setImmediate(done))
+          .then(async () => {
+            const shadowBudget = new Budget(config.COMPARE_BUDGET_MS);
+            const collected = await this.collectViaCache(req, basketSource, basket, candidates, now, base.borrowedPriceRatio, shadowBudget, unlocated, userUrgency(), gtins, true, undefined, {
+              chains: null,
+              storeLimit: config.REFRESH_STORES_PER_AREA,
+              quiet: true,
+            });
+            const fast = this.respond(req, { ...structuredClone(base), engine: 'fast' }, basket, candidates.length, collected, now, true, shadowBudget);
+            this.shadowCompare(req, shadowOf, fast, changesBefore, now);
+          })
+          .catch((e) => {
+            this.shadowStats.errors++;
+            this.deps.log?.warn({ err: e instanceof Error ? e.message : String(e) }, 'fast compare path shadow run failed');
+          })
+          .finally(() => (this.shadowRunning = null));
+    }
+    return res;
+  }
+
+  /** the shadow run in flight, if any (tests wait for it) */
+  shadowSettled(): Promise<void> {
+    return this.shadowRunning ?? Promise.resolve();
+  }
+
+  /** the shadow verdict: equal, different (logged with the request's inputs, never its values or exact location) or skipped */
+  private shadowCompare(req: CompareRequest, classic: CompareResponse, fast: CompareResponse, changesBefore: number, now: Date) {
+    const changed = (this.deps.snapshots?.stats(now.getTime()).invalidations ?? 0) !== changesBefore;
+    if (classic.partial || fast.partial || changed) {
+      this.shadowStats.skipped++;
+      return;
+    }
+    const at = firstDifference(withoutProvenance(classic), withoutProvenance(fast));
+    if (!at) {
+      this.shadowStats.same++;
+      return;
+    }
+    this.shadowStats.differences++;
+    this.shadowStats.lastDifferenceAt = now.toISOString();
+    this.deps.log?.warn(
+      {
+        at,
+        area: areaKey(req.location.lat, req.location.lng, req.radiusKm),
+        items: req.items.map((i) => [i.productId, i.qty]),
+        rankingMode: req.preferences.rankingMode,
+        topN: req.topN,
+        clubs: req.preferences.clubs?.length ?? 0,
+        includeUnlocated: !!req.preferences.includeUnlocated,
+        now: now.toISOString(),
+        optimal: [classic.options.every((o) => o.optimal), fast.options.every((o) => o.optimal)],
+      },
+      'fast compare path shadow difference: the classic answer was sent',
+    );
   }
 
   /** steps 4-5: drop items no store nearby carries, evaluate the full-basket stores (and the partial ones when shown), rank (pure, no I/O) */
@@ -560,8 +684,11 @@ export class CompareService {
     /** the fast path (Layer 3): local data only, no call to the price source; stores not known locally are queued and pending */
     local: boolean,
     onSnapshot?: (c: Collected) => void,
+    fast: FastGather = {},
   ): Promise<Collected> {
     const { config } = this.deps;
+    // a store answered from local data only (FAST_ENGINE_CHAINS: other chains' stores are gathered as on the classic path)
+    const isLocal = (s: StoreInfo) => local && (!fast.chains || fast.chains.has(s.chainId));
     const log = this.deps.log;
     const prices = this.deps.prices;
     // the stores this comparison considers: the same bounded, chain-diverse, nearest-first set the background refresh keeps fresh,
@@ -569,7 +696,7 @@ export class CompareService {
     // the stores past that set count only when their prices are already local, and are never fetched or refreshed for it, so PriceIL
     // load does not grow (design note, default 4)
     // (areaStores sorts, then cuts: a longer list starts with the shorter one)
-    let candidates = areaStores(inRadius, local ? Math.max(config.FAST_ENGINE_STORES, config.REFRESH_STORES_PER_AREA) : config.REFRESH_STORES_PER_AREA);
+    let candidates = areaStores(inRadius, local ? Math.max(fast.storeLimit ?? config.FAST_ENGINE_STORES, config.REFRESH_STORES_PER_AREA) : config.REFRESH_STORES_PER_AREA);
     const refreshSet = new Set(candidates.slice(0, config.REFRESH_STORES_PER_AREA).map((s) => s.id));
     if (!prices) throw new Error('the price cache is not configured for a basket price source');
     const requestsBefore = source.requestCount?.() ?? 0;
@@ -589,7 +716,7 @@ export class CompareService {
     for (const id of unreferenced) log?.warn({ productId: id }, 'product has no PriceIL reference; it cannot be found in any store');
     if (!priced.length) return finish({ checked: [], notFound: new Set(basket.map((b) => b.product.id)), promos: new Map() });
     const pricedIds = priced.map((p) => p.id);
-    await prices.cache.logCompare(pricedIds, req.location.lat, req.location.lng, req.radiusKm, now);
+    if (!fast.quiet) await prices.cache.logCompare(pricedIds, req.location.lat, req.location.lng, req.radiusKm, now);
 
     // 1. what the cache knows about every candidate (and the unknown-location stores the user asked for); the fast path reads it
     // through the area snapshot, so a repeat comparison in the area reads no database
@@ -623,7 +750,7 @@ export class CompareService {
     const uncached = (s: StoreInfo) => priced.filter((p) => !known.get(s.id)?.has(p.id));
     const fullyKnown = (s: StoreInfo) => uncached(s).length === 0;
     const carriesAll = (s: StoreInfo) => fullyKnown(s) && priced.every((p) => known.get(s.id)!.get(p.id)!.matchKind !== 'missing');
-    if (local) candidates = candidates.filter((s) => refreshSet.has(s.id) || fullyKnown(s));
+    if (local) candidates = candidates.filter((s) => refreshSet.has(s.id) || (isLocal(s) && fullyKnown(s)));
     // at most MAX_UNLOCATED_STORES stores with no known location: for now those the cache knows best (re-chosen below with the compare rows)
     let unlocatedSel = [...unlocated].sort((a, b) => uncached(a).length - uncached(b).length || a.id.localeCompare(b.id)).slice(0, config.MAX_UNLOCATED_STORES);
     // chain promotions for the stores in play (local database): the barcodes of each basket product are its PriceIL aliases plus the
@@ -676,8 +803,10 @@ export class CompareService {
 
     // 2. fetch what is not known yet, within the budget
     const needFetch = candidates.filter((s) => !fullyKnown(s));
+    // what the classic way fetches: every store on the classic path, other chains' stores on the fast path (FAST_ENGINE_CHAINS)
+    const fetchNow = needFetch.filter((s) => !isLocal(s));
     const compareRows = new Map<string, { total: number; missing: Set<string> }>();
-    if (!local && (needFetch.length || unlocated.some((s) => !fullyKnown(s)))) {
+    if (fetchNow.length || unlocated.some((s) => !isLocal(s) && !fullyKnown(s))) {
       calls.compare = 1;
       const byRef = new Map(priced.map((p) => [p.ref.kind === 'group' ? `group:${p.ref.id}` : p.ref.code, p.id]));
       try {
@@ -700,7 +829,7 @@ export class CompareService {
       .slice(0, config.MAX_UNLOCATED_STORES);
     type Candidate = { s: LocatedStoreInfo; missing: number; cost: number };
     const travel = (s: LocatedStoreInfo) => s.distanceKm * config.CIRCUITY_FACTOR * config.TRIP_MULTIPLIER * config.COST_PER_KM;
-    const cands: Candidate[] = needFetch
+    const cands: Candidate[] = fetchNow
       .map((s) => {
         const row = compareRows.get(s.id);
         return row ? { s, missing: row.missing.size, cost: row.total + travel(s) } : { s, missing: priced.length, cost: Infinity };
@@ -713,13 +842,13 @@ export class CompareService {
     const untriedChains = () => [...chainsInRange].filter((c) => !triedChains.has(c)).length;
     let completeCount = fromCacheComplete.length;
     let answered = 0;
-    // the fast path asks nothing: every store it does not know locally is fetched in the background first, and the answer is partial
-    if (local) {
-      for (const s of [...needFetch, ...unlocatedSel.filter((x) => !fullyKnown(x))]) {
-        pending.push(s.id);
-        jobs.push({ storeId: s.id, productIds: uncached(s).map((p) => p.id), priority: 0 });
-      }
-      queue.length = 0;
+    // the fast path asks nothing for its stores: every one it does not know locally is fetched in the background first, and the
+    // answer is partial
+    const localPending = new Set<string>();
+    for (const s of [...needFetch.filter(isLocal), ...unlocatedSel.filter((x) => isLocal(x) && !fullyKnown(x))]) {
+      pending.push(s.id);
+      localPending.add(s.id);
+      jobs.push({ storeId: s.id, productIds: uncached(s).map((p) => p.id), priority: 0 });
     }
 
     /** fetch one store's unknown products: pending when the budget runs out or its first attempt failed (retried in the background) */
@@ -753,42 +882,49 @@ export class CompareService {
       onSnapshot?.(picture());
     }
     // the budget ran out with stores still to ask: the answer is partial (those stores go to the background refresh below)
-    if (!local && budget.expired() && queue.length && (completeCount < config.PRICEIL_TOP_CANDIDATES || untriedChains() > 0)) timedOut = true;
+    if (budget.expired() && queue.length && (completeCount < config.PRICEIL_TOP_CANDIDATES || untriedChains() > 0)) timedOut = true;
     // nothing could be checked at all: an error, never a false "not found" (stores still outstanding are not a failure)
     if (calls.totals > 0 && !answered && !outstanding() && ![...candidates, ...unlocatedSel].some(fullyKnown))
       throw new ProviderUnavailableError('the price source did not answer any basket breakdown');
     // stores with no known location (asked for by the user): after the search above, with their own small call budget
-    const unlocatedToFetch = unlocatedSel.filter((s) => !fullyKnown(s));
-    if (!local && unlocatedToFetch.length && !budget.expired()) {
+    const unlocatedToFetch = unlocatedSel.filter((s) => !isLocal(s) && !fullyKnown(s));
+    if (unlocatedToFetch.length && !budget.expired()) {
       calls.totals += unlocatedToFetch.length;
       await Promise.all(unlocatedToFetch.map((s) => fetchOne(s)));
     }
 
     // 3. the rest of the area goes to the background refresh: the stores this comparison could not ask, nearest and most promising first
     queue.slice(0, config.REFRESH_STORES_PER_AREA).forEach((c, i) => jobs.push({ storeId: c.s.id, productIds: uncached(c.s).map((p) => p.id), priority: 1 + i / 1000 }));
-    if (!local) for (const id of pending) {
+    for (const id of pending) {
+      if (localPending.has(id)) continue;
       const s = candidates.find((c) => c.id === id) ?? unlocatedSel.find((c) => c.id === id);
       if (s && uncached(s).length) jobs.push({ storeId: id, productIds: uncached(s).map((p) => p.id), priority: 0.5 });
     }
     const batchSize = Math.max(1, config.PRICEIL_BATCH_SIZE);
     const split = jobs.flatMap((j) => Array.from({ length: Math.ceil(j.productIds.length / batchSize) }, (_, k) => ({ ...j, productIds: j.productIds.slice(k * batchSize, (k + 1) * batchSize) })));
-    if (split.length) await prices.cache.enqueue(split, now);
+    if (split.length && !fast.quiet) await prices.cache.enqueue(split, now);
 
     // 4. pack sizes of name-matched items at full-basket stores, looked up once per barcode, only when they can change a price
     const sizes = new Map<string, Size | null>();
     if (!budget.expired()) {
       const wanted = new Set<string>();
+      // sizes wanted by a store gathered the classic way are asked now; those wanted only by local stores are looked up later
+      const askNow = new Set<string>();
       for (const s of [...candidates, ...unlocatedSel])
         if (carriesAll(s))
           for (const p of priced) {
             const c = known.get(s.id)!.get(p.id)!;
-            if (c.matchKind === 'name' && c.itemCode && basket.find((b) => b.product.id === p.id)?.product.size) wanted.add(c.itemCode);
+            if (c.matchKind === 'name' && c.itemCode && basket.find((b) => b.product.id === p.id)?.product.size) {
+              wanted.add(c.itemCode);
+              if (!isLocal(s)) askNow.add(c.itemCode);
+            }
           }
       // sizes known locally first (both paths); only the classic path asks the source for the rest, and keeps the answers
       for (const [code, size] of this.deps.packSizes?.local([...wanted]) ?? []) sizes.set(code, size);
-      const ask = [...wanted].filter((c) => !sizes.has(c));
-      if (local) this.fillSizesLater(source, ask.slice(0, config.PRICEIL_MAX_DETAIL_CALLS));
-      else
+      const ask = [...wanted].filter((c) => !sizes.has(c) && askNow.has(c));
+      const later = [...wanted].filter((c) => !sizes.has(c) && !askNow.has(c));
+      if (later.length && !fast.quiet) this.fillSizesLater(source, later.slice(0, config.PRICEIL_MAX_DETAIL_CALLS));
+      if (ask.length)
         await Promise.all(
           ask.slice(0, config.PRICEIL_MAX_DETAIL_CALLS).map(async (code) => {
             calls.productDetails++;
@@ -1001,4 +1137,26 @@ function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
     timer = setTimeout(() => reject(new Error('fast path deadline passed')), ms);
   });
   return Promise.race([p, late]).finally(() => clearTimeout(timer));
+}
+
+/** the answer without the fields that say how it was produced (the shadow comparison, as the golden corpus compares) */
+function withoutProvenance(r: CompareResponse) {
+  const b = structuredClone(r) as unknown as { meta: Record<string, unknown> };
+  delete b.meta.sourceCalls;
+  delete b.meta.engine;
+  delete b.meta.snapshotAgeMs;
+  delete b.meta.durationMs;
+  return b;
+}
+
+/** the path of the first difference between two JSON values ($.options.0.finalTotal), or null when equal; never the values */
+export function firstDifference(a: unknown, b: unknown, path = '$'): string | null {
+  if (Object.is(a, b)) return null;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return path;
+  if (Array.isArray(a) !== Array.isArray(b)) return path;
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const d = firstDifference((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${path}.${k}`);
+    if (d) return d;
+  }
+  return null;
 }

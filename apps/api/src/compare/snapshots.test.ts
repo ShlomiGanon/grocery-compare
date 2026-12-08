@@ -132,4 +132,41 @@ describe('area snapshots (Phase 11 Layer 3, section 4)', () => {
     expect(st.stores).toBe(10);
     expect(st.evictions).toBe(2);
   });
+
+  it('paused (heap above 80 % of its limit): reads answer in full, nothing is kept; held rows still serve; kept again once below', async () => {
+    const d = db([row('s1', 'a', 5), row('s1', 'b', 6), row('s2', 'a', 7)]);
+    let heap = 0.5;
+    let now = NOW;
+    const snap = new AreaSnapshots({ memoryMb: 64, idleMinutes: 120, heapUse: () => heap, now: () => now });
+    await snap.prices(['s1'], ['a'], d.read); // held
+    heap = 0.85;
+    const r = await snap.prices(['s1', 's2'], ['a', 'b'], d.read); // s1/a from memory, the rest read and not kept
+    expect(r.prices.get('s1')!.get('a')!.price).toBe(5);
+    expect(r.prices.get('s1')!.get('b')!.price).toBe(6);
+    expect(r.prices.get('s2')!.get('a')!.price).toBe(7);
+    expect(snap.stats()).toMatchObject({ rows: 1, paused: true, pausedSeconds: 0 });
+    const files = (stores: string[], barcodes: string[]) => new Map(stores.map((st) => [st, new Map(barcodes.map((b) => [b, { price: 1, priceUpdatedAt: null }]))]));
+    expect(snap.files(['s1'], ['729'], files).prices.get('s1')!.get('729')!.price).toBe(1);
+    now += 300_000;
+    expect(snap.stats()).toMatchObject({ rows: 1, paused: true, pausedSeconds: 300 });
+    heap = 0.5;
+    await snap.prices(['s1', 's2'], ['a', 'b'], d.read);
+    expect(snap.stats()).toMatchObject({ rows: 4, paused: false, pausedSeconds: 0 });
+  });
+
+  it('area list: an opaque id per area (no location), most recently used first, with its radius, stores, rows and times', async () => {
+    const d = db([row('s1', 'a', 5), row('s2', 'a', 6)]);
+    let now = NOW;
+    const snap = new AreaSnapshots({ memoryMb: 64, idleMinutes: 120, now: () => now });
+    snap.use(P, 5, ['s1'], now);
+    await snap.prices(['s1'], ['a'], d.read);
+    now += 60_000;
+    snap.use({ lat: 31.5, lng: 34.8 }, 3, ['s1', 's2'], now);
+    await snap.prices(['s1', 's2'], ['a'], d.read);
+    now += 30_000;
+    const list = snap.areaList();
+    expect(list.map((x) => [x.radiusKm, x.stores, x.rows, x.ageSeconds, x.idleSeconds])).toEqual([[3, 2, 2, 30, 30], [5, 1, 1, 90, 90]]);
+    for (const x of list) expect(x.id).toMatch(/^[0-9a-f]{10}$/);
+    expect(snap.stats()).toMatchObject({ oldestAgeSeconds: 90, hitRate: 0 });
+  });
 });

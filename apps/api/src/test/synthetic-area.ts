@@ -53,6 +53,10 @@ export interface AreaOptions {
   /** extra barcodes in every files store's file (shelf realism for the slice read; not basket products) */
   fillerPerFilesStore?: number;
   env?: Record<string, string>;
+  /** the snapshots' heap reading (pause tests) */
+  heapUse?: () => number;
+  /** more app wiring (a log stream, a sampler) */
+  deps?: Partial<Parameters<typeof buildApp>[0]>;
 }
 
 export async function syntheticArea(o: AreaOptions = {}) {
@@ -133,8 +137,8 @@ export async function syntheticArea(o: AreaOptions = {}) {
   const c1 = STORES.filter((x) => x.chainId === 'c1').map((x) => x.id);
   await promotions.replaceStoreFile({ chainId: 'c1', fileStoreId: c1[0], storeIds: c1, fileName: 'f', publishedAt: new Date(AREA_NOW.getTime() - 5 * H), fetchedAt: AREA_NOW, hash: 'h' }, PROMOS, {});
   const packSizes = new PackSizeRepository(s.h.raw);
-  const snapshots = areaSnapshots(s.env, s.h);
   let clock = AREA_NOW;
+  const snapshots = areaSnapshots(s.env, s.h, { now: () => clock.getTime(), heapUse: o.heapUse });
   const deps: Parameters<typeof buildApp>[0] = {
     env: s.env, data: s.data, stores: s.stores, distance: straightLineDistance, accounts: s.accounts, geocoder: new NominatimGeocoder('http://127.0.0.1:1'), now: () => clock, prices: s.prices,
     clubRegistry: { chains: [{ chainId: 'c1', has_club_data: true, promo_on_top: true, clubs: [{ code: '2', nameHe: 'מועדון c1' }] }] },
@@ -142,6 +146,7 @@ export async function syntheticArea(o: AreaOptions = {}) {
     priceFiles: { status: () => ({ mode: 'on', chains: [] }), compare: filePriceSource(files, { chains: new Set(['cf', 'cg']), maxAgeHours: 36 }) },
     packSizes,
     snapshots,
+    ...o.deps,
   };
   const app = await buildApp(deps);
   const products: Array<{ id: string; nameHe: string; isWeighted: boolean }> = [];

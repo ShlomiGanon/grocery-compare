@@ -156,8 +156,8 @@ async function main() {
   const app = await buildApp({
     env, data, stores, distance: straightLineDistance, accounts, geocoder, prices,
     packSizes: basket ? new PackSizeRepository(handle.raw) : undefined,
-    snapshots: basket && env.FAST_ENGINE === 'on' ? areaSnapshots(env, handle) : undefined,
-    warmUpSnapshots: basket && env.FAST_ENGINE === 'on',
+    snapshots: basket && env.FAST_ENGINE !== 'off' ? areaSnapshots(env, handle) : undefined,
+    warmUpSnapshots: basket && env.FAST_ENGINE !== 'off',
     // the new user's starter basket: the first popular basket's staples (curated barcodes)
     sampleBasket: { barcodes: popular[0]?.barcodes ?? [] },
     clubRegistry: loadClubRegistry(resolve(env.CLUBS_FILE), log),

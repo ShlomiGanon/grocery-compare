@@ -144,9 +144,15 @@ const EnvSchema = z.object({
   PRICE_FILES_RUN_AT: z.string().regex(/^\d{1,2}:\d{2}$/).default('07:00'),
   /** the eval baskets whose barcodes fitness check C3 looks for; relative to the API's working directory */
   PRICE_FILES_EVAL_FILE: z.string().default('../../data/eval-baskets.json'),
-  /** Phase 11 Layer 3: off = the classic compare path only; on = the fast path (local data only, no network while answering), with
-   *  the classic path as its fallback. Turning it on for the real API is the owner's call. ("shadow" comes with stage C.) */
-  FAST_ENGINE: z.enum(['off', 'on']).default('off'),
+  /** Phase 11 Layer 3: off = the classic compare path only; shadow = the classic path answers and, for a sample of requests, the
+   *  fast path runs afterwards and any difference is logged and counted; on = the fast path (local data only, no network while
+   *  answering), with the classic path as its fallback. Turning shadow or on for the real API is the owner's call. */
+  FAST_ENGINE: z.enum(['off', 'shadow', 'on']).default('off'),
+  /** the chains whose stores the fast path serves: `all`, or a comma list of chain keys (shufersal, rami_levy, carrefour, victory)
+   *  or chain ids; other chains' stores in the same comparison go through the classic path (fetched when not cached) */
+  FAST_ENGINE_CHAINS: z.string().default('all'),
+  /** with FAST_ENGINE=shadow: the share of comparisons that also run the fast path (0–1) */
+  FAST_ENGINE_SHADOW_RATE: z.coerce.number().min(0).max(1).default(0.1),
   /** a fast answer that takes longer than this is dropped and the classic path answers instead */
   FAST_ENGINE_DEADLINE_MS: z.coerce.number().int().positive().default(250),
   /** stores the fast path considers per area (design default 4): the nearest, chain-diverse set, of which only the first

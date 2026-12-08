@@ -557,6 +557,142 @@
                       "additionalProperties": false,
                       "nullable": true,
                       "description": "regular prices from the chains' price files (null: PRICE_FILES_MODE=off, demo data, or TRANSPARENCY_ENABLED=false)"
+                    },
+                    "snapshots": {
+                      "type": "object",
+                      "properties": {
+                        "engine": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "shadow",
+                            "on"
+                          ],
+                          "description": "FAST_ENGINE"
+                        },
+                        "chains": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "all"
+                              ]
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          ],
+                          "description": "FAST_ENGINE_CHAINS: the chain ids the fast path serves"
+                        },
+                        "areas": {
+                          "type": "number"
+                        },
+                        "stores": {
+                          "type": "number"
+                        },
+                        "memoryMb": {
+                          "type": "number",
+                          "description": "estimated size of the rows held"
+                        },
+                        "capMb": {
+                          "type": "number"
+                        },
+                        "paused": {
+                          "type": "boolean",
+                          "description": "heap above 80 % of its limit: nothing new is kept (comparisons still answer)"
+                        },
+                        "pausedSeconds": {
+                          "type": "number"
+                        },
+                        "oldestAgeSeconds": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "hitRate": {
+                          "type": "number",
+                          "nullable": true,
+                          "description": "comparisons answered without a database read, of all since start"
+                        },
+                        "fastAnswers": {
+                          "type": "number"
+                        },
+                        "fallbacks": {
+                          "type": "number",
+                          "description": "fast answers dropped for the classic path (deadline or error), since start"
+                        },
+                        "lastFallback": {
+                          "type": "string",
+                          "enum": [
+                            "deadline",
+                            "error"
+                          ],
+                          "nullable": true
+                        },
+                        "shadowRate": {
+                          "type": "number"
+                        },
+                        "shadowDifferences": {
+                          "type": "number",
+                          "description": "FAST_ENGINE=shadow: sampled comparisons whose fast answer differed (any blocks moving to on)"
+                        },
+                        "shadow": {
+                          "type": "object",
+                          "properties": {
+                            "sampled": {
+                              "type": "number"
+                            },
+                            "same": {
+                              "type": "number"
+                            },
+                            "differences": {
+                              "type": "number"
+                            },
+                            "skipped": {
+                              "type": "number"
+                            },
+                            "errors": {
+                              "type": "number"
+                            },
+                            "lastDifferenceAt": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "sampled",
+                            "same",
+                            "differences",
+                            "skipped",
+                            "errors",
+                            "lastDifferenceAt"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "engine",
+                        "chains",
+                        "areas",
+                        "stores",
+                        "memoryMb",
+                        "capMb",
+                        "paused",
+                        "pausedSeconds",
+                        "oldestAgeSeconds",
+                        "hitRate",
+                        "fastAnswers",
+                        "fallbacks",
+                        "lastFallback",
+                        "shadowRate",
+                        "shadowDifferences",
+                        "shadow"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "the fast compare path and its area snapshots (null: FAST_ENGINE=off)"
                     }
                   },
                   "required": [
@@ -570,7 +706,8 @@
                     "cache",
                     "lastRefresh",
                     "promotions",
-                    "prices"
+                    "prices",
+                    "snapshots"
                   ],
                   "additionalProperties": false
                 }
@@ -1111,6 +1248,142 @@
                       "additionalProperties": false,
                       "nullable": true,
                       "description": "regular prices from the chains' price files (null: PRICE_FILES_MODE=off, demo data, or TRANSPARENCY_ENABLED=false)"
+                    },
+                    "snapshots": {
+                      "type": "object",
+                      "properties": {
+                        "engine": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "shadow",
+                            "on"
+                          ],
+                          "description": "FAST_ENGINE"
+                        },
+                        "chains": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "all"
+                              ]
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          ],
+                          "description": "FAST_ENGINE_CHAINS: the chain ids the fast path serves"
+                        },
+                        "areas": {
+                          "type": "number"
+                        },
+                        "stores": {
+                          "type": "number"
+                        },
+                        "memoryMb": {
+                          "type": "number",
+                          "description": "estimated size of the rows held"
+                        },
+                        "capMb": {
+                          "type": "number"
+                        },
+                        "paused": {
+                          "type": "boolean",
+                          "description": "heap above 80 % of its limit: nothing new is kept (comparisons still answer)"
+                        },
+                        "pausedSeconds": {
+                          "type": "number"
+                        },
+                        "oldestAgeSeconds": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "hitRate": {
+                          "type": "number",
+                          "nullable": true,
+                          "description": "comparisons answered without a database read, of all since start"
+                        },
+                        "fastAnswers": {
+                          "type": "number"
+                        },
+                        "fallbacks": {
+                          "type": "number",
+                          "description": "fast answers dropped for the classic path (deadline or error), since start"
+                        },
+                        "lastFallback": {
+                          "type": "string",
+                          "enum": [
+                            "deadline",
+                            "error"
+                          ],
+                          "nullable": true
+                        },
+                        "shadowRate": {
+                          "type": "number"
+                        },
+                        "shadowDifferences": {
+                          "type": "number",
+                          "description": "FAST_ENGINE=shadow: sampled comparisons whose fast answer differed (any blocks moving to on)"
+                        },
+                        "shadow": {
+                          "type": "object",
+                          "properties": {
+                            "sampled": {
+                              "type": "number"
+                            },
+                            "same": {
+                              "type": "number"
+                            },
+                            "differences": {
+                              "type": "number"
+                            },
+                            "skipped": {
+                              "type": "number"
+                            },
+                            "errors": {
+                              "type": "number"
+                            },
+                            "lastDifferenceAt": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "sampled",
+                            "same",
+                            "differences",
+                            "skipped",
+                            "errors",
+                            "lastDifferenceAt"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "engine",
+                        "chains",
+                        "areas",
+                        "stores",
+                        "memoryMb",
+                        "capMb",
+                        "paused",
+                        "pausedSeconds",
+                        "oldestAgeSeconds",
+                        "hitRate",
+                        "fastAnswers",
+                        "fallbacks",
+                        "lastFallback",
+                        "shadowRate",
+                        "shadowDifferences",
+                        "shadow"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "the fast compare path and its area snapshots (null: FAST_ENGINE=off)"
                     }
                   },
                   "required": [
@@ -1124,7 +1397,8 @@
                     "cache",
                     "lastRefresh",
                     "promotions",
-                    "prices"
+                    "prices",
+                    "snapshots"
                   ],
                   "additionalProperties": false
                 }
@@ -1557,6 +1831,179 @@
                       ],
                       "additionalProperties": false,
                       "nullable": true
+                    },
+                    "fastEngine": {
+                      "type": "object",
+                      "properties": {
+                        "engine": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "shadow",
+                            "on"
+                          ],
+                          "description": "FAST_ENGINE"
+                        },
+                        "chains": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "all"
+                              ]
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          ],
+                          "description": "FAST_ENGINE_CHAINS: the chain ids the fast path serves"
+                        },
+                        "areas": {
+                          "type": "number"
+                        },
+                        "stores": {
+                          "type": "number"
+                        },
+                        "memoryMb": {
+                          "type": "number",
+                          "description": "estimated size of the rows held"
+                        },
+                        "capMb": {
+                          "type": "number"
+                        },
+                        "paused": {
+                          "type": "boolean",
+                          "description": "heap above 80 % of its limit: nothing new is kept (comparisons still answer)"
+                        },
+                        "pausedSeconds": {
+                          "type": "number"
+                        },
+                        "oldestAgeSeconds": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "hitRate": {
+                          "type": "number",
+                          "nullable": true,
+                          "description": "comparisons answered without a database read, of all since start"
+                        },
+                        "fastAnswers": {
+                          "type": "number"
+                        },
+                        "fallbacks": {
+                          "type": "number",
+                          "description": "fast answers dropped for the classic path (deadline or error), since start"
+                        },
+                        "lastFallback": {
+                          "type": "string",
+                          "enum": [
+                            "deadline",
+                            "error"
+                          ],
+                          "nullable": true
+                        },
+                        "shadowRate": {
+                          "type": "number"
+                        },
+                        "shadowDifferences": {
+                          "type": "number",
+                          "description": "FAST_ENGINE=shadow: sampled comparisons whose fast answer differed (any blocks moving to on)"
+                        },
+                        "shadow": {
+                          "type": "object",
+                          "properties": {
+                            "sampled": {
+                              "type": "number"
+                            },
+                            "same": {
+                              "type": "number"
+                            },
+                            "differences": {
+                              "type": "number"
+                            },
+                            "skipped": {
+                              "type": "number"
+                            },
+                            "errors": {
+                              "type": "number"
+                            },
+                            "lastDifferenceAt": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "sampled",
+                            "same",
+                            "differences",
+                            "skipped",
+                            "errors",
+                            "lastDifferenceAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "areaList": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "a hash of the area key: no location"
+                              },
+                              "radiusKm": {
+                                "type": "number"
+                              },
+                              "stores": {
+                                "type": "number"
+                              },
+                              "rows": {
+                                "type": "number"
+                              },
+                              "ageSeconds": {
+                                "type": "number"
+                              },
+                              "idleSeconds": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "radiusKm",
+                              "stores",
+                              "rows",
+                              "ageSeconds",
+                              "idleSeconds"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "engine",
+                        "chains",
+                        "areas",
+                        "stores",
+                        "memoryMb",
+                        "capMb",
+                        "paused",
+                        "pausedSeconds",
+                        "oldestAgeSeconds",
+                        "hitRate",
+                        "fastAnswers",
+                        "fallbacks",
+                        "lastFallback",
+                        "shadowRate",
+                        "shadowDifferences",
+                        "shadow",
+                        "areaList"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "the fast compare path, with its snapshot areas, most recently used first (null: FAST_ENGINE=off)"
                     }
                   },
                   "required": [
@@ -1564,7 +2011,8 @@
                     "stores",
                     "prices",
                     "promotions",
-                    "priceFiles"
+                    "priceFiles",
+                    "fastEngine"
                   ],
                   "additionalProperties": false
                 }

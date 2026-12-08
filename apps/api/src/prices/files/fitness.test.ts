@@ -8,6 +8,7 @@ import {
   fileChecks,
   median,
   nextChainSource,
+  pinChainSource,
   storeAgeCheck,
   type ChainCheckInput,
   type ChainSourceState,
@@ -152,5 +153,17 @@ describe('chain source with hysteresis', () => {
   it('uses the approved defaults', () => {
     expect(T.returnAfterPasses).toBe(2);
     expect(T.S1.maxAgeHours).toBe(36);
+  });
+
+  it("the owner's pin (prices:pin): priceil takes the chain off files and the checks no longer move it; auto hands it back", () => {
+    const onFiles: ChainSourceState = { ...start, servedFrom: 'files', passStreak: 7, agreementPassedAt: '2026-12-10T08:00:00Z' };
+    const pinned = pinChainSource(onFiles, 'priceil');
+    expect(pinned).toEqual({ ...onFiles, servedFrom: 'priceil', reason: 'pinned', pinned: true });
+    const green = [{ check: 'C1', passed: true, action: 'chain-priceil' }] as any;
+    expect(nextChainSource(pinned, green, T).servedFrom).toBe('priceil');
+    const auto = pinChainSource(pinned, 'auto');
+    expect(auto).toMatchObject({ servedFrom: 'priceil', pinned: false, reason: 'unpinned: the next pass decides' });
+    expect(nextChainSource(auto, green, T).servedFrom).toBe('files'); // C6 had passed
+    expect(pinChainSource(start, 'auto')).toEqual(start);
   });
 });
