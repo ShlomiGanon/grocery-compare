@@ -388,3 +388,23 @@ non-member pays the regular or public-promotion price.
 - So with representative baskets only Carrefour shows a club saving today. The owner chose (2026-12-06) to keep the baskets as they
   are, report this, and show the club path per chain with the targeted check.
 
+
+## 9. The 3-day unattended run (step 9)
+
+The real API on :4010 of machine A (`PRICE_PROVIDER=priceil`, refresh and store sync off) runs the daily job alone; the day checks are
+read-only ([RUNBOOK.md](RUNBOOK.md#day-n-check) on `main`).
+
+**Run 1 (from 2026-12-06), stopped after day 1.** Day 1 passed (Shufersal 24/24 branches, Rami Levy 11/11, Carrefour 14/15 with one
+network error on branch 470; impact rows in section 8). The API had been started as a background child of an agent session and
+stopped with it at about 17:57 Israel time: the log ends with no error or crash line, and Windows recorded no crash. Day 2 never ran.
+
+**Run 2: 2026-12-08, 09, 10** (owner's go; restarted 2026-12-08 12:30 Israel time, detached from any session; decision D-38 on `main`).
+
+| Run 2 day | Date | `lastRunDay` | Shufersal | Rami Levy | Carrefour | Victory | Failed branches | PriceIL limiter |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2026-12-08 | 2026-12-08 | 24/24, 22,996 kept | 11/11, 18,850 kept | 15/15, 23,388 kept | 5/5, 14,674 kept (first run) | 0 | not used |
+| 2 | 2026-12-09 | | | | | | | |
+| 3 | 2026-12-10 | | | | | | | |
+
+The run took 77 seconds for 55 branches. The impact rows for run 2 (`pnpm transparency:impact`, with Victory in the representative
+table) are measured on day 3, before the Phase 10 finish.
