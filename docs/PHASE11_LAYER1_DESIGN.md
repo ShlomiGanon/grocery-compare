@@ -3,8 +3,9 @@
 Current state of all work: [STATUS.md](STATUS.md).
 
 Status: **approved 2026-12-06**, with the owner's decisions in section 12. Written 2026-12-06 on `design/11-layer1`.
-Implementation (on `feature/11-layer1`, not merged before v1.1.0): sections 2, 3, 4, 5, 6, 8 and the `off` / `shadow` stages of 11 are
-built and tested (2026-12-08); section 7 (the compare path), the agreement-check command and the measurements of section 9 are next.
+Implementation (on `feature/11-layer1`, not merged before v1.1.0): sections 2–8, the `off` / `shadow` stages of 11 and the
+agreement-check command are built and tested (2026-12-08; section 7's choices in DECISIONS.md D-42, the command's in D-43). Still
+open: the measurements of section 9 (they need a shadow run on real data), and the `on` stage (after C6, the owner's call).
 
 Layer 1 makes the chains' own price-transparency files the regular-price source for the four chains that have an adapter: Shufersal,
 Rami Levy, Carrefour and Victory. PriceIL stays the source for every other chain, and the fallback for an adapter chain whose fitness

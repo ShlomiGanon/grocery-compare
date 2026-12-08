@@ -316,7 +316,12 @@ API it started, so an API you run by hand (for example on 4010) is never touched
   reason), `stores`, `failedStores`, `newestFileAt` / `oldestFileAt`, `current` (newest file within `maxAgeHours`), `promotions`,
   `items` and `skipped` per reason. `status` is `degraded` while a chain's last run failed as a whole. Counts and times only: no
   URLs or file names.
-- `GET /v1/status`: store sync and background geocoding progress (the first start with real prices), and the same `promotions` block.
+- `GET /v1/health` → `prices` (Phase 11, with `PRICE_FILES_MODE=shadow`; null otherwise): per chain the source the checks give it
+  (`servedFrom`, `since`, `reason`, `pinned`), `failingChecks`, the newest agreement check, `stores` / `storesOnFiles`, the newest full
+  and hourly file, and `shadow` (file price against PriceIL's cached exact price for the same branch and barcode: pairs, median
+  difference, share within 5 %). With `on` (not offered yet) a chain cleared for files but on PriceIL makes `status` `degraded`.
+- `GET /v1/status`: store sync and background geocoding progress (the first start with real prices), the same `promotions` block, and
+  the `prices` block of health as `priceFiles`.
 - Logs: one line per request, `GET /v1/products/search 200 12ms` (and the error code for an error, e.g.
   `POST /v1/baskets/compare 400 3ms VALIDATION_ERROR`); JSON in production, one readable line in development, in English, with no
   query strings and no Hebrew (free text only as its length and a hash). `run.bat` also writes them to `logs\api.log`.
@@ -431,6 +436,11 @@ reviewed again after the shadow run.
 
 A chain falls back on the first failing chain check and returns after 2 consecutive green days. C6 is never scheduled: it runs only on
 the owner's word, with `pnpm prices:agreement -- --chain <key>` (about 5 PriceIL requests per chain; `--dry-run` makes none).
+
+Once a chain is on files, each store's comparison response carries `priceSource` (`files` or `priceil`; `null` with demo data) and
+`pricesPublishedAt`, and the store page shows one line: "מחירים מקובץ הרשת, עודכן 06:30" or "מחירים מספק חיצוני". A product PriceIL
+knows only as a group of barcodes is still priced through PriceIL, and a barcode a branch's file does not list counts as not sold
+there.
 
 ## Performance (measured)
 
