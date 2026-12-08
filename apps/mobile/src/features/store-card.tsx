@@ -1,17 +1,24 @@
-import { Pressable, View } from 'react-native';
+import { Pressable, useColorScheme, View } from 'react-native';
 import { router } from 'expo-router';
 import { km, money, num, storeAddress, type CompareOption, type UnlocatedOption } from '@grocery/client';
+import { chainLook } from '../logic/chain-look';
 import { speakable } from '../logic/results';
 import { Badge, Icon, Money, Txt, styles } from '../ui/components';
 import { RADIUS, space, useColors } from '../ui/theme';
 
+/** width of the chain stripe (the web's 6 px) */
+const STRIPE = 6;
+
 /**
  * One store in the results: rank, the generic store icon (no chain logos), chain · branch, where it is, the total (labelled partial
  * when items are missing), "הכי זול" as words with a check (never colour alone), the comparison line, badges and the explanation.
+ * The chain's colours follow the web: a two-band stripe on the leading edge, an 8 % / 14 % tint, and the name in the brand colour only
+ * where it passes 4.5:1. The chain's name is always written, so colour never carries meaning alone (HIG Color).
  * The whole card opens the per-item breakdown (pushed in the השוואה stack); the screen reader hears it as one button.
  */
 export function StoreCard({ o, param, cheapest, live }: { o: CompareOption | UnlocatedOption; param: string; cheapest?: boolean; live?: boolean }) {
   const c = useColors();
+  const look = chainLook(o.store, useColorScheme() === 'dark' ? 'dark' : 'light');
   const partial = !o.complete;
   const unlocated = o.distanceKm === null;
   const where = unlocated
@@ -28,7 +35,7 @@ export function StoreCard({ o, param, cheapest, live }: { o: CompareOption | Unl
 
   const label = [
     `${live ? 'דירוג נוכחי' : 'מקום'} ${o.rank}`,
-    `${o.store.chainName} ${o.store.name}`,
+    `${look.name} ${o.store.name}`,
     where,
     `${partial ? 'סכום חלקי ' : 'סה״כ '}${num(o.finalTotal)} שקלים`,
     cheapest ? 'הכי זול' : null,
@@ -48,8 +55,24 @@ export function StoreCard({ o, param, cheapest, live }: { o: CompareOption | Unl
       accessibilityLabel={label}
       accessibilityHint={live ? undefined : "פירוט מוצר-מוצר"}
       testID={partial ? 'partial-card' : 'option-card'}
-      style={({ pressed }) => [{ backgroundColor: pressed ? c.tertiaryFill : c.secondaryBackground, borderRadius: RADIUS.card, padding: space.l, gap: space.s }]}
+      style={({ pressed }) => [
+        {
+          backgroundColor: pressed ? c.tertiaryFill : (look.background ?? c.secondaryBackground),
+          borderRadius: RADIUS.card,
+          padding: space.l,
+          paddingStart: look.branded ? space.l + STRIPE : space.l,
+          gap: space.s,
+          overflow: 'hidden',
+        },
+      ]}
     >
+      {look.stripe ? (
+        // the leading edge (the right in RTL): the chain's two colours, top and bottom, as on the web's store rows
+        <View style={{ position: 'absolute', top: 0, bottom: 0, start: 0, width: STRIPE }} testID="chain-stripe">
+          <View style={{ flex: 1, backgroundColor: look.stripe[0] }} />
+          <View style={{ flex: 1, backgroundColor: look.stripe[1] }} />
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
         <Txt variant="headline" tone="secondaryLabel" style={[styles.tabular, { minWidth: 18 }]}>
           {o.rank}
@@ -59,7 +82,7 @@ export function StoreCard({ o, param, cheapest, live }: { o: CompareOption | Unl
         </View>
         <View style={styles.grow}>
           <Txt variant="headline">
-            {o.store.chainName} <Txt tone="secondaryLabel">· {o.store.name}</Txt>
+            <Txt style={look.nameColor ? { color: look.nameColor } : undefined}>{look.name}</Txt> <Txt tone="secondaryLabel">· {o.store.name}</Txt>
           </Txt>
           <Txt variant="footnote" tone="secondaryLabel">
             {where}
