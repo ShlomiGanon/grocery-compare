@@ -18,7 +18,8 @@
     "store-override": "tsx scripts/store-override.ts",
     "audit:positions": "tsx scripts/audit-positions.ts",
     "transparency:stores": "tsx scripts/transparency-stores.ts",
-    "transparency:impact": "tsx scripts/transparency-impact.ts"
+    "transparency:impact": "tsx scripts/transparency-impact.ts",
+    "prices:agreement": "tsx scripts/prices-agreement.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",
