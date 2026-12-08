@@ -58,36 +58,51 @@ const ROWS = [
 const only = arg('row', -1); // one row only (profiling): its index
 const rows: Array<Record<string, unknown>> = [];
 for (const [i, [name, engine, lines, snapshot]] of ROWS.entries()) if (only < 0 || only === i) rows.push(await row(name, engine, lines, snapshot));
-// R2: the first store on screen through the stream (GET /v1/compare/stream over a real local socket), snapshot warm
-async function streamRow(lines: number) {
-  area.s.env.FAST_ENGINE = 'on';
-  const base = await area.app.listen({ port: 0, host: '127.0.0.1' });
-  const first: number[] = [];
-  const done: number[] = [];
-  for (let r = -3; r < runs; r++) {
-    const payload = { items: basketOf(area, `s${lines}:${r}`, lines), location: CENTRE, radiusKm: 10 };
-    await area.app.inject({ method: 'POST', url: '/v1/baskets/compare', payload }); // warm
+// R2: the first store on screen through the stream (GET /v1/compare/stream over a real local socket), snapshot warm. The client runs
+// in a worker thread with its own event loop, as a browser or phone is its own process: a client on the API's event loop could
+// read the first event only once the server had finished the whole answer.
+const CLIENT = `
+const { parentPort, workerData } = require('node:worker_threads');
+(async () => {
+  const { base, payloads } = workerData;
+  const first = [], done = [];
+  for (let r = 0; r < payloads.length; r++) {
+    const payload = payloads[r];
+    await (await fetch(base + '/v1/baskets/compare', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })).text(); // warm
     const q = Buffer.from(JSON.stringify(payload)).toString('base64url');
     const t = performance.now();
-    const res = await fetch(`${base}/v1/compare/stream?q=${q}`);
-    const reader = res.body!.getReader();
+    const res = await fetch(base + '/v1/compare/stream?q=' + q);
+    const reader = res.body.getReader();
     const dec = new TextDecoder();
-    let text = '';
-    let f = NaN;
+    let text = '', f = NaN;
     for (;;) {
       const { value, done: end } = await reader.read();
       if (end) break;
       text += dec.decode(value, { stream: true });
       if (Number.isNaN(f) && text.includes('event: progress')) f = performance.now() - t;
     }
-    if (!text.includes('event: done')) throw new Error(`stream ${r}: no done event`);
-    if (r < 0) continue;
+    if (!text.includes('event: done')) throw new Error('stream ' + r + ': no done event');
+    if (r < 3) continue; // warm-up
     first.push(Number.isNaN(f) ? performance.now() - t : f);
     done.push(performance.now() - t);
   }
+  parentPort.postMessage({ first, done });
+})().catch((e) => parentPort.postMessage({ error: String(e) }));
+`;
+async function streamRow(lines: number) {
+  area.s.env.FAST_ENGINE = 'on';
+  const base = await area.app.listen({ port: 0, host: '127.0.0.1' });
+  const payloads = Array.from({ length: runs + 3 }, (_, r) => ({ items: basketOf(area, `s${lines}:${r - 3}`, lines), location: CENTRE, radiusKm: 10 }));
+  const { Worker } = await import('node:worker_threads');
+  const out = await new Promise<{ first: number[]; done: number[]; error?: string }>((resolve, reject) => {
+    const w = new Worker(CLIENT, { eval: true, workerData: { base, payloads } });
+    w.once('message', resolve);
+    w.once('error', reject);
+  });
+  if (out.error) throw new Error(out.error);
   return [
-    { row: `stream, ${lines} items: first store`, engine: 'fast', reads: 'memory', stores, p50: pct(first, 50), p95: pct(first, 95), n: first.length },
-    { row: `stream, ${lines} items: whole answer`, engine: 'fast', reads: 'memory', stores, p50: pct(done, 50), p95: pct(done, 95), n: done.length },
+    { row: `stream, ${lines} items: first store`, engine: 'fast', reads: 'memory', stores, p50: pct(out.first, 50), p95: pct(out.first, 95), n: out.first.length },
+    { row: `stream, ${lines} items: whole answer`, engine: 'fast', reads: 'memory', stores, p50: pct(out.done, 50), p95: pct(out.done, 95), n: out.done.length },
   ];
 }
 if (only < 0 || only === ROWS.length) rows.push(...(await streamRow(50)));

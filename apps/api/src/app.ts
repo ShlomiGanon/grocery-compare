@@ -452,9 +452,12 @@ export async function buildApp(deps: AppDeps) {
         });
         let open = true;
         req.raw.on('close', () => (open = false));
-        const emit = (event: string, data: unknown) => {
-          if (open) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-        };
+        // resolves once the event has been handed to the OS (the fast path waits for its first store to go out, D-48)
+        const emit = (event: string, data: unknown) =>
+          new Promise<void>((done) => {
+            if (!open) return done();
+            res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`, () => done());
+          });
         let status = 'done';
         try {
           const final = await compare.compare(parsed.data, { onProgress: (p) => emit('progress', p) });

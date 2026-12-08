@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
 import type { Db } from '../db/schema';
+import { emitPriceChange } from '../prices/change-events';
 
 /** a promotion as parsed from a PromoFull file, already mapped to an engine rule (see ./parse.ts) */
 export interface ParsedPromotion {
@@ -125,6 +126,8 @@ export class PromotionRepository {
       }
       await trx.deleteFrom('promotions').where(sql<boolean>`NOT EXISTS (SELECT 1 FROM promotion_stores s WHERE s.promo_key = promotions.promo_key)`).execute();
     });
+    // the fast path's snapshots drop what they hold for these stores
+    emitPriceChange(this.db, f.storeIds);
   }
 
   /** the file was the same as last time: only the download time moves (its promotions and publish time stay) */
@@ -152,6 +155,7 @@ export class PromotionRepository {
             .execute();
       }
     });
+    emitPriceChange(this.db, f.storeIds);
   }
 
   /**
@@ -178,6 +182,11 @@ export class PromotionRepository {
       .where(sql<boolean>`i.barcode IN ${list(barcodes)}`)
       .where('p.starts_at', '<=', iso)
       .where('p.ends_at', '>=', iso)
+      // a fixed order (promotion key, then barcode), so the optimiser sees the same list on every run and on both compare paths
+      // (Phase 11 Layer 3, D-48: the fast path's snapshot builds the same order in memory)
+      .orderBy('s.store_id')
+      .orderBy('p.promo_key')
+      .orderBy('i.barcode')
       .execute();
     const byStore = new Map<string, Map<string, StoredPromotion>>();
     for (const r of rows) {

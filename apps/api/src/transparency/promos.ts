@@ -11,9 +11,14 @@ export const chainClubId = (chainId: string, code: string) => `${chainId}:${code
  */
 export function toEnginePromos(stored: StoredPromotion[], barcodesOf: ReadonlyMap<string, ReadonlySet<string>>): Promo[] {
   const out: Promo[] = [];
+  // barcode → the products listing it, so each promotion finds its products by its own barcodes (order: barcodesOf's)
+  const byCode = new Map<string, string[]>();
+  for (const [pid, bs] of barcodesOf) for (const b of bs) (byCode.get(b) ?? byCode.set(b, []).get(b)!).push(pid);
+  const order = new Map([...barcodesOf.keys()].map((pid, i) => [pid, i]));
   for (const s of stored) {
-    const codes = new Set(s.barcodes);
-    const productIds = [...barcodesOf].filter(([, bs]) => [...bs].some((b) => codes.has(b))).map(([pid]) => pid);
+    const hit = new Set<string>();
+    for (const b of s.barcodes) for (const pid of byCode.get(b) ?? []) hit.add(pid);
+    const productIds = [...hit].sort((a, b) => order.get(a)! - order.get(b)!);
     if (!productIds.length) continue;
     const base = {
       id: s.promoKey,

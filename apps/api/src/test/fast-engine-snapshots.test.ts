@@ -3,6 +3,7 @@ import { buildApp } from '../app';
 import { areaSnapshots } from '../compare/snapshots';
 import { rankOptions, storesToDetail } from '../engine/rank';
 import { PriceFileRepository } from '../prices/files/repo';
+import { PromotionRepository } from '../transparency/repo';
 import { AREA_NOW, basketOf, CENTRE, code, OLD_FILE_STORE, syntheticArea, unit, type SyntheticArea } from './synthetic-area';
 
 /**
@@ -76,6 +77,35 @@ describe('area snapshots on the fast path (Phase 11 Layer 3, stage B)', () => {
     expect(price(await compare(a, payload))).toBe(newPrice);
   });
 
+  it('promotions are held too (D-48): a new promotion file is seen by the next comparison, which still equals the classic answer', async () => {
+    const a = await area();
+    const payload = { items: basketOf(a, 'promo', 25), location: CENTRE, radiusKm: 10, topN: 20, preferences: { rankingMode: 'cheapest' } };
+    await compare(a, payload);
+    const warm = await compare(a, payload);
+    expect(warm.meta.snapshotAgeMs).not.toBeNull(); // prices, files and promotions all from memory
+    const option = warm.options.find((o: any) => o.store.chainId === 'c1' && plainLine(o));
+    const line = plainLine(option);
+    const i = a.products.findIndex((p) => p.id === line.productId);
+    const c1 = a.stores.filter((s) => s.chainId === 'c1').map((s) => s.id);
+    const repo = new PromotionRepository(a.s.h.db);
+    await repo.replaceStoreFile(
+      { chainId: 'c1', fileStoreId: c1[0], storeIds: c1, fileName: 'f2', publishedAt: new Date(AREA_NOW.getTime() - H), fetchedAt: AREA_NOW, hash: 'h2' },
+      [{ promoId: '99', description: 'מבצע חדש', clubId: '0', rewardType: '3', rule: 'unit_price', discountedPrice: 0.5, discountRate: null, minQty: null, maxQty: null, minPurchase: null, maxApplications: null, startsAt: new Date(AREA_NOW.getTime() - 24 * H), endsAt: new Date(AREA_NOW.getTime() + 24 * H), barcodes: [code(i)], raw: {} }],
+      {},
+    );
+    const after = await compare(a, payload);
+    expect(after.meta.snapshotAgeMs).toBeNull();
+    const changed = after.options.find((o: any) => o.store.id === option.store.id).items.find((x: any) => x.productId === line.productId);
+    expect(changed.finalTotal).toBe(Math.round(0.5 * changed.qty * 100) / 100);
+    a.s.env.FAST_ENGINE = 'off';
+    const classic = await compare(a, payload);
+    for (const k of ['sourceCalls', 'engine', 'snapshotAgeMs']) {
+      delete after.meta[k];
+      delete classic.meta[k];
+    }
+    expect(after).toEqual(classic);
+  });
+
   it('POST /v1/areas/prepare builds the snapshot, so the first comparison there reads no database', async () => {
     const a = await area();
     const items = basketOf(a, 'prep', 25);
@@ -146,6 +176,28 @@ describe('area snapshots on the fast path (Phase 11 Layer 3, stage B)', () => {
     delete p.meta.snapshotAgeMs;
     expect(done).toEqual(p);
     expect(done.options.map((o: any) => o.store.id)).toContain(events[0].data.options[0].store.id);
+  });
+});
+
+describe('the streamed first store when no store carries the whole basket (Phase 11 Layer 3, D-48)', () => {
+  it('the partial store the list leads with is sent first, marked partial, then the whole answer', async () => {
+    const a = await area();
+    let payload: any = null;
+    for (let seed = 0; seed < 40 && !payload; seed++) {
+      const p = { items: basketOf(a, `partial${seed}`, 50), location: CENTRE, radiusKm: 10 };
+      const body = await compare(a, p);
+      if (body.options.length && body.options.every((o: any) => !o.complete)) payload = p;
+    }
+    expect(payload, 'a 50-item basket no store carries whole').toBeTruthy();
+    const res = await a.app.inject({ url: `/v1/compare/stream?q=${Buffer.from(JSON.stringify(payload)).toString('base64url')}` });
+    const events = res.body.split('\n\n').filter(Boolean).map((e) => ({ event: /^event: (.*)$/m.exec(e)![1], data: JSON.parse(/^data: (.*)$/m.exec(e)![1]) }));
+    expect(events.map((e) => e.event)).toEqual(['progress', 'done']);
+    const [first] = events[0].data.options;
+    expect(first.complete).toBe(false);
+    expect(first.missingItems.length).toBeGreaterThan(0);
+    expect(first.basketItemCount).toBe(events[1].data.options[0].basketItemCount);
+    // the fewest missing items of any store, as the list orders partial stores
+    expect(first.missingItems.length).toBe(Math.min(...events[1].data.options.map((o: any) => o.missingItems.length)));
   });
 });
 

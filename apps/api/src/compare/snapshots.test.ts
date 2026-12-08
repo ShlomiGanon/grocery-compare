@@ -169,4 +169,44 @@ describe('area snapshots (Phase 11 Layer 3, section 4)', () => {
     for (const x of list) expect(x.id).toMatch(/^[0-9a-f]{10}$/);
     expect(snap.stats()).toMatchObject({ oldestAgeSeconds: 90, hitRate: 0 });
   });
+
+  it('promotions: the fixed order (key, then barcode), dates and file age filtered in memory, nothing read twice', () => {
+    const iso = (h: number) => new Date(NOW + h * 3_600_000).toISOString();
+    const promo = (key: string, from: number, to: number) => ({
+      def: { promoKey: key, chainId: 'c', promoId: key, description: '', clubId: '0', rewardType: '3', rule: 'unit_price' as const, discountedPrice: 1, discountRate: null, minQty: null, maxQty: null, minPurchase: null, maxApplications: null, startsAt: new Date(iso(from)), endsAt: new Date(iso(to)) },
+      startsAt: iso(from),
+      endsAt: iso(to),
+    });
+    const zb = promo('c:zz', -1, 1), ab = promo('c:aa', -1, 1), later = promo('c:mm', 1, 5);
+    let reads = 0;
+    const read = {
+      files: (stores: string[]) => {
+        reads++;
+        return new Map(stores.filter((x) => x !== 's3').map((x) => [x, x === 's2' ? iso(-50) : iso(-2)]));
+      },
+      items: (stores: string[], codes: string[]) => {
+        reads++;
+        const m = new Map<string, Map<string, any[]>>();
+        if (stores.includes('s1')) m.set('s1', new Map([['729', [zb, ab]], ['111', [zb, later]]].filter(([c]) => codes.includes(c as string)) as any));
+        return m;
+      },
+    };
+    const snap = new AreaSnapshots({ memoryMb: 64, idleMinutes: 120 });
+    const ask = () => snap.promotions(['s1', 's2', 's3'], ['729', '111', '222'], iso(0), iso(-36), read);
+    const first = ask();
+    expect(first.fromDb).toBe(true);
+    expect([...first.promos.keys()]).toEqual(['s1']); // s2's file is past 36 h, s3 has none
+    expect(first.promos.get('s1')!.promos.map((p) => [p.promoKey, p.barcodes])).toEqual([['c:aa', ['729']], ['c:zz', ['111', '729']]]); // c:mm has not started
+    const again = ask();
+    expect(again.fromDb).toBe(false);
+    expect(reads).toBe(2);
+    expect(again.promos).toEqual(first.promos);
+    // the next day c:mm has started and c:aa, c:zz have ended: no read, the dates are checked here
+    const next = snap.promotions(['s1'], ['729', '111', '222'], iso(2), iso(-34), read);
+    expect(next.promos.get('s1')!.promos.map((p) => p.promoKey)).toEqual(['c:mm']);
+    expect(reads).toBe(2);
+    snap.invalidate(['s1']);
+    ask();
+    expect(reads).toBe(4);
+  });
 });

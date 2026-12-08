@@ -17,7 +17,7 @@ import { Budget } from './budget';
 import { applyClubPricing } from '../engine/clubs';
 import type { ClubCatalog } from '../clubs/catalog';
 import { PRICEIL_CHAIN } from '../providers/priceil/priceil-provider';
-import type { PromotionRepository } from '../transparency/repo';
+import type { PromotionRepository, StorePromotions } from '../transparency/repo';
 import { toEnginePromos } from '../transparency/promos';
 import { barcodeVariants, type FilePriceSource } from '../prices/files/compare-source';
 import type { PackSizeRepository } from '../prices/pack-sizes';
@@ -254,7 +254,18 @@ export class CompareService {
     if (!stores.length || !priced.length) return 0;
     const ids = stores.map((s) => s.id);
     snapshots.use(location, radiusKm, ids, now.getTime());
-    await snapshots.prices(ids, priced.map((p) => p.id), (s, p) => prices.cache.read(s, p));
+    const pricedIds = priced.map((p) => p.id);
+    const known = (await snapshots.prices(ids, pricedIds, (s, p) => prices.cache.read(s, p))).prices;
+    // promotions, with the barcodes a comparison asks for (each product's PriceIL aliases and the code each store's price is under)
+    const P = this.deps.promotions;
+    const reads = snapshots.promotionReads;
+    if (P && reads) {
+      const inPlay = stores.filter((s) => P.chains.has(s.chainId) && !P.chainFailed(s.chainId)).map((s) => s.id);
+      const all = new Set<string>();
+      for (const [, codes] of await this.deps.data.registry.codesFor(PRICEIL_CHAIN, pricedIds)) for (const c of codes) if (c.startsWith('b:')) all.add(c.slice(2));
+      for (const id of inPlay) for (const row of known.get(id)?.values() ?? []) if (row.itemCode) all.add(row.itemCode);
+      if (inPlay.length) snapshots.promotions(inPlay, [...all], now.toISOString(), new Date(now.getTime() - P.maxAgeHours * 3_600_000).toISOString(), reads);
+    }
     const F = this.deps.files;
     if (F) {
       const filesStores = F.filesStores(stores, now);
@@ -286,7 +297,12 @@ export class CompareService {
   }
 
   /** `opts.onProgress` receives intermediate answers (the cached stores at once, then after every batch of fetches) for streaming */
-  async compare(req: CompareRequest, opts: { onProgress?: (r: CompareResponse) => void } = {}): Promise<CompareResponse> {
+  /**
+   * `opts.onProgress` receives intermediate answers. It may return a promise that settles once the event has left the process (the
+   * stream's write callback): the fast path waits for it, at most FIRST_EVENT_WAIT_MS, before pricing the rest, so the first store
+   * is not held back behind the whole answer.
+   */
+  async compare(req: CompareRequest, opts: { onProgress?: (r: CompareResponse) => void | Promise<void> } = {}): Promise<CompareResponse> {
     const { data, config } = this.deps;
     const now = (this.deps.now ?? (() => new Date()))();
     // bounds the time spent waiting for the price source; what is not priced by then is reported as pending
@@ -389,8 +405,16 @@ export class CompareService {
         const fastMeta = () => ({ ...structuredClone(base), engine: 'fast' as const, snapshotAgeMs: collected.snapshotAgeMs ?? null });
         if (opts.onProgress) {
           // R2: the most promising store goes out on its own first (one store priced), then the whole answer
-          this.respond(req, fastMeta(), basket, candidates.length, collected, now, false, budget, opts.onProgress, true);
-          await new Promise((r) => setTimeout(r, 0)); // a full event-loop turn: the event is written before the rest is priced
+          let written: void | Promise<void> = undefined;
+          this.respond(req, fastMeta(), basket, candidates.length, collected, now, false, budget, (r) => void (written = opts.onProgress!(r)), true);
+          // the event is written before the rest is priced: one event-loop turn, or until its write is done (a large first event can
+          // still be in flight after one turn, and would then leave with the whole answer)
+          await new Promise<void>((r) => {
+            const timer = setTimeout(r, FIRST_EVENT_WAIT_MS);
+            Promise.resolve(written)
+              .then(() => setTimeout(r, 0))
+              .finally(() => clearTimeout(timer));
+          });
         }
         const res = this.respond(req, fastMeta(), basket, candidates.length, collected, now, true, budget);
         if (performance.now() - started > deadlineMs) throw new Error('fast path deadline passed');
@@ -537,14 +561,22 @@ export class CompareService {
     const evalStart = performance.now();
     let remaining = complete.length + completeUnlocated.length + partial.length;
     let order = [...complete, ...completeUnlocated, ...partial];
-    if (fast && onFirst && complete.length) {
+    // the store sent first: the most promising full-basket store; when no store carries the whole basket, the partial store the list
+    // would lead with (fewest missing items first, as comparePartial orders), by the same estimate over the items it has
+    const firstPool = complete.length ? complete : partial;
+    if (fast && onFirst && firstPool.length) {
+      const missing = (c: CheckedStore) => effective.reduce((n, b) => n + (c.quotes.has(b.product.id) ? 0 : 1), 0);
       const promise = (c: CheckedStore) => {
-        const regular = effective.reduce((s, b) => s + b.qty * c.quotes.get(b.product.id)!.price, 0);
+        const regular = effective.reduce((s, b) => s + (c.quotes.has(b.product.id) ? b.qty * c.quotes.get(b.product.id)!.price : 0), 0);
         const km = c.store.distanceKm ?? 0;
         const mode = req.preferences.rankingMode;
         return mode === 'nearest' ? km : mode === 'cheapest' ? regular : scoreStore({ finalTotal: regular, distanceKm: km, userDistanceWeight: req.preferences.distanceWeight }, scoring).score;
       };
-      const first = complete.reduce((best, c) => (promise(c) < promise(best) || (promise(c) === promise(best) && c.store.id < best.store.id) ? c : best));
+      const key = (c: CheckedStore) => [missing(c), promise(c)] as const;
+      const first = firstPool.reduce((best, c) => {
+        const [mc, pc] = key(c), [mb, pb] = key(best);
+        return mc < mb || (mc === mb && (pc < pb || (pc === pb && c.store.id < best.store.id))) ? c : best;
+      });
       order = [first, ...order.filter((c) => c !== first)];
     }
     for (const c of order) {
@@ -579,8 +611,14 @@ export class CompareService {
         ? null
         : { store: { id: c.store.id, locationPrecision: (c.store as LocatedStoreInfo).locationPrecision ?? 'exact' }, finalTotal: priced.pricing.total, distanceKm: r2(c.store.distanceKm!), score: priced.score, complete: !isPartial, missingItems: { length: isPartial ? effective.length - lines.length : 0 } };
       pricedStores.push({ input, priced, isPartial, rankable });
-      if (onFirst && fast && pricedStores.length === 1 && rankable && !isPartial) {
-        const shown = rankOptions([evaluateStore(input, priced) as CompareOption], 1, req.preferences.rankingMode);
+      if (onFirst && fast && pricedStores.length === 1 && rankable && (!isPartial || !complete.length)) {
+        const opt = evaluateStore(input, priced) as CompareOption;
+        if (isPartial) {
+          opt.complete = false;
+          opt.missingItems = effective.filter((b) => !c.quotes.has(b.product.id)).map((b) => ({ productId: b.product.id, nameHe: b.product.nameHe }));
+          opt.basketItemCount = effective.length;
+        }
+        const shown = rankOptions([opt], 1, req.preferences.rankingMode);
         onFirst({ options: shown, unlocatedOptions: [], meta: structuredClone(meta), ...progress });
       }
       if (firstOnly) return null;
@@ -775,7 +813,14 @@ export class CompareService {
       if (!inPlay.length) return;
       const all = new Set<string>();
       for (const s of inPlay) for (const set of barcodesAt(s.id).values()) for (const b of set) all.add(b);
-      const got = await P.repo.forStores(inPlay.map((s) => s.id), [...all], now, P.maxAgeHours);
+      // the fast path reads them through the area snapshot (D-48): the same rows, dates filtered in memory, the same fixed order
+      const reads = snap?.promotionReads;
+      let got: Map<string, StorePromotions>;
+      if (snap && reads) {
+        const r = snap.promotions(inPlay.map((s) => s.id), [...all], now.toISOString(), new Date(now.getTime() - P.maxAgeHours * 3_600_000).toISOString(), reads);
+        readDb ||= r.fromDb;
+        got = r.promos;
+      } else got = await P.repo.forStores(inPlay.map((s) => s.id), [...all], now, P.maxAgeHours);
       promoByStore = new Map([...got].map(([id, sp]) => [id, { publishedAt: sp.publishedAt, promos: toEnginePromos(sp.promos, barcodesAt(id)) }]));
     };
     const promoData = (s: StoreInfo): PromoData => {
@@ -1025,7 +1070,11 @@ export class CompareService {
     const scores = new Map<string, number>();
     const score = (s: StoreInfo) => {
       let n = scores.get(s.id);
-      if (n === undefined) scores.set(s.id, (n = [...(known.get(s.id)?.values() ?? [])].filter((c) => c.matchKind !== 'missing').length));
+      if (n === undefined) {
+        n = 0;
+        for (const c of known.get(s.id)?.values() ?? []) if (c.matchKind !== 'missing') n++;
+        scores.set(s.id, n);
+      }
       return n;
     };
     for (const s of candidates) {
@@ -1049,6 +1098,11 @@ export class CompareService {
     const locatedFounds = founds.filter((_, i) => stores[i].locationPrecision !== 'unknown');
     if (!outstanding && locatedFounds.length) for (const id of pricedIds) if (locatedFounds.every((f) => !f.has(id))) notFound.add(id);
 
+    // what a matched item's name says, once per name (the same items recur at every branch of a chain)
+    const cleaned = new Map<string, string>();
+    const parsed = new Map<string, Size | null>();
+    const cleanOf = (n: string) => cleaned.get(n) ?? cleaned.set(n, cleanName(n)).get(n)!;
+    const sizeOfName = (n: string) => (parsed.has(n) ? parsed.get(n)! : parsed.set(n, parseSize(n)).get(n)!);
     const checked: CheckedStore[] = stores.map((store, i) => {
       const quotes = new Map<string, PriceQuote>();
       for (const [pid, it] of founds[i]) {
@@ -1057,10 +1111,10 @@ export class CompareService {
         let match: PriceQuote['match'];
         if (it.fallback === 'name') {
           // matched by name: show what the store actually sells and, when its pack size differs from the requested one, compare by unit price
-          const matchedSize = product.isWeighted ? null : ((it.itemCode ? sizes.get(it.itemCode) : undefined) ?? parseSize(it.itemName ?? ''));
+          const matchedSize = product.isWeighted ? null : ((it.itemCode ? sizes.get(it.itemCode) : undefined) ?? sizeOfName(it.itemName ?? ''));
           const cmp = product.isWeighted ? { status: 'unknown' as const, factor: 1 } : compareSizes(product.size, matchedSize);
           if (cmp.status === 'different') price = r2(price * cmp.factor);
-          match = { name: cleanName(it.itemName ?? ''), size: matchedSize, requestedSize: product.size, sizeStatus: cmp.status, listedPrice: product.isWeighted ? r2(it.price! * 10) : it.price! };
+          match = { name: cleanOf(it.itemName ?? ''), size: matchedSize, requestedSize: product.size, sizeStatus: cmp.status, listedPrice: product.isWeighted ? r2(it.price! * 10) : it.price! };
         }
         quotes.set(pid, { storeId: store.id, productId: pid, price, priceUpdatedAt: it.fetchedAt ?? now, source: it.fallback ?? 'exact', match });
       }
@@ -1094,7 +1148,17 @@ export function chainDiverseOrder<T extends { s: { id: string; chainId: string; 
  * copies do not always agree on the address ("BE אריאל" once with "הבנאי 3" and once with no address at all), while a branch name is
  * unique within a chain and town.
  */
-export const branchKey = (s: { chainId: string; name: string; city: string }) => `${s.chainId}|${cleanSearch(s.name)}|${cleanSearch(s.city)}`;
+export const branchKey = (s: { chainId: string; name: string; city: string }) => {
+  const raw = `${s.chainId}\u0000${s.name}\u0000${s.city}`;
+  let k = BRANCH_KEYS.get(raw);
+  if (k === undefined) {
+    if (BRANCH_KEYS.size >= 50_000) BRANCH_KEYS.clear(); // a bound, far above the stores of any area
+    BRANCH_KEYS.set(raw, (k = `${s.chainId}|${cleanSearch(s.name)}|${cleanSearch(s.city)}`));
+  }
+  return k;
+};
+/** branch keys by raw chain, name and city (cleanSearch is pure; a comparison asks for 300 stores' keys up to three times) */
+const BRANCH_KEYS = new Map<string, string>();
 
 /**
  * One candidate per physical branch. PriceIL lists 96 branches twice (every Carrefour branch, Shufersal "יוניברס" under two
@@ -1129,6 +1193,9 @@ export function onePerBranch<T extends { s: { id: string; chainId: string; name:
   }
   return cands.filter((c) => best.get(branchKey(c.s)) === c);
 }
+
+/** the longest the fast path waits for the first streamed store to be written before pricing the rest */
+const FIRST_EVENT_WAIT_MS = 20;
 
 /** resolves with `p`, or rejects once `ms` have passed (the fast path's deadline; `p` itself keeps running and is ignored) */
 function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
