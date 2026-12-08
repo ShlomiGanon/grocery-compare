@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import type { StoreRepository } from '../repos/stores';
 import { freshDb } from '../test/context';
-import type { ChainAdapter, RemoteFile } from './adapters';
+import { CAPABILITIES, type ChainAdapter, type RemoteFile } from './adapters';
 import { israelClock, parseChainList, TransparencyIngest, TransparencyScheduler, type ChainRunReport } from './ingest';
 import { PromotionRepository } from './repo';
 import type { TransparencyStoresFile } from './stores';
@@ -40,6 +40,7 @@ function adapter(chainId: string, key: 'shufersal' | 'rami_levy', files: Record<
   const a: ChainAdapter = {
     key,
     chainId,
+    capabilities: CAPABILITIES[key],
     listFiles: async (_kind, ids = []) => {
       if (opts.listFails) throw new Error('HTTP 503 from portal');
       return ids.filter((id) => files[id]).map((id): RemoteFile => ({ chainId, kind: 'PromoFull', name: `PromoFull${chainId}-001-${id}-20261206-030000.gz`, url: `u/${id}`, fileStoreId: id, publishedAt: new Date('2026-12-06T01:00:00Z') }));

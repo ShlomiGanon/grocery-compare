@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CarrefourAdapter, israelTime, newest, parseFileName, RamiLevyAdapter, ShufersalAdapter, VictoryAdapter, type FetchLike } from './adapters';
+import { CAPABILITIES, CarrefourAdapter, createAdapter, israelTime, newest, parseFileName, publishedAfter, RamiLevyAdapter, ShufersalAdapter, VictoryAdapter, type ChainKey, type FetchLike } from './adapters';
 
 type Call = { url: string; method: string; headers: Record<string, string>; body?: string };
 /** a fake portal: url (prefix) → response */
@@ -97,5 +97,71 @@ describe('adapters (fake portals)', () => {
     const [f] = await a.listFiles('PromoFull', ['65']);
     expect(f.url).toBe('https://laibcatalog.co.il/webapi/7290696200003/PromoFull7290696200003-001-065-20261206-050556.gz');
     await expect(a.download(f)).rejects.toThrow('HTTP 503');
+  });
+});
+
+describe('the Price kind and what each chain publishes (Phase 11 Layer 1, design note section 3)', () => {
+  const RAMI = '7290058140886';
+  const VIC = '7290696200003';
+  const e = (name: string) => ({ name, url: `u/${name}` });
+
+  it('hourly price deltas for Rami Levy and Victory only; every chain publishes every kind', () => {
+    for (const key of Object.keys(CAPABILITIES) as ChainKey[]) {
+      const a = createAdapter(key);
+      expect(a.capabilities).toBe(CAPABILITIES[key]);
+      expect(a.capabilities.kinds).toEqual(['PriceFull', 'Price', 'PromoFull', 'Promo', 'Stores']);
+      expect(a.normalizeItem).toBeUndefined(); // no chain needs a fix-up yet: the shared parser handles the four (design note, section 6)
+    }
+    expect(Object.entries(CAPABILITIES).filter(([, c]) => c.priceDeltas === 'hourly').map(([k]) => k)).toEqual(['rami_levy', 'victory']);
+  });
+
+  it('lists every Price file after the watermark, oldest first, for the wanted stores only', () => {
+    const since = new Date('2026-12-08T06:00:00Z'); // 08:00 Israel time
+    const got = publishedAfter(VIC, 'Price', [
+      e(`Price${VIC}-001-075-20261208-100500.gz`),
+      e(`Price${VIC}-001-075-20261208-080500.gz`), // 06:05 UTC: after the watermark
+      e(`Price${VIC}-001-075-20261208-070500.gz`), // before it
+      e(`Price${VIC}-001-075-20261208-090500.gz`),
+      e(`Price${VIC}-001-075-20261208-090500.gz`), // listed twice by the portal
+      e(`PriceFull${VIC}-001-075-20261208-091500.gz`),
+      e(`Price${VIC}-001-076-20261208-090500.gz`),
+    ], since, ['75']);
+    expect(got.map((f) => [f.kind, f.name.slice(-18, -3)])).toEqual([
+      ['Price', '20261208-080500'],
+      ['Price', '20261208-090500'],
+      ['Price', '20261208-100500'],
+    ]);
+  });
+
+  it('Shufersal: category 1 is Price and 3 is Promo', async () => {
+    const { fetch, calls } = fakeFetch({ 'https://prices.shufersal.co.il/FileObject/UpdateCategory': () => ({ body: '' }) });
+    const a = new ShufersalAdapter({ fetch });
+    await a.listFiles('Price', ['1']);
+    await a.listFiles('Promo', ['1']);
+    expect(calls.map((c) => new URL(c.url).searchParams.get('catID'))).toEqual(['1', '3']);
+  });
+
+  it('Rami Levy: searches the Price files of one store and returns those after the watermark', async () => {
+    const { fetch, calls } = fakeFetch({
+      'https://url.publishedprices.co.il/login/user': () => ({ status: 302, body: '', cookies: ['cftpSID=abc; path=/'] }),
+      'https://url.publishedprices.co.il/login': () => ({ body: '<meta name="csrftoken" content="t0"/>' }),
+      'https://url.publishedprices.co.il/file/json/dir': () => ({
+        body: JSON.stringify({ aaData: [{ fname: `Price${RAMI}-001-039-202612081100.gz` }, { fname: `Price${RAMI}-001-039-202612080900.gz` }, { fname: `Price${RAMI}-001-039-202612080500.gz` }] }),
+      }),
+      'https://url.publishedprices.co.il/file': () => ({ body: '<meta name="csrftoken" content="t1"/>' }),
+    });
+    const got = await new RamiLevyAdapter({ fetch }).listFiles('Price', ['39'], { since: new Date('2026-12-08T05:00:00Z') });
+    expect(new URLSearchParams(calls.find((c) => c.url.endsWith('/file/json/dir'))!.body).get('sSearch')).toBe(`Price${RAMI}-001-039`);
+    expect(got.map((f) => f.publishedAt.toISOString())).toEqual(['2026-12-08T07:00:00.000Z', '2026-12-08T09:00:00.000Z']);
+  });
+
+  it('Victory and Carrefour: without a watermark, only the newest Price file per store', async () => {
+    const { fetch } = fakeFetch({
+      'https://laibcatalog.co.il/webapi/api/getfiles': () => ({ body: JSON.stringify([{ fileName: `Price${VIC}-001-075-20261208-090500.gz` }, { fileName: `Price${VIC}-001-075-20261208-100500.gz` }]) }),
+    });
+    expect((await new VictoryAdapter({ fetch }).listFiles('Price', ['75'])).map((f) => f.name)).toEqual([`Price${VIC}-001-075-20261208-100500.gz`]);
+    const page = `<script>const files = [{"name":"Price7290055700007-001-089-20261208-091112.gz"},{"name":"PriceFull7290055700007-001-089-20261208-051112.gz"}];\npath = '20261208';</script>`;
+    const carrefour = new CarrefourAdapter({ fetch: fakeFetch({ 'https://prices.carrefour.co.il/': () => ({ body: page }) }).fetch });
+    expect((await carrefour.listFiles('PriceFull', ['89'])).map((f) => f.kind)).toEqual(['PriceFull']);
   });
 });
