@@ -2,9 +2,9 @@ import type { Database } from 'better-sqlite3';
 import { and, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import * as schema from '../../db/drizzle';
-import { chainItems, fitnessResults, ingestRuns, sourceFiles, storePrices, storePriceState } from '../../db/drizzle';
+import { chainItems, chainSource, fitnessResults, ingestRuns, sourceFiles, storePrices, storePriceState } from '../../db/drizzle';
 import { israelTime } from '../../transparency/adapters';
-import type { CheckResult } from './fitness';
+import type { ChainSourceState, CheckResult } from './fitness';
 import type { PriceRecord } from './price-record';
 
 /**
@@ -107,6 +107,49 @@ export class PriceFileRepository {
   currentPrices(storeId: string): { items: number; prices: Map<string, number> } {
     const rows = this.orm.select({ barcode: storePrices.barcode, price: storePrices.price }).from(storePrices).where(eq(storePrices.storeId, storeId)).all();
     return { items: rows.length, prices: new Map(rows.map((r) => [r.barcode, r.price])) };
+  }
+
+  /** a store's barcodes and prices (C3's overlap and C4's ratio at the chain's reference store) */
+  pricesOf(storeId: string): Map<string, number> {
+    return this.currentPrices(storeId).prices;
+  }
+
+  /** of these DB stores, those with a promotions file (Phase 10) published since `since`: fitness check C5 */
+  promoCurrent(chainId: string, storeIds: readonly string[], since: Date): number {
+    if (!storeIds.length) return 0;
+    const ids = sql.join(
+      storeIds.map((id) => sql`${id}`),
+      sql`, `,
+    );
+    return this.orm.get<{ n: number }>(sql`SELECT count(*) AS n FROM promo_source_files WHERE chain_id = ${chainId} AND status = 'ok' AND published_at >= ${since.toISOString()} AND store_id IN (${ids})`).n;
+  }
+
+  /** stores whose full file was published since `since` (kept by the cleanup for a while after leaving the compared areas) */
+  storesWithFullSince(since: Date): string[] {
+    return this.orm
+      .select({ id: storePriceState.storeId })
+      .from(storePriceState)
+      .where(sql`${storePriceState.fullPublishedAt} >= ${since.toISOString()}`)
+      .all()
+      .map((r) => r.id);
+  }
+
+  // ---------- the chain's source ----------
+
+  /** a chain's source state; a chain never seen starts on PriceIL, unpinned, with no agreement result */
+  chainSourceOf(chainId: string): ChainSourceState & { since: string | null } {
+    const row = this.orm.select().from(chainSource).where(eq(chainSource.chainId, chainId)).get();
+    return row
+      ? { servedFrom: row.servedFrom, reason: row.reason, passStreak: row.passStreak, agreementPassedAt: row.agreementPassedAt, pinned: row.pinned, since: row.since }
+      : { servedFrom: 'priceil', reason: null, passStreak: 0, agreementPassedAt: null, pinned: false, since: null };
+  }
+
+  /** stores the chain's next state; `since` moves only when the source changes */
+  setChainSource(chainId: string, next: ChainSourceState, now: Date) {
+    const prev = this.chainSourceOf(chainId);
+    const since = prev.since && prev.servedFrom === next.servedFrom ? prev.since : now.toISOString();
+    const row = { servedFrom: next.servedFrom, since, reason: next.reason, passStreak: next.passStreak, agreementPassedAt: next.agreementPassedAt, pinned: next.pinned };
+    this.orm.insert(chainSource).values({ chainId, ...row }).onConflictDoUpdate({ target: chainSource.chainId, set: row }).run();
   }
 
   // ---------- applying files ----------
