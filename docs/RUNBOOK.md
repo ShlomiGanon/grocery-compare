@@ -102,6 +102,8 @@ If the run has not happened yet (before 06:30 or still running), wait and check 
 | `pnpm --filter @grocery/api openapi` | regenerate `docs/openapi.json` | small |
 | `pnpm --filter @grocery/api store-override`, `audit:positions` | fix or audit store positions | small |
 | `pnpm --filter @grocery/api transparency:stores`, `transparency:impact` (v1.1.0) | build the chain-store map; measure promotion impact from the chains' files | small, network to the portals |
+| `pnpm --filter @grocery/api prices:eval-overlap` (Phase 11 Layer 2, `feature/11-layer2`) | eval-basket shelf overlap and search recall over a shadow-run database at `DATABASE_PATH`; read-only, exits 1 below 75 % / 90 % | small |
+| `pnpm --filter @grocery/api index:memory` (Phase 11 Layer 2) | memory of a synthetic 300-store area snapshot; run alone | about 300 MB |
 | `pnpm --filter @grocery/api prices:agreement -- --chain <key> [--pairs 50] [--dry-run]` (Phase 11, `feature/11-layer1`) | the agreement check C6 against `DATABASE_PATH`: `--dry-run` lists the pairs and the request count only; without it, **owner only** (PriceIL calls, writes the C6 result) | small, about 5 PriceIL requests |
 
 ## Restoring the database

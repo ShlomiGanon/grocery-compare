@@ -254,3 +254,24 @@ source. The plan ([WORK_PLAN.md](WORK_PLAN.md)) holds the full text of each phas
   `agreement_passed_at` once; the chain's source then moves only through the daily pass and its green streak. A fail records the row
   and changes nothing else. `--dry-run` sends nothing and writes nothing; it is the only mode run by an agent.
 - **Reversible:** yes. **Source:** design note, sections 6 and 12 (decision 3).
+
+### D-44 · 2026-12-08 · Layer 2 groundwork on `feature/11-layer2`: the choices the note left open
+- **Context:** the Layer 2 note (sections 1–8) on a branch from `feature/11-layer1`, before v1.1.0, with Layer 3 not built yet.
+- **Decision (agent, autonomy mode):**
+  - **Product index** = the canonical product's SQLite rowid: it only grows (products are never deleted), and a merged product
+    maps to the product it was merged into.
+  - **Learning:** products PriceIL brought in have no GTIN, so a chain's barcode is first looked up as a GTIN, then as an alias of
+    the chain, then as PriceIL's `b:<barcode>` alias. A product found that way gets the chain's alias and keeps its name; its GTIN
+    stays empty. The learner runs after every Layer 1 pass that applied a file (shadow mode), for the chains that applied one.
+  - **Search normalization** applies to every product and query now, not only behind the flags: `search_text` is rebuilt once per
+    normalization version at start (a few thousand rows). Section 9 gates only learning, segments and the area ranking.
+  - **File-store map:** at every start the JSON seeds the table: each chain listed gets its `auto` pairs replaced, `manual` pairs
+    win for their file store, and a broken or empty JSON keeps the last map. The promotions ingest and the price-file ingest read
+    the map through the table.
+  - **Segments** hold no `promotions` yet: the engine still reads promotions per request as today, and Layer 3 decides where the
+    engine-ready form lives. The promotion and club flags come from Layer 1's shortcut columns.
+  - **Events:** `SegmentIndex` handles the section 5 events and is tested, but nothing emits them in the running API yet: snapshots
+    exist only once Layer 3's `FAST_ENGINE` is on (section 9).
+  - **`pnpm prices:eval-overlap`** reads a database a shadow run filled from the portals instead of downloading files itself:
+    no network and no second download path.
+- **Reversible:** yes. **Source:** docs/PHASE11_LAYER2_DESIGN.md, sections 1–9.
