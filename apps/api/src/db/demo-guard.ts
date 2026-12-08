@@ -27,7 +27,8 @@ const tableExists = (raw: BetterSqlite3.Database, name: string) =>
  * - stores that are not in the demo set (`demoStoreIds`);
  * - store-sync markers (`stores_synced_at…`): only the background store sync of a real source writes them, and the demo sync deletes
  *   the suffixed ones, so a demo database never has them;
- * - cached prices: only real (basket) sources fill price_cache.
+ * - cached prices: only real (basket) sources fill price_cache;
+ * - prices from the chains' files (Phase 11, store_prices): only the price-file ingestion writes them.
  */
 export function findRealProviderData(raw: BetterSqlite3.Database, demoStoreIds: ReadonlySet<string>): string[] {
   const reasons: string[] = [];
@@ -46,6 +47,10 @@ export function findRealProviderData(raw: BetterSqlite3.Database, demoStoreIds: 
   if (tableExists(raw, 'price_cache')) {
     const n = raw.prepare('SELECT count(*) FROM price_cache').pluck().get() as number;
     if (n) reasons.push(`${n} cached real prices`);
+  }
+  if (tableExists(raw, 'store_prices')) {
+    const n = raw.prepare('SELECT count(*) FROM store_prices').pluck().get() as number;
+    if (n) reasons.push(`${n} prices from the chains' files`);
   }
   return reasons;
 }
