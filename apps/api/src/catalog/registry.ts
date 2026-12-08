@@ -40,6 +40,14 @@ export interface SourceItem {
 
 export type MatchedBy = 'alias' | 'gtin' | 'match_key' | 'created';
 
+export interface SearchOptions {
+  /**
+   * Layer 2 search ranking (docs/PHASE11_LAYER2_DESIGN.md, section 2): how many stores of the user's area carry a product, from a warm
+   * area snapshot. Products carried in the area come first, most carried first; ties keep today's order. Absent = today's order.
+   */
+  carriedIn?: (productId: string) => number;
+}
+
 export interface ProductRegistry {
   resolve(item: SourceItem): Promise<{ productId: string; matchedBy: MatchedBy }>;
   syncCatalog(items: SourceItem[]): Promise<{ created: number; matched: number }>;
@@ -49,7 +57,7 @@ export interface ProductRegistry {
   canonicalize(ids: string[]): Promise<Map<string, string>>;
   /** `chainIds`: only products that at least one of these chains carries (an alias exists), so the UI never offers an item the
    *  active source cannot price (e.g. products left in the shared database by another provider) */
-  search(q: string, limit: number, chainIds?: readonly string[]): Promise<Product[]>;
+  search(q: string, limit: number, chainIds?: readonly string[], opts?: SearchOptions): Promise<Product[]>;
   byCategory(category: string, limit: number): Promise<Product[]>;
   /** product id → the chain's item codes for it */
   codesFor(chainId: string, productIds: string[]): Promise<Map<string, string[]>>;
@@ -99,7 +107,7 @@ export abstract class BaseRegistry implements ProductRegistry {
   /** follow merged_into redirects */
   protected abstract redirect(id: string): Promise<string | null>;
   abstract getProducts(ids: string[]): Promise<Product[]>;
-  abstract search(q: string, limit: number, chainIds?: readonly string[]): Promise<Product[]>;
+  abstract search(q: string, limit: number, chainIds?: readonly string[], opts?: SearchOptions): Promise<Product[]>;
   abstract byCategory(category: string, limit: number): Promise<Product[]>;
   abstract codesFor(chainId: string, productIds: string[]): Promise<Map<string, string[]>>;
   abstract productIdsFor(chainId: string, codes: string[]): Promise<Map<string, string>>;

@@ -36,6 +36,14 @@ describe('search_text (Layer 2, section 2)', () => {
     expect((await reg.search('ענבים 1 ליטר', 5)).map((p) => p.id)).toEqual([other.productId]);
   });
 
+  it("with an area snapshot, products carried nearby come first (most carried first); without one, the usual order", async () => {
+    const ids: string[] = [];
+    for (const [i, name] of ['חלב', 'חלב עזים', 'חלב שקדים', 'חלב סויה'].entries()) ids.push((await reg.resolve({ chainId: 'c1', itemCode: `m${i}`, gtin: null, nameHe: name, brand: null, category: 'dairy', isWeighted: false })).productId);
+    expect((await reg.search('חלב', 3)).map((p) => p.nameHe)).toEqual(['חלב', 'חלב סויה', 'חלב עזים']); // by name length, then name
+    const carried = new Map([[ids[2], 5], [ids[1], 2]]);
+    expect((await reg.search('חלב', 3, undefined, { carriedIn: (id) => carried.get(id) ?? 0 })).map((p) => p.nameHe)).toEqual(['חלב שקדים', 'חלב עזים', 'חלב']);
+  });
+
   it('rebuilds every product once per normalization version', async () => {
     const { productId } = await reg.resolve({ chainId: 'c1', itemCode: '4', gtin: null, nameHe: 'קמח 1קג', brand: null, category: 'baking', isWeighted: false });
     h.raw.prepare("UPDATE products SET search_text = 'old' WHERE id = ?").run(productId); // as an older version wrote it
