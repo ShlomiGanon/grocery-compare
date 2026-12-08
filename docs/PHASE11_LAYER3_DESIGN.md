@@ -14,7 +14,9 @@ streamed first store, preparation and warm-up, the speed rows (`engine:measure` 
 guard; R1 met warm (p95 49 ms) and at the limit cold (p95 97–108 ms), R2 not met (first store p95 56 ms). **Stage C (2026-12-08,
 D-47):** `FAST_ENGINE=shadow` with `FAST_ENGINE_SHADOW_RATE`, `FAST_ENGINE_CHAINS`, `pnpm prices:pin`, the `snapshots` block of
 `/v1/health` with the pause rule, and `fastEngine` in `/v1/status` (areas by an opaque id, not the key). Findings, with the test
-environment: [PHASE11_LAYER3_FINDINGS.md](PHASE11_LAYER3_FINDINGS.md). Rollout steps 2 and 3 (section 9) are the owner's.
+environment: [PHASE11_LAYER3_FINDINGS.md](PHASE11_LAYER3_FINDINGS.md). **After stage C (D-48):** promotions held in the snapshot in
+a fixed order shared with the classic path; R2 met (first store p95 22–25 ms); R1 met warm, cold p95 just over (101–102 ms).
+Rollout steps 2 and 3 (section 9) are approved by the owner and wait for the merge and deploy.
 
 ## 1. Requirements R1–R8
 

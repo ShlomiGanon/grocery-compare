@@ -399,3 +399,32 @@ source. The plan ([WORK_PLAN.md](WORK_PLAN.md)) holds the full text of each phas
   59.1 ms; findings section 4).
 - **Reversible:** yes (`FAST_ENGINE=off`; `prices:pin --source auto`). **Source:** docs/PHASE11_LAYER3_DESIGN.md, sections 5, 7, 8
   and 9.
+
+### D-48 · 2026-12-08 · Layer 3: the owner's answers after stage C, promotions in the snapshot, R2
+- **Decision (owner, 2026-12-08):**
+  1. Close the R2 gap by holding promotions in memory, with an order that cannot drift from the classic path; re-run the
+     measurements and the findings.
+  2. `FAST_ENGINE_STORES` stays at 300.
+  3. `/v1/status` keeps the hash of the area key (no user location on a public endpoint).
+  4. Rollout approved: `FAST_ENGINE=shadow` on the real API for 7 days with zero differences, then `on`. It needs Layer 3 merged
+     and deployed (after v1.1.0, D-40). The switch is a configuration change on the real API, which the agent does not touch.
+- **Decision (agent):**
+  - **One fixed promotion order on both paths.** The classic query (`PromotionRepository.forStores`) now has `ORDER BY store,
+    promotion key, barcode`; before, the order came from SQLite's plan. The snapshot builds the same order in memory (keys and
+    barcodes are ASCII, so a plain sort is SQLite's binary order). The golden corpus passes on the new order.
+  - **Promotions in the snapshot:** per store, the promotion file's publish time and, per asked barcode, the promotions listing it,
+    whatever their dates. Each comparison filters dates and file age in memory, with the same text comparison as the SQL. A store's
+    promotions are dropped when its promotion file is replaced or fails (`replaceStoreFile`, `recordFailure` now emit the change
+    event). Area preparation and warm-up load them too.
+  - **The first streamed store when no store carries the whole basket:** before, nothing was sent early, and the client waited for
+    the whole answer. Now the partial store the list would lead with is sent (fewest missing items, then the mode's estimate).
+  - **The fast path waits for the first event to leave** (the write callback, at most 20 ms) before pricing the rest. A 30–40 KB
+    event could otherwise leave together with the whole answer.
+  - **Same results, less work:** `branchKey` memoized; `toEnginePromos` finds products by barcode instead of scanning each
+    product's barcodes for each promotion (same order); `cleanName` and `parseSize` memoized per item name within a comparison.
+  - **Measurement fix:** the stream row's client now runs in a worker thread. On the API's own event loop it could read the first
+    event only after the server finished the whole answer, which overstated the stage B and C first-store times by about 14 ms.
+- **Measured** (3 runs; details in the findings, section 5): first store p50 18.5–20.2 / p95 22.4–24.5 ms (**R2 met**); fast warm
+  p95 43.6–44.3 ms (R1 met); fast cold p95 100.6–102.3 ms (**R1 cold just over**: the cold read now includes promotions);
+  snapshot 5.9 MB for 300 stores.
+- **Reversible:** yes (`FAST_ENGINE=off`). The classic query's `ORDER BY` stays: it only fixes an order that was unspecified.

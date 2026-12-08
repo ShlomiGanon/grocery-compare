@@ -463,20 +463,22 @@ Command: `pnpm measure -- --demo --web <web url>` starts its own demo API on por
 `http://localhost:4000`). Before v1.0.1 a demo API started by hand on the default database path replaced the real stores with the
 demo set; it now refuses to start ("Demo data never overwrites real data").
 
-### Phase 11 Layer 3, stage B (`feature/11-layer3`, not released): fast comparison path
+### Phase 11 Layer 3 (`feature/11-layer3`, not released): fast comparison path
 
-Measured 2026-12-08 with `pnpm --filter @grocery/api engine:measure` (in process: a synthetic 300-store area, a fake PriceIL, `:memory:`)
-on a development machine (12 logical CPUs, Node 26.14, Windows 11, idle). 50 items × 300 stores unless stated; p50 / p95, n = 40–60.
-Targets from docs/PHASE11_LAYER3_DESIGN.md; details in DECISIONS.md D-46.
+Measured 2026-12-08 after the promotions moved into the snapshot (D-48), with `pnpm --filter @grocery/api engine:measure` (in
+process: a synthetic 300-store area, a fake PriceIL, `:memory:`; the stream client in its own thread) on a development machine (Intel
+i5-12500, 12 logical CPUs, Node 26.14, Windows 11, idle). 50 items × 300 stores unless stated; p50 / p95 over three runs of n = 40.
+Targets from docs/PHASE11_LAYER3_DESIGN.md; environment and history in docs/PHASE11_LAYER3_FINDINGS.md.
 
 | Row | p50 / p95 | Target |
 |---|---|---|
-| Fast path, warm snapshot | 41.9 / 49.4 ms | p95 ≤ 100 ms (R1): met |
-| Fast path, cold area (slice read from SQLite) | 73.8–77.4 / 96.5–108.1 ms (3 runs) | p95 ≤ 100 ms (R1): at the limit |
-| Classic path, 40 stores | 19 / 22.1 ms | — |
-| Fast path, 3 items, warm | 9.5 / 11.8 ms | no regression vs. classic (5 / 7.4 ms): slower, 300 stores vs. 40 |
-| Stream: first store / whole answer | 41.8 / 56.4 ms; 45.9 / 63.8 ms | first store ≤ 30 ms (R2): not met |
-| Snapshot memory, 300 stores × 60 products | 4.5 MB | reported |
+| Fast path, warm snapshot | 33.5–34.6 / 43.6–44.3 ms | p95 ≤ 100 ms (R1): met |
+| Fast path, cold area (slice reads from SQLite) | 71.4–71.9 / 100.6–102.3 ms | p95 ≤ 100 ms (R1): just over |
+| Classic path, 40 stores | 17.1–17.3 / 19.5–20.2 ms | — |
+| Fast path, 3 items, warm | 7.3–7.7 / 8.7–10.1 ms | classic 4.3–4.6 / 6.2–6.9 ms (40 stores) |
+| Stream: first store | 18.5–20.2 / 22.4–24.5 ms | ≤ 30 ms (R2): met |
+| Stream: whole answer | 41.8–43.8 / 49.1–51.6 ms | — |
+| Snapshot memory, 300 stores × 60 products | 5.9 MB | reported |
 
 CI guards the R1 rows at twice the target (`apps/api/src/test/fast-engine.perf.test.ts`, p95 < 200 ms).
 

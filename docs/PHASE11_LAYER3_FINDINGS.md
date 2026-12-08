@@ -183,3 +183,63 @@ Unchanged within the run-to-run noise noted in section 3.
   and the fast path needs a basket source.
 - R2 (first store ≤ 30 ms) is still not met. Proposed: hold promotions in the snapshot. Waiting on the owner's answer.
 - The open stage B question: `FAST_ENGINE_STORES` at 300 or 40.
+
+## 5. After stage C (2026-12-08): promotions in the snapshot, R2
+
+The owner's answers and the choices are in DECISIONS.md D-48. Same machine and network as section 1, no network used.
+
+### What changed
+
+- `PromotionRepository.forStores` (classic path) gained a fixed `ORDER BY store, promotion key, barcode`.
+- The snapshots hold promotions per store and barcode, dates filtered in memory. Promotion file replacements and failures
+  invalidate the store. Preparation and warm-up load them.
+- The first streamed store is a partial one when no store carries the whole basket.
+- The fast path waits for the first event's write (at most 20 ms) before pricing the rest.
+- `branchKey`, `cleanName` and `parseSize` are memoized, and `toEnginePromos` looks products up by barcode. Results are unchanged.
+- `engine:measure`: the stream client runs in a worker thread.
+
+### Issues found
+
+- **The stream measurement was wrong in stages B and C.** The client ran on the API's event loop, so it could read the first
+  event only once the server had finished the whole answer. Timed separately, the server wrote the first event about 20 ms after the
+  request (p50) while the in-process client saw it at about 36 ms.
+- **About a third of 50-item baskets sent no early store.** No store carried the whole basket, and the first pass sent only
+  full-basket stores. The client then got the first store with the whole answer, which made the times bimodal (about 19 ms or
+  45 ms). Fixed: the leading partial store is sent.
+- **The classic promotion order was unspecified** (no `ORDER BY`), so a plan change in SQLite could have changed the optimiser's
+  tie-breaks on either path. Now fixed on both.
+- **GC was checked and is not the cause of the tail:** scavenges about 1.2 ms at the median (5.3 ms at most), full collections
+  under 10 ms (`--trace-gc`, 100 stream requests).
+- **A raw NUL byte** went into `service.ts` through a script edit (the `branchKey` separator); `grep` then called the file binary.
+  It was replaced with `\u0000` escapes before any commit, and no other file has one.
+
+### Measured (`engine:measure`, 50 × 300, p50 / p95 ms, n = 40, three runs)
+
+| Row | Run 1 | Run 2 | Run 3 | Target |
+|---|---|---|---|---|
+| Fast, warm snapshot | 33.8 / 43.9 | 34.6 / 44.3 | 33.5 / 43.6 | R1 p95 ≤ 100: met |
+| Fast, cold (slice read) | 71.4 / 100.6 | 71.9 / 102.3 | 71.9 / 102.1 | R1: just over |
+| Classic, 50 items | 17.2 / 19.5 | 17.3 / 20 | 17.1 / 20.2 | — |
+| Fast, 3 items, warm | 7.3 / 8.7 | 7.5 / 10.1 | 7.7 / 10.1 | — |
+| Classic, 3 items | 4.6 / 6.9 | 4.3 / 6.2 | 4.3 / 6.7 | — |
+| Stream, first store | 18.5 / 23 | 18.8 / 24.5 | 20.2 / 22.4 | R2 ≤ 30: met |
+| Stream, whole answer | 41.8 / 50 | 43.8 / 51.6 | 42.5 / 49.1 | — |
+
+Snapshot memory: 5.9 MB for 300 stores × 60 products, with promotions (4.5 MB without).
+
+### Tests run (all passed)
+
+- Snapshot unit tests (10; new: promotions order, dates, file age and no second read).
+- Snapshot integration tests (9; new: a promotion file update seen by the next comparison and equal to the classic answer; the
+  partial first store).
+- The golden corpus (300 cases, warm and cold, now with promotions from memory).
+- The stage C tests (11) and the speed guard (2).
+- Local CI lint / typecheck / test: 737 API tests passed, 10 skipped.
+
+### Not run or pending
+
+- Cold p95 is 0.6–2.3 ms over R1's 100 ms on this machine. The cold read is three slice queries (prices, files, promotions). A
+  slower machine will be further over; this is for the owner to accept, or to make it a later step.
+- Everything in section 4 that is the owner's: the shadow week and `on` (approved, after the merge and deploy), and `prices:pin` on
+  the real database.
+
