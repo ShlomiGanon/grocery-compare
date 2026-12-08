@@ -4,8 +4,9 @@ import { defineConfig } from 'drizzle-kit';
  * drizzle-kit only generates migrations from the schema; it never applies them. The single runner in src/db/migrate.ts applies
  * migrations/*.sql (001-008) and then migrations/drizzle in journal order, recording both in schema_migrations.
  *
- * Do not run `drizzle-kit generate` until the legacy mirror (src/db/drizzle/legacy.ts) is complete and the no-op baseline exists
- * (docs/PHASE11_LAYER1_DESIGN.md, section 8); before that it would emit CREATE TABLE statements for tables 001-008 already create.
+ * To add a table or a column: change src/db/drizzle/*.ts → `pnpm db:generate` → review the SQL → run the tests (the list and drift
+ * tests in src/db/migrate.test.ts fail until the new migration is listed) → commit the schema, the SQL and meta/ together. The
+ * baseline (0000_baseline) is a no-op that only gives drizzle-kit the tables of 001-008 (src/db/drizzle/legacy.ts).
  */
 export default defineConfig({
   dialect: 'sqlite',

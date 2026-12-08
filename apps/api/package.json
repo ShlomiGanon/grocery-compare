@@ -14,6 +14,7 @@
     "test:integration": "vitest run src/integration-services",
     "db:setup": "tsx scripts/setup-db.ts",
     "db:backup": "tsx scripts/backup-db.ts",
+    "db:generate": "drizzle-kit generate",
     "store-override": "tsx scripts/store-override.ts",
     "audit:positions": "tsx scripts/audit-positions.ts",
     "transparency:stores": "tsx scripts/transparency-stores.ts",

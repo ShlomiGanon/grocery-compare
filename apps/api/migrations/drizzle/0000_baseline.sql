@@ -1,0 +1,3 @@
+-- Baseline (no-op). The tables of migrations 001-008 already exist; this entry only gives drizzle-kit a snapshot of them
+-- (meta/0000_snapshot.json, from src/db/drizzle/legacy.ts), so later `drizzle-kit generate` runs emit only new tables and columns.
+-- See docs/PHASE11_LAYER1_DESIGN.md, section 8.

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { chainItems, chainSource, fitnessResults, ingestRuns, sourceFiles, storePrices, storePriceState } from './index';
 
-// Shape checks only: no database is opened here. The schema-drift test against a database built by the migration runner
-// comes with the first generated migration (docs/PHASE11_LAYER1_DESIGN.md, section 8).
+// Shape checks only: no database is opened here. The schema-drift tests against the generated migrations and a database built by
+// the migration runner are in src/db/migrate.test.ts (docs/PHASE11_LAYER1_DESIGN.md, section 8).
 const cfg = (t: Parameters<typeof getTableConfig>[0]) => getTableConfig(t);
 
 describe('price-file tables (Drizzle schema)', () => {
