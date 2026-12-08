@@ -300,3 +300,58 @@ source. The plan ([WORK_PLAN.md](WORK_PLAN.md)) holds the full text of each phas
     25 and 50, the three ranking modes, clubs on and off, radii of 1, 3, 5 and 10 km and four times (now, before and after the
     promotions, past the 36 h file age). The promotion search is bounded by states only in it (section 3).
 - **Reversible:** yes (`FAST_ENGINE=off`). **Source:** docs/PHASE11_LAYER3_DESIGN.md, sections 1, 5, 8 and 9.
+
+### D-46 · 2026-12-08 · Layer 3 stage B on `feature/11-layer3`: area snapshots, the search bound, the speed rows
+- **Context:** the owner approved stage A and asked for stage B (snapshot and slice reads, the deterministic search bound, the R1–R2
+  speed rows) on 2026-12-08. Stage C (`shadow`, `FAST_ENGINE_CHAINS`, health and status) is not started.
+- **Decision (agent, stage B):**
+  - **Snapshots hold exact rows, not Layer 2's segments.** `AreaSnapshots` (`apps/api/src/compare/snapshots.ts`) keeps, per store,
+    the `price_cache` rows and file prices the fast path read for it, as read. Layer 2's float32 segments lose precision (float32
+    prices, times in seconds, no item codes), so the engine inputs would differ from the classic path's and the golden corpus could
+    not be exact. Segments stay for memory-bound uses later.
+  - **Read-through, keyed by area.** An area is the 0.01° cell plus the radius (`areaKey`); stores are shared between areas. What
+    is not held is read in one prepared `json_each` query per table and kept; a repeat comparison reads no database
+    (`meta.snapshotAgeMs` is the area's age then, null when anything was read). Areas are dropped when idle past
+    `SNAPSHOT_IDLE_MINUTES` (120) and least recently used first above `SNAPSHOT_MEMORY_MB` (256, estimated at 220 bytes per row);
+    the area in use is never dropped, and a store's rows go with the last area holding it.
+  - **Invalidation by events.** `price_cache` writes, file applies (full and delta) and file cleanup emit "these stores' prices
+    changed" (`apps/api/src/prices/change-events.ts`); the snapshots drop those stores. A read in flight when its store changes keeps
+    nothing and is answered from a fresh read (generation counters).
+  - **More stores on the fast path: `FAST_ENGINE_STORES` (default 300).** The nearest `REFRESH_STORES_PER_AREA` (40) behave as in
+    stage A; stores 41–300 are counted only when fully known locally, and are never pending, queued or refreshed, so they add no
+    PriceIL load. The golden corpus sets `FAST_ENGINE_STORES=40`, so both paths see the same store set (D-45). **For the owner:** with
+    the default 300, `FAST_ENGINE=on` can list a store further out that the classic path does not look at; the stage C shadow
+    comparison must run with 40 (or compare only the shared stores).
+  - **Two-step evaluation.** The engine's `evaluateStore` is split into `priceStore` (totals, promotions, score) and the detail;
+    in fast mode every store is priced and only the stores the ranking shows or compares against (`storesToDetail`: top N full, top
+    N partial, the cheapest, the nearest precise store) get the per-line detail. Same list, checked by a property test.
+  - **The search bound is states only on the fast path** (`PROMO_MAX_STATES`, no `PROMO_MAX_MILLIS`): the same answer on every
+    machine (design section 3). When the bound is hit the store's `optimal` is false, as on the classic path, and a warning is logged.
+  - **Stream (R2):** the fast path first prices every store, sends the most promising full store as a `progress` event, yields one
+    event-loop turn so it is written, then builds the whole answer (`done`).
+  - **Preparation:** `POST /v1/areas/prepare` (existing route) now also builds the area's snapshot in the background; at start-up the
+    10 areas compared most in the last 7 days (`compare_log`) are prepared. Both do nothing with `FAST_ENGINE=off`.
+  - **Also:** `canonicalize` reads all ids in one query; the median of borrowed prices is computed once per product; the cache-path
+    line building uses maps. The classic path's answers are unchanged (the golden corpus and the full API tests pass).
+  - **Measurement in process:** `pnpm --filter @grocery/api engine:measure` builds the synthetic area in its own process instead of
+    `measure.mjs --synthetic-area` (design section 6): the fast path needs a PriceIL-shaped basket source with a filled cache, which
+    the mock demo provider does not have. No network, `:memory:` only.
+  - **Promotions are not held in the snapshot** (yet): the classic path reads them with SQL whose row order is not fixed, and a
+    different order could change the optimiser's tie-breaks. They cost about 7.5 ms per warm request.
+- **Issues met (fixed):** the golden run first hung, because the PriceIL client's keyless limit (18 per minute) spun with the
+  tests' no-op sleep (the synthetic area now passes a high limit); a memory-cap expiry dropped the area being used (now never);
+  the stream's first event arrived with the whole answer until the first pass and the event-loop yield were added.
+- **Measured** (development machine, not A: 12 logical CPUs, Node 26.14, Windows 11, idle, alone; 50 items × 300 stores unless
+  stated; p50 / p95 ms, n = 40–60):
+  - fast, warm snapshot: 41.9 / 49.4 — **R1 met**;
+  - fast, cold (slice read): 73.8–77.4 / 96.5–108.1 over three runs — **R1 at the limit, not reliably met**;
+  - classic, 40 stores: 19 / 22.1; fast 3 items warm: 9.5 / 11.8; classic 3 items: 5 / 7.4;
+  - stream first store: 41.8 / 56.4, whole answer 45.9 / 63.8 — **R2 (first store ≤ 30 ms) not met**;
+  - snapshot memory 4.5 MB for 300 stores × 60 products; building the synthetic area about 2.4 s.
+  Progression for the 50 × 300 fast p50 / p95: 124 / 137 (stage A code) → 99 / 125 (median once) → 85 / 112 (detail only what is
+  shown) → 51 / 60 (warm snapshot) → 41 / 50 (one-query `canonicalize`, map-based line building).
+- **Not done / next:** R2 needs about 12 ms less before the first store; the largest remaining costs per warm request are the
+  promotion read (~7.5 ms) and building the cache lines (~8 ms). Proposed: hold promotions in the snapshot in a fixed order, and
+  check the golden corpus still passes (the order question above). The cold p95 would gain from the same. Stage C is not started.
+- **Reversible:** yes (`FAST_ENGINE=off`; with it off the snapshots are not created). **Source:** docs/PHASE11_LAYER3_DESIGN.md,
+  sections 3, 4 and 6.

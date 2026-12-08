@@ -362,6 +362,8 @@ The most important ones:
 | `TRANSPARENCY_STORES_FILE` / `TRANSPARENCY_TIMEOUT_MS` | Chain file store → DB store map; timeout of one portal request | `../../data/transparency-stores.json` / `60000` |
 | `FAST_ENGINE` | Phase 11 Layer 3 (in progress): `off`, or `on` to answer comparisons from local data only (the price cache, the chains' files, kept pack sizes), with the current path as the fallback; stores not known locally are pending and fetched in the background. `on` on the real API waits for the owner | `off` |
 | `FAST_ENGINE_DEADLINE_MS` | Above this, a fast answer is dropped and the current path answers that request (counted) | `250` |
+| `FAST_ENGINE_STORES` | Stores the fast path looks at per comparison: the nearest `REFRESH_STORES_PER_AREA` as before, the rest only when their prices are all known locally (never fetched for this) | `300` |
+| `SNAPSHOT_MEMORY_MB` / `SNAPSHOT_IDLE_MINUTES` | The fast path's in-memory area snapshots: estimated size cap (least recently used areas go first) and how long an unused area is kept | `256` / `120` |
 | `PRICE_FILES_MODE` | Phase 11 (in progress): `off`, or `shadow` to ingest and check the chains' own price files each day while the comparison stays on PriceIL (needs `TRANSPARENCY_ENABLED`) | `off` |
 | `PRICE_FILES_CHAINS` | Chains whose price files are ingested (a subset of `TRANSPARENCY_CHAINS`) | all four |
 | `PRICE_FILES_DELTAS` | Also apply Rami Levy's and Victory's hourly Price files (minute 20 of each hour until 23:20) | `false` |
@@ -455,6 +457,23 @@ Command: `pnpm measure -- --demo --web <web url>` starts its own demo API on por
 `--api <url>` measures an API that is already running instead). `--real` needs an API on the real database at `--api` (default
 `http://localhost:4000`). Before v1.0.1 a demo API started by hand on the default database path replaced the real stores with the
 demo set; it now refuses to start ("Demo data never overwrites real data").
+
+### Phase 11 Layer 3, stage B (`feature/11-layer3`, not released): fast comparison path
+
+Measured 2026-12-08 with `pnpm --filter @grocery/api engine:measure` (in process: a synthetic 300-store area, a fake PriceIL, `:memory:`)
+on a development machine (12 logical CPUs, Node 26.14, Windows 11, idle). 50 items × 300 stores unless stated; p50 / p95, n = 40–60.
+Targets from docs/PHASE11_LAYER3_DESIGN.md; details in DECISIONS.md D-46.
+
+| Row | p50 / p95 | Target |
+|---|---|---|
+| Fast path, warm snapshot | 41.9 / 49.4 ms | p95 ≤ 100 ms (R1): met |
+| Fast path, cold area (slice read from SQLite) | 73.8–77.4 / 96.5–108.1 ms (3 runs) | p95 ≤ 100 ms (R1): at the limit |
+| Classic path, 40 stores | 19 / 22.1 ms | — |
+| Fast path, 3 items, warm | 9.5 / 11.8 ms | no regression vs. classic (5 / 7.4 ms): slower, 300 stores vs. 40 |
+| Stream: first store / whole answer | 41.8 / 56.4 ms; 45.9 / 63.8 ms | first store ≤ 30 ms (R2): not met |
+| Snapshot memory, 300 stores × 60 products | 4.5 MB | reported |
+
+CI guards the R1 rows at twice the target (`apps/api/src/test/fast-engine.perf.test.ts`, p95 < 200 ms).
 
 ### v1.0.0 (Phase 9): page-load regression, render cost, final measurement
 
