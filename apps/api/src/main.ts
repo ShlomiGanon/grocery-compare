@@ -83,6 +83,7 @@ async function main() {
     syncStores: !basket,
     allowRealDb: env.DEMO_ALLOW_REAL_DB,
     databasePath: env.DATABASE_PATH,
+    backupKeep: env.DB_BACKUP_KEEP,
   });
   const accounts = new KyselyAccountRepository(handle.db);
 
