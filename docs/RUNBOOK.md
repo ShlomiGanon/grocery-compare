@@ -54,8 +54,26 @@ To go back to demo mode, set `PRICE_PROVIDER=mock` and a different `DATABASE_PAT
 ## The Phase 10 3-day run (machine A)
 
 The real API on :4010 (`PRICE_PROVIDER=priceil`, `REFRESH_ENABLED=false`, `STORE_SYNC_ENABLED=false`) runs the daily promotions job
-unattended on 2026-12-06, 07 and 08. Acceptance: three consecutive days with no manual intervention, and `/v1/status` reports the
-last successful file per chain.
+unattended on three consecutive days. Acceptance: three consecutive days with no manual intervention, and `/v1/status` reports
+the last successful file per chain. Run 1 (from 2026-12-06) stopped after day 1, when the agent session that had started the API
+ended; run 2 covers **2026-12-08, 09 and 10** ([STATUS.md](STATUS.md#the-phase-10-3-day-run-machine-a), D-38). Machine A runs
+nothing else while the run is on (D-37).
+
+### Starting the run API
+
+Only with the owner's go (D-38); back up the database first (`apps/api/data/backups/`). Start it **detached from any agent or
+terminal session**, or it stops when that session ends. In PowerShell, from the Phase 10 checkout:
+
+```powershell
+$api = "<checkout>\apps\api"
+$log = "$env:TEMP\claude\p10\api-3day.log"
+$cmd = "cmd.exe /c `"cd /d `"$api`" && set PORT=4010&& set REFRESH_ENABLED=false&& set STORE_SYNC_ENABLED=false&& set PRICE_PROVIDER=priceil&& pnpm start:dev > `"$log`" 2>&1`""
+Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $api }
+```
+
+The process is created by WMI, so no session owns it. Stop it with `scripts/stop-ports.ps1 4010`. On start the API runs the day's
+job at once when it is past 06:30 and the day has had no run; after that it checks every 10 minutes, which also covers the machine
+waking from sleep. A day on which the machine stays asleep is a missed day.
 
 ### Day-N check
 
