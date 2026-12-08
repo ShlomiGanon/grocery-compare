@@ -229,3 +229,35 @@ source. The plan ([WORK_PLAN.md](WORK_PLAN.md)) holds the full text of each phas
   days count from the restart: 2026-12-08 (passed: all four chains, Victory's first run), 09, 10. v1.1.0 follows day 3.
 - **Consequences:** v1.1.0 moves from 2026-12-08 to 2026-12-10 at the earliest. Run 1's day-1 impact rows stay as a reference.
 - **Source:** owner instruction.
+
+### D-49 · 2026-12-08 · The app's map behind a map provider; OpenStreetMap the default, Google Maps when keyed (owner)
+- **Context:** the phone app's results map used `react-native-maps` directly: Apple Maps on iOS, Google Maps on Android, so an
+  Android development or store build needed a Google Maps key the owner does not have yet. The owner asked for the map to sit
+  behind an abstract provider with Google Maps and OpenStreetMap implementations, OpenStreetMap active by default so it works
+  without a key, Google Maps kept selectable. (Numbered D-49 because D-39 to D-48 are taken on the Phase 11 layer branches.)
+- **Decision:** `apps/mobile/src/maps/`: an abstract `MapProvider` class (initialization through `availability(env)`; rendering,
+  markers and camera through its `Surface` component, a controlled `region` plus `markers` drawn by the caller's `renderMarker`;
+  the shared `regionAround()` camera fit; lifecycle through `dispose()` and unmount). `OpenStreetMapProvider` draws the
+  tile.openstreetmap.org tiles as React Native images with Web Mercator maths of our own, so it needs no SDK and no key and works in
+  Expo Go; it shows "© OpenStreetMap contributors" and sends a User-Agent naming the app (the tile policy). `GoogleMapsProvider`
+  uses `react-native-maps` with `PROVIDER_GOOGLE` and is available only with a key for the platform in the build (never in Expo
+  Go, where a development build cannot be told apart). `MAP_PROVIDER` (default `osm`) chooses; an unknown value or an unavailable
+  Google Maps falls back to OpenStreetMap with the reason logged once. The keys (`GOOGLE_MAPS_ANDROID_API_KEY`,
+  `GOOGLE_MAPS_IOS_API_KEY`) come from the environment at build time and are passed to `react-native-maps`' config plugin by
+  `app.config.ts` itself, not through the public `plugins` list, so they reach only the native project (checked: 0 occurrences of
+  a test key in `expo config --type public` and `--type prebuild`). Scope is the phone app: the web's map
+  (`apps/web/src/components/ResultsMap.tsx`) already draws OpenStreetMap tiles with Leaflet and needs no key.
+- **Consequences:** iOS no longer draws Apple Maps (not one of the providers; it could be a third). tile.openstreetmap.org suits
+  development and light use only: before a store release with many users, `MAP_OSM_TILE_URL` should point at a tile provider of the
+  owner's choosing, or the app switches to Google Maps. A Google Maps key in a mobile app can be read out of the binary; it must be
+  restricted in Google Cloud to the app id. The two surfaces are not yet seen on a phone (the owner's phone run).
+- **Checks (2026-12-08, machine B):** 24 new tests in `apps/mobile/src/maps/` (10 provider and settings, 5 tile maths, 4
+  `app.config.ts`, 5 integration from the build settings to where each marker falls on the tiles, including a check that only
+  `google-surface.tsx` imports `react-native-maps`); mobile 69 tests, typecheck, Metro bundles for iOS and Android, `expo config`
+  with a test key, local CI lint / typecheck / test and hygiene all passed. Found on the way: listing the plugin in `plugins` put
+  the key into the public config embedded in the app, hence the direct call; `extra.maps.osmTileUrl: null` came out of `expo config`
+  as `{}`, so an unset value is now left out. Not run: the surfaces on a phone, `expo prebuild` or an EAS build with a real key
+  (no key yet), and the web (unchanged).
+- **Reversible:** yes; one setting (`MAP_PROVIDER`), and the screen does not depend on either provider.
+  **Source:** owner instruction (2026-12-08); `react-native-maps` 1.29.11's config plugin; Expo's public-config filter in
+  `@expo/config` 58 (removes `mods`, `_internal`, `ios.config`, `android.config`).

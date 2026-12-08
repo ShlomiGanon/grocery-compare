@@ -1,7 +1,8 @@
 # Status — read this first
 
 Last updated: 2026-12-08, after merging `docs/phase10-run2` (the 3-day run restarted; machine A dedicated to it); on
-`feature/12-mobile-expo`: the branch rebased onto `main`, with the results map, swipe to delete and chain colours.
+`feature/12-mobile-expo`: the branch rebased onto `main`, with the results map, swipe to delete and chain colours, then the map
+behind a map provider with OpenStreetMap as the default and Google Maps when keyed (D-49).
 
 This file is the hand-over point between machines and sessions. Agents: start at [../AGENTS.md](../AGENTS.md). Every merge into `main` updates it in the same branch (the
 hygiene check warns when a branch does not touch it). Decisions and their reasons: [DECISIONS.md](DECISIONS.md). The full plan:
@@ -23,7 +24,7 @@ hygiene check warns when a branch does not touch it). Decisions and their reason
 | `feature/10-transparency-promos` | v1.0.0 line | the run-2 notes commit | Phase 10 (v1.1.0) | code done; 3-day run 2 on machine A, day 1 (2026-12-08) passed | day-2 (12-09) and day-3 (12-10) checks, then finish Phase 10 (below) — machine A only |
 | `spike/11-transparency-prices` | feature/10 | `effd5ac` | PriceFull evaluation (partial go) | done | after v1.1.0: cherry-pick the eval doc (plus the run-2 rows) into `feature/11-layer1`, delete the branch |
 | `feature/11-layer1` | `0af6847` | `67f3bfe` | Phase 11 Layer 1 prep: Drizzle schema, price record, fitness checks (25 tests) | prep verified, not merged | machine B: continue Layer 1 on the branch (adapters, incremental ingestion, per-store overwrite; design note §3–§5) with its tests; merge only after v1.1.0 (rebase onto `main` first); stop before `PRICE_FILES_MODE=on` / C6 |
-| `feature/12-mobile-expo` | `main` at the `docs/phase10-run2` merge (rebased 2026-12-08) | this STATUS commit | Phase 12: `@grocery/client`; `@grocery/mobile` on Expo SDK 58 with the screens, the results map, swipe to delete and chain colours (D-34, D-35, D-36) | verified 2026-12-08 on a development machine (not A): typecheck, 45 mobile tests, Metro bundles for iOS and Android, local CI lint / typecheck / test green, hygiene; **not** run on a phone yet | UI tests (Maestro or Detox) need a phone or an emulator; the phone run waits on the owner; no merge before v1.1.0 |
+| `feature/12-mobile-expo` | `main` at the `docs/phase10-run2` merge (rebased 2026-12-08) | this STATUS commit | Phase 12: `@grocery/client`; `@grocery/mobile` on Expo SDK 58 with the screens, the results map, swipe to delete and chain colours (D-34, D-35, D-36), the map behind a `MapProvider` with OpenStreetMap as the default and Google Maps when keyed (D-49) | verified 2026-12-08 on machine B (not A): mobile typecheck (now including `app.config.ts`), 69 mobile tests (45 + 24 for the map layer), Metro bundles for iOS and Android, `expo config` with and without a test key (the key absent from the public and prebuild config), local CI lint / typecheck / test green (client 16, mobile 69, API 465 + 9 skipped), hygiene ok; **not** run on a phone yet, `expo prebuild` with a real key not run | UI tests (Maestro or Detox) need a phone or an emulator; the phone run waits on the owner; no merge before v1.1.0 |
 
 Worktrees are per machine and not in git: recreate them on the new machine with `git worktree add ../gc-<name> <branch>` as needed.
 Every branch and tag is on GitHub (`origin` = `https://github.com/ShlomiGanon/grocery-compare`, private, default branch
@@ -66,7 +67,9 @@ cherry-pick the spike doc, delete `spike/11-transparency-prices`.
 ## Queue (in order)
 
 1. Machine B: Phase 12 on `feature/12-mobile-expo` — the screens are built (2026-12-07); the results map, swipe to delete and
-   chain colours added (2026-12-08, `apps/mobile/README.md` on the branch). Left: UI tests (Maestro or Detox, need a phone or an
+   chain colours added (2026-12-08, `apps/mobile/README.md` on the branch); the map moved behind an abstract `MapProvider` with
+   OpenStreetMap (default, no key) and Google Maps (when keyed) providers (2026-12-08, D-49, the "Map providers" section of the
+   mobile README). Left: UI tests (Maestro or Detox, need a phone or an
    emulator); the phone run waits on the owner; no tag until v1.3.0's criteria are met ([MOBILE_PLAN.md](MOBILE_PLAN.md)).
 2. Machine B: Phase 11 groundwork on branches, with tests, nothing merged into `main` before v1.1.0: Layer 1 on
    `feature/11-layer1` (chain adapters, incremental ingestion by file hash, per-store overwrite with orphan cleanup), then
@@ -79,8 +82,11 @@ cherry-pick the spike doc, delete `spike/11-transparency-prices`.
 - Machine A awake and on power on 2026-12-09 and 2026-12-10, and a message to the agent there after 06:30 Israel time each day
   (the day checks run on the owner's first message).
 - Phase 12: a run of the app on the owner's iPhone and Android phone in Expo Go (RTL, VoiceOver / TalkBack, 200 % text, the
-  location prompt, swipe to delete (a line swiped left to right in RTL), the map's pins); a Google Maps API key for Android builds (not
-  needed in Expo Go).
+  location prompt, swipe to delete (a line swiped left to right in RTL), the map's OpenStreetMap tiles, pins and notice).
+- Phase 12, when wanted (not blocking: OpenStreetMap is the default): Google Maps keys for Android and iOS from the owner's Google
+  Cloud account, restricted to the app ids, set as `GOOGLE_MAPS_ANDROID_API_KEY` / `GOOGLE_MAPS_IOS_API_KEY` with
+  `MAP_PROVIDER=google` at build time (never committed); and, before a store release, a tile provider for `MAP_OSM_TILE_URL`
+  if OpenStreetMap stays the map (tile.openstreetmap.org is for light use only) (D-49).
 - The agreement check C6 (`pnpm prices:agreement`, about 5 PriceIL requests per chain) and any chain switch to `PRICE_FILES_MODE=on`.
 - The manual NVDA pass (checklist in [ACCESSIBILITY.md](ACCESSIBILITY.md)).
 - Apple / Google developer accounts and store submissions (Phase 12, later); chain logos (legal, [BRAND_ASSETS.md](BRAND_ASSETS.md)).
