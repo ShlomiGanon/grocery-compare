@@ -198,3 +198,21 @@ describe('the hourly delta pass (Rami Levy and Victory)', () => {
     expect(reports.map((r) => r.chainId)).toEqual([VIC, RAMI]);
   });
 });
+
+describe('after a pass (Layer 2: registry learning)', () => {
+  it('is told the chains whose files were applied; its failure does not fail the pass', async () => {
+    const seen: string[][] = [];
+    const run = (afterPass: (ids: string[]) => void) => new PriceFileIngest({ repo, adapters: [vic.adapter, rami.adapter], targets, evalBarcodes: EVAL, now: () => now, afterPass }).runFull();
+    await run((ids) => seen.push(ids));
+    expect(seen).toEqual([[VIC, RAMI]]);
+    // nothing new applied: not called
+    await run((ids) => seen.push(ids));
+    expect(seen).toHaveLength(1);
+    now = new Date('2026-12-10T05:30:00Z');
+    vic.publish({ kind: 'PriceFull', store: '75', at: '2026-12-10T03:15:00Z', bytes: xml(basket(11)) });
+    const reports = await run(() => {
+      throw new Error('learning failed');
+    });
+    expect(reports[0]).toMatchObject({ chainId: VIC, applied: 1 });
+  });
+});

@@ -58,6 +58,11 @@ export interface PriceFileIngestDeps {
   thresholds?: Thresholds;
   now?: () => Date;
   log?: Logger;
+  /**
+   * after every pass, with the chains whose files were applied (Layer 2: the registry learns their new items). Runs inside the
+   * pass's exclusive section; a failure is logged and does not fail the pass.
+   */
+  afterPass?: (chainIds: string[]) => void;
 }
 
 /** the eval baskets' barcodes (data/eval-baskets.json) for fitness check C3; a missing or broken file gives none (logged), so C3 fails safe */
@@ -104,6 +109,7 @@ export class PriceFileIngest {
       const keep = new Set([...[...targets.values()].flatMap((m) => [...m.values()].flat()), ...this.d.repo.storesWithFullSince(new Date(this.now().getTime() - RETENTION.unmappedStoreDays * 24 * H))]);
       const removed = this.d.repo.cleanup(this.now(), [...keep]);
       this.d.log?.info({ removed }, 'price files: cleanup');
+      this.after(reports);
       return reports;
     }));
   }
@@ -113,8 +119,20 @@ export class PriceFileIngest {
     return (this.running ??= this.exclusive(async () => {
       const targets = await this.d.targets();
       const hourly = this.d.adapters.filter((a) => a.capabilities.priceDeltas === 'hourly');
-      return Promise.all(hourly.map((a) => this.deltaChain(a, targets.get(a.chainId) ?? new Map())));
+      const reports = await Promise.all(hourly.map((a) => this.deltaChain(a, targets.get(a.chainId) ?? new Map())));
+      this.after(reports);
+      return reports;
     }));
+  }
+
+  private after(reports: PassReport[]) {
+    const applied = reports.filter((r) => r.applied > 0).map((r) => r.chainId);
+    if (!applied.length || !this.d.afterPass) return;
+    try {
+      this.d.afterPass(applied);
+    } catch (e) {
+      this.d.log?.warn({ err: errText(e) }, 'price files: the after-pass step failed; the pass itself is kept');
+    }
   }
 
   private async exclusive(fn: () => Promise<PassReport[]>) {

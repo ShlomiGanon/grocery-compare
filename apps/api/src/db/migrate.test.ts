@@ -14,7 +14,7 @@ import { listMigrations, migrate, pendingMigrations } from './migrate';
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '../../migrations');
 const LEGACY = ['001_init.sql', '002_products.sql', '003_priceil.sql', '004_store_locations.sql', '005_real_data_repairs.sql', '006_unlocated_stores.sql', '007_price_cache.sql', '008_promotions.sql'];
-const DRIZZLE = ['drizzle/0000_baseline', 'drizzle/0001_price_files'];
+const DRIZZLE = ['drizzle/0000_baseline', 'drizzle/0001_price_files', 'drizzle/0002_registry_learning'];
 const PRICE_TABLES = ['chain_items', 'chain_source', 'fitness_results', 'ingest_runs', 'source_files', 'store_price_state', 'store_prices'];
 
 const temps: string[] = [];

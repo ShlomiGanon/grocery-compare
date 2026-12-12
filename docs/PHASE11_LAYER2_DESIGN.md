@@ -5,6 +5,10 @@ Written 2026-12-06 on `design/11-layer2`. It builds on the approved Layer 1 note
 `price_cache` for every other store, into structures a comparison can read without a database round trip per store. Layer 3
 (`docs/PHASE11_LAYER3_DESIGN.md`) is the request path over them.
 
+Implementation (on `feature/11-layer2`, branched from `feature/11-layer1`, not merged before v1.1.0; 2026-12-08): sections 1–8 are
+built and tested, with the choices in DECISIONS.md D-44. Not built: segment promotions (§3) and wiring the events into the running
+API, both waiting for Layer 3's request path; the measurement on real files (`pnpm prices:eval-overlap`) needs a shadow run.
+
 **Scope:**
 1. The **product registry learns** from `chain_items`: barcodes, names, units and pack sizes. Hebrew names are normalized for search.
 2. **Per-store price segments:** the inverted index barcode → (store, prices, validity, source), stored column-wise per store.
@@ -226,6 +230,7 @@ today's cache (PriceIL stores hold only products users asked for, a few hundred 
 | `carriedBy` bitsets | universe × ceil(stores/32) × 4 B | 30,000 × 10 × 4 = 1.2 MB | 60,000 × 10 × 4 = 2.4 MB |
 | `centreKm`, versions, misc | < 0.1 MB | — | — |
 | **Per area** | | **~13 MB** | **~50 MB** |
+| **Measured** (2026-12-08, synthetic, `pnpm --filter @grocery/api index:memory`) | segments without promotions | — | **33.2 MB**: segments 28.9 MB, snapshot 4.2 MB (60,000 products); build 211 ms; coverage of a 50-item basket 5.7 µs |
 
 - **Segments are shared** between overlapping areas, so neighbouring cells in a city cost much less than the sum.
 - **Budget:** `SNAPSHOT_MEMORY_MB` (default **256**) caps the total. Layer 3's LRU evicts whole areas, and a segment is dropped when no
