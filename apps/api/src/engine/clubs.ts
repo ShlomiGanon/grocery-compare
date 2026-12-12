@@ -5,6 +5,12 @@ export interface ClubContext {
   chainHasClubData: boolean;
   /** the clubs the user said they belong to */
   userClubs: ReadonlySet<string>;
+  /**
+   * the chain's promotions may be applied on top of the price source's price (default true). Phase 10, step 0: PriceIL returns the
+   * regular price, so a chain's file promotions apply on top; a chain whose PriceIL price turned out to include sales is set to
+   * false in data/clubs.json, and then none of its promotions apply (no double discount).
+   */
+  promoOnTop?: boolean;
 }
 
 /**
@@ -16,6 +22,7 @@ export interface ClubContext {
 export function applyClubPricing(promos: readonly Promo[], ctx: ClubContext): { promos: Promo[]; ignoredClubPromos: number } {
   const kept: Promo[] = [];
   let ignoredClubPromos = 0;
+  if (ctx.promoOnTop === false) return { promos: [], ignoredClubPromos: promos.filter((p) => p.clubId).length };
   for (const p of promos) {
     if (!p.clubId) kept.push(p);
     else if (ctx.chainHasClubData && ctx.userClubs.has(p.clubId)) kept.push(p);

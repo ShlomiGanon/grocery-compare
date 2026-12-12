@@ -45,7 +45,7 @@ describe('loyalty clubs, demo data: club pricing only at chains with club data, 
   });
 });
 
-describe('loyalty clubs, real data (PriceIL): no chain has club data, so a club never changes a price', () => {
+describe('loyalty clubs, real data (PriceIL) without transparency files: no chain has club data, so a club never changes a price', () => {
   it('GET /v1/clubs: no club to choose, every chain marked clubData: false, not demo', async () => {
     const s = setup();
     await seedStores(s);
@@ -72,13 +72,13 @@ describe('loyalty clubs, real data (PriceIL): no chain has club data, so a club 
     await app.close();
   });
 
-  it('a clubs file that claims club data for a PriceIL chain is ignored (the source supplies none) and logged', async () => {
+  it('a clubs file that claims club data for a PriceIL chain whose transparency files are not read is ignored and logged', async () => {
     const s = setup();
     await seedStores(s);
     const warnings: string[] = [];
     const catalog = new ClubCatalog({ provider: s.provider, stores: s.stores, registry: { chains: [{ chainId: '7290027600007', has_club_data: true }] }, log: { warn: (_o, m) => warnings.push(m ?? '') } });
     expect(await catalog.hasClubData('7290027600007')).toBe(false);
     expect(await catalog.clubs()).toEqual([]);
-    expect(warnings.some((w) => w.includes('supplies none'))).toBe(true);
+    expect(warnings.some((w) => w.includes('nothing supplies it'))).toBe(true);
   });
 });

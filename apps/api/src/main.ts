@@ -22,6 +22,10 @@ import { PriceCacheRepository } from './prices/price-cache';
 import { loadPopularBaskets, PriceRefresher } from './prices/refresher';
 import { loadClubRegistry } from './clubs/catalog';
 import { resolve } from 'node:path';
+import { createAdapter } from './transparency/adapters';
+import { loadTransparencyStores, parseChainList, TransparencyIngest, TransparencyScheduler } from './transparency/ingest';
+import { PromotionRepository } from './transparency/repo';
+import { transparencyStatus } from './transparency/status';
 
 // optional repo-root .env (variables already set in the environment win)
 for (const p of ['.env', '../../.env']) {
@@ -94,6 +98,16 @@ async function main() {
     prices && isBasketProvider(provider) && env.REFRESH_ENABLED
       ? new PriceRefresher({ cache: priceCache, fetcher: prices.fetcher, stores, registry, sourceName: provider.name, config: env, popular, log })
       : null;
+  // promotions and club prices from the chains' price-transparency files, once a day (PriceIL stays the regular-price source)
+  const promotions = basket && env.TRANSPARENCY_ENABLED ? new PromotionRepository(handle.db) : null;
+  const transparency = promotions
+    ? (() => {
+        const adapters = parseChainList(env.TRANSPARENCY_CHAINS, log).map((k) => createAdapter(k, { timeoutMs: env.TRANSPARENCY_TIMEOUT_MS }));
+        const ingest = new TransparencyIngest({ repo: promotions, adapters, mapping: loadTransparencyStores(resolve(env.TRANSPARENCY_STORES_FILE), log), stores, compareLog: priceCache, popular, config: env, log });
+        const scheduler = new TransparencyScheduler(ingest, { runAt: env.TRANSPARENCY_RUN_AT, state: { get: (k) => stores.getState(k), set: (k, v) => stores.setState(k, v) }, log });
+        return { adapters, ingest, scheduler };
+      })()
+    : null;
   const app = await buildApp({
     env, data, stores, distance: straightLineDistance, accounts, geocoder, prices,
     // the new user's starter basket: the first popular basket's staples (curated barcodes)
@@ -101,6 +115,14 @@ async function main() {
     clubRegistry: loadClubRegistry(resolve(env.CLUBS_FILE), log),
     refresher: refresher ? { status: async () => ({ ...(await refresher.status()), queuedRequests: priceIlClient?.queued ?? 0 }), prewarm: (area) => refresher.prewarm(area) } : undefined,
     priceSource: priceIlClient ? { health: () => priceIlClient.health() } : undefined,
+    promotions:
+      promotions && transparency
+        ? { repo: promotions, maxAgeHours: env.TRANSPARENCY_MAX_AGE_HOURS, chains: new Set(transparency.ingest.chainIds), chainFailed: (id) => transparency.ingest.chainFailed(id) }
+        : undefined,
+    transparency:
+      promotions && transparency
+        ? { status: (now) => transparencyStatus({ ingest: transparency.ingest, repo: promotions, adapters: transparency.adapters, maxAgeHours: env.TRANSPARENCY_MAX_AGE_HOURS, lastRunDay: () => transparency.scheduler.lastRunDay }, now) }
+        : undefined,
     storeSync: basket ? { status: () => holder.sync?.status() ?? { ready: false, storeCount: 0, geocoding: null }, prioritize: (ids) => holder.sync?.prioritize(ids) } : undefined,
   });
   appLog = app.log;
@@ -112,6 +134,7 @@ async function main() {
         env.PRICEIL_STORE_GEOCODE === 'off' ? null : new StoreLocator(handle.db, storeGeo.geocoder, { source: storeGeo.name, minIntervalMs: storeGeo.initialIntervalMs, log: app.log }),
         {
           intervalHours: env.STORE_SYNC_INTERVAL_HOURS,
+          enabled: env.STORE_SYNC_ENABLED,
           log: app.log,
           geocode: env.PRICEIL_STORE_GEOCODE,
           initialIntervalMs: storeGeo.initialIntervalMs,
@@ -132,6 +155,7 @@ async function main() {
     sync?.stop();
     refresher?.stop();
     backups?.stop();
+    transparency?.scheduler.stop();
     await app.close();
     await cache.close();
     await handle.close();
@@ -144,6 +168,7 @@ async function main() {
   await sync?.start();
   refresher?.start();
   backups?.start();
+  transparency?.scheduler.start();
 
   // one-time: give every saved PriceIL product its pack size from the source's own fields (background, rate-limited)
   if (isBasketProvider(provider) && !(await stores.getState('size_backfill_v1'))) {

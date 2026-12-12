@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Victory PromoFull: snippets of real promotions (2026-12-06, store 65), barcodes replaced; published gzip, UTF-8 without BOM.
+     The same PromotionID on several promotions, boilerplate restrictions, hour fields that repeat the date-time -->
+<Root>
+  <ChainID>7290696200003</ChainID>
+  <SubChainID>001</SubChainID>
+  <StoreID>065</StoreID>
+  <BikoretNo>2</BikoretNo>
+  <Promotions>
+    <Promotion>
+      <PromotionUpdateTime>2026-12-04T07:36:15.000</PromotionUpdateTime>
+      <AllowMultipleDiscounts>0</AllowMultipleDiscounts>
+      <PromotionID>266356</PromotionID>
+      <PromotionDescription>סופגניה</PromotionDescription>
+      <PromotionStartDateTime>2026-12-01T06:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2026-12-12T14:59:00.000</PromotionEndDateTime>
+      <PromotionStartHour></PromotionStartHour>
+      <PromotionEndHour>14:59:00</PromotionEndHour>
+      <PromotionDays></PromotionDays>
+      <RedemptionLimit></RedemptionLimit>
+      <MinNoOfItemOffered>10</MinNoOfItemOffered>
+      <ClubID>0</ClubID>
+      <IsGiftItem>1</IsGiftItem>
+      <AdditionalIsCoupon>0</AdditionalIsCoupon>
+      <AdditionalRestrictions>הרשת רשאית להפסיק את המבצע בכל עת ללא הודעה מוקדמת</AdditionalRestrictions>
+      <Remarks>הרשת רשאית להפסיק את המבצע בכל עת ללא הודעה מוקדמת</Remarks>
+      <Groups><Group><GroupID>1</GroupID><MinPurchaseAmount></MinPurchaseAmount><DiscountType></DiscountType>
+        <PromotionItems><PromotionItem><ItemCode>7290000000401</ItemCode><ItemType>1</ItemType><RewardType>3</RewardType><MinQty>1</MinQty><MaxQty></MaxQty><DiscountRate>35.9</DiscountRate><DiscountedPrice>2.5</DiscountedPrice><DiscountedPricePerMida>2.5</DiscountedPricePerMida><bIsWeighted>0</bIsWeighted></PromotionItem></PromotionItems>
+      </Group></Groups>
+    </Promotion>
+    <Promotion>
+      <PromotionID>266356</PromotionID>
+      <PromotionDescription>סופגניה</PromotionDescription>
+      <PromotionStartDateTime>2026-12-01T06:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2026-12-12T14:59:00.000</PromotionEndDateTime>
+      <PromotionEndHour>14:59:00</PromotionEndHour>
+      <ClubID>0</ClubID>
+      <AdditionalIsCoupon>0</AdditionalIsCoupon>
+      <AdditionalRestrictions>הרשת רשאית להפסיק את המבצע בכל עת ללא הודעה מוקדמת</AdditionalRestrictions>
+      <Groups><Group><GroupID>1</GroupID>
+        <PromotionItems><PromotionItem><ItemCode>7290000000402</ItemCode><RewardType>3</RewardType><MinQty>1</MinQty><DiscountRate>35.9</DiscountRate><DiscountedPrice>2.5</DiscountedPrice><bIsWeighted>0</bIsWeighted></PromotionItem></PromotionItems>
+      </Group></Groups>
+    </Promotion>
+    <Promotion>
+      <PromotionID>266400</PromotionID>
+      <PromotionDescription>2ב15.90אורז פרסי 1 קג' מיה</PromotionDescription>
+      <PromotionStartDateTime>2026-12-01T00:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2026-12-20T23:59:00.000</PromotionEndDateTime>
+      <ClubID>2</ClubID>
+      <AdditionalIsCoupon>0</AdditionalIsCoupon>
+      <AdditionalRestrictions>הרשת רשאית להפסיק את המבצע בכל עת ללא הודעה מוקדמת</AdditionalRestrictions>
+      <Groups><Group><GroupID>1</GroupID>
+        <PromotionItems><PromotionItem><ItemCode>7290000000403</ItemCode><RewardType>1</RewardType><MinQty>2</MinQty><DiscountedPrice>15.9</DiscountedPrice><bIsWeighted>0</bIsWeighted></PromotionItem></PromotionItems>
+      </Group></Groups>
+    </Promotion>
+    <Promotion>
+      <PromotionID>266401</PromotionID>
+      <PromotionDescription>לחם טרי משעה 15:00</PromotionDescription>
+      <PromotionStartDateTime>2026-12-01T06:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2026-12-20T23:59:00.000</PromotionEndDateTime>
+      <PromotionStartHour>15:00:00</PromotionStartHour>
+      <ClubID>0</ClubID>
+      <AdditionalIsCoupon>0</AdditionalIsCoupon>
+      <Groups><Group><GroupID>1</GroupID>
+        <PromotionItems><PromotionItem><ItemCode>7290000000404</ItemCode><RewardType>3</RewardType><MinQty>1</MinQty><DiscountedPrice>5</DiscountedPrice><bIsWeighted>0</bIsWeighted></PromotionItem></PromotionItems>
+      </Group></Groups>
+    </Promotion>
+    <Promotion>
+      <PromotionID>266402</PromotionID>
+      <PromotionDescription>1+1האופה ניוקי סלק/דלעת 500 גר</PromotionDescription>
+      <PromotionStartDateTime>2026-12-01T00:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2026-12-20T23:59:00.000</PromotionEndDateTime>
+      <ClubID>0</ClubID>
+      <AdditionalIsCoupon>0</AdditionalIsCoupon>
+      <Groups><Group><GroupID>1</GroupID>
+        <PromotionItems><PromotionItem><ItemCode>7290000000405</ItemCode><RewardType>0</RewardType><MinQty>1</MinQty><DiscountedPrice>11.9</DiscountedPrice><bIsWeighted>0</bIsWeighted></PromotionItem></PromotionItems>
+      </Group></Groups>
+    </Promotion>
+  </Promotions>
+</Root>

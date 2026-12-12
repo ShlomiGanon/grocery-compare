@@ -27,6 +27,8 @@ export interface StoreSyncOptions {
   periodicIntervalMs: number;
   /** start the background address pass right after each sync (default true; tests drive it by hand) */
   autoAddressPass?: boolean;
+  /** false (STORE_SYNC_ENABLED=false): serve the stores already in the database and never ask the provider for its store list */
+  enabled?: boolean;
 }
 
 /** sync bookkeeping is per provider: the stores table is replaced wholesale when another provider is used, so its markers must not survive that */
@@ -291,6 +293,10 @@ export class StoreSync {
   async start() {
     this.count = await this.stores.count();
     this.ready = !!(await this.stores.getState(this.key('ready'))) && this.count > 0;
+    if (this.opts.enabled === false) {
+      this.opts.log?.info({ stores: this.count }, 'store sync is off (STORE_SYNC_ENABLED=false); serving the stores in the database');
+      return;
+    }
     const go = (): void => {
       this.run().catch((e) => {
         this.opts.log?.warn({ err: e instanceof Error ? e.message : String(e) }, 'store sync failed; retrying in 5 minutes');
