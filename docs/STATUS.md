@@ -2,7 +2,11 @@
 
 Last updated: 2026-12-08, after merging `docs/phase10-run2` (the 3-day run restarted; machine A dedicated to it); on
 `feature/11-layer1`: Layer 1 built through the compare path and the agreement-check command (C6 itself and `on` wait on the owner);
-on `feature/11-layer2`: Layer 2 groundwork (registry learning, search normalization, segments, snapshots).
+on `feature/11-layer2`: Layer 2 groundwork (registry learning, search normalization, segments, snapshots); on
+`feature/12-mobile-expo`: the branch rebased onto `main`, with the results map, swipe to delete and chain colours, then the map
+behind a map provider with OpenStreetMap as the default and Google Maps when keyed (D-49); the owner's checks of the website and
+the mobile app completed (passed), with follow-ups in [WEB_IMPROVEMENTS.md](WEB_IMPROVEMENTS.md) and
+[MOBILE_IMPROVEMENTS.md](MOBILE_IMPROVEMENTS.md).
 
 This file is the hand-over point between machines and sessions. Agents: start at [../AGENTS.md](../AGENTS.md). Every merge into `main` updates it in the same branch (the
 hygiene check warns when a branch does not touch it). Decisions and their reasons: [DECISIONS.md](DECISIONS.md). The full plan:
@@ -26,7 +30,7 @@ hygiene check warns when a branch does not touch it). Decisions and their reason
 | `feature/11-layer1` | `0af6847`, with `main` and `feature/10-transparency-promos` merged in (D-40) | this STATUS commit | Phase 11 Layer 1: full Drizzle mirror, baseline and price-file migration, one runner with a backup first; Price kind and capabilities in the adapters; `parsePrices`; the repository (full apply in one transaction, deltas, hash skip, gap rule, cleanup); the daily and hourly passes with F1–F3, S1, C1–C5 and hysteresis; `PRICE_FILES_MODE=off|shadow` (D-41); the compare path (§7: per-store source, `priceSource` / `pricesPublishedAt`, the store-page line, `prices` in `/v1/health` and `priceFiles` in `/v1/status`, D-42), wired only for `on`; `pnpm prices:agreement` (D-43) | verified 2026-12-08 on a development machine (not A): typecheck, 627 API tests (golden compare test included), `prices:agreement --dry-run` on a throw-away database, local CI lint / typecheck / test, hygiene; not run against the real portals or PriceIL | the §9 measurements need a shadow run on real data; C6 and `on` are the owner's; merge only after v1.1.0 |
 | `feature/11-layer2` | `feature/11-layer1` | the Layer 2 docs commit | Phase 11 Layer 2 groundwork: normalized names in search (with each chain's name), registry learning from `chain_items` after each pass, `file_store_map` in the database, per-store segments, area snapshots with coverage bitsets, the section 5 events, area search ranking, the eval-basket check, `prices:eval-overlap`, the memory measurement (D-44) | verified 2026-12-08 on a development machine (not A): typecheck, 695 API tests, the memory measurement (33.2 MB for 300 stores), local CI lint / typecheck / test, hygiene | segment promotions and wiring the events wait for Layer 3; `prices:eval-overlap` needs a shadow run; merge after Layer 1, after v1.1.0 |
 | `feature/11-layer3` | `feature/11-layer2` | the Layer 3 D-48 docs commit | Phase 11 Layer 3, three stages behind `FAST_ENGINE` (default `off`). Stage A: the fast path from local data only, kept pack sizes, the classic fallback, `meta.engine`, the 300-case golden corpus (D-45). Stage B: area snapshots, `FAST_ENGINE_STORES`, the states-only search bound, the streamed first store, preparation and warm-up, `engine:measure`, the CI speed guard (D-46). Stage C: `FAST_ENGINE=shadow` with `FAST_ENGINE_SHADOW_RATE`, `FAST_ENGINE_CHAINS`, `prices:pin`, `snapshots` in `/v1/health` and `fastEngine` in `/v1/status` (D-47). After stage C: promotions in the snapshot with one fixed order on both paths, the partial first store, R2 met (D-48). Findings and test environment: [PHASE11_LAYER3_FINDINGS.md](PHASE11_LAYER3_FINDINGS.md) | verified 2026-12-08 on a development machine (not A, no network used): local CI lint / typecheck / test (737 API tests passed, 10 skipped), the golden corpus, hygiene; `engine:measure` three runs: R1 met warm (p95 44 ms), cold p95 101–102 ms (just over), R2 met (first store p95 22–25 ms) | owner-approved rollout (D-48): after the merge and deploy, `shadow` on the real API for 7 days with zero differences, then `on`; accept or not the cold p95 (101–102 ms). Merge after Layer 2, after v1.1.0 |
-| `feature/12-mobile-expo` | `main` after the Layer 3 merge | `5f1cb66` | Phase 12: `@grocery/client`; `@grocery/mobile` on Expo SDK 58 with the screens (D-34, D-35, D-36 on the branch) | verified on machine B 2026-12-07: typecheck, 34 mobile tests, Metro bundles for iOS and Android, full local CI green; **not** run on a phone yet | machine B: rebase onto `main` (STATUS and DECISIONS conflict: keep both sides), then the items under "Not here yet" in `apps/mobile/README.md`; the phone run waits on the owner |
+| `feature/12-mobile-expo` | `main` at the `docs/phase10-run2` merge (rebased 2026-12-08) | this STATUS commit | Phase 12: `@grocery/client`; `@grocery/mobile` on Expo SDK 58 with the screens, the results map, swipe to delete and chain colours (D-34, D-35, D-36), the map behind a `MapProvider` with OpenStreetMap as the default and Google Maps when keyed (D-49) | verified 2026-12-08 on machine B (not A): mobile typecheck (now including `app.config.ts`), 69 mobile tests (45 + 24 for the map layer), Metro bundles for iOS and Android, `expo config` with and without a test key (the key absent from the public and prebuild config), local CI lint / typecheck / test green (client 16, mobile 69, API 465 + 9 skipped), hygiene ok; **not** run on a phone yet, `expo prebuild` with a real key not run | UI tests (Maestro or Detox) need a phone or an emulator; the phone run waits on the owner; no merge before v1.1.0 |
 
 Worktrees are per machine and not in git: recreate them on the new machine with `git worktree add ../gc-<name> <branch>` as needed.
 Every branch and tag is on GitHub (`origin` = `https://github.com/ShlomiGanon/grocery-compare`, private, default branch
@@ -68,9 +72,11 @@ cherry-pick the spike doc, delete `spike/11-transparency-prices`.
 
 ## Queue (in order)
 
-1. Machine B: Phase 12 on `feature/12-mobile-expo` — the screens are built (2026-12-07, `apps/mobile/README.md` on the branch).
-   Next: what is listed under "Not here yet" there (swipe to delete, the results map, UI tests); the phone run waits on the owner;
-   no tag until v1.3.0's criteria are met ([MOBILE_PLAN.md](MOBILE_PLAN.md)).
+1. Machine B: Phase 12 on `feature/12-mobile-expo` — the screens are built (2026-12-07); the results map, swipe to delete and
+   chain colours added (2026-12-08, `apps/mobile/README.md` on the branch); the map moved behind an abstract `MapProvider` with
+   OpenStreetMap (default, no key) and Google Maps (when keyed) providers (2026-12-08, D-49, the "Map providers" section of the
+   mobile README). Left: UI tests (Maestro or Detox, need a phone or an
+   emulator); the phone run waits on the owner; no tag until v1.3.0's criteria are met ([MOBILE_PLAN.md](MOBILE_PLAN.md)).
 2. Machine B: Phase 11 groundwork on branches, with tests, nothing merged into `main` before v1.1.0: Layer 1 on
    `feature/11-layer1` — the adapters, ingestion, fitness, shadow mode, the compare path (§7) and the agreement-check command are
    built (2026-12-08), with no chain switched; Layer 2 groundwork on `feature/11-layer2` (2026-12-08); Layer 3 stages A, B and C
@@ -80,12 +86,25 @@ cherry-pick the spike doc, delete `spike/11-transparency-prices`.
 3. Machine A: Phase 10 run 2, days 2–3 (2026-12-09, 2026-12-10) and the finish (above).
 4. After v1.1.0: merge Phase 11 Layer 1 → 2 → 3 in order, each stopping before `PRICE_FILES_MODE=on` and the agreement check (C6).
 
+## Owner checks
+
+| Check | Date | State | Follow-ups |
+|---|---|---|---|
+| Website (`apps/web`) | 2026-12-08 | **completed** (passed) | [WEB_IMPROVEMENTS.md](WEB_IMPROVEMENTS.md) |
+| Mobile app (`apps/mobile`) | 2026-12-08 | **completed** (passed) | [MOBILE_IMPROVEMENTS.md](MOBILE_IMPROVEMENTS.md) |
+
+Fixes and improvements are logged in those two files only as the owner names them.
+
 ## Waiting on the owner
 
 - Machine A awake and on power on 2026-12-09 and 2026-12-10, and a message to the agent there after 06:30 Israel time each day
   (the day checks run on the owner's first message).
 - Phase 12: a run of the app on the owner's iPhone and Android phone in Expo Go (RTL, VoiceOver / TalkBack, 200 % text, the
-  location prompt).
+  location prompt, swipe to delete (a line swiped left to right in RTL), the map's OpenStreetMap tiles, pins and notice).
+- Phase 12, when wanted (not blocking: OpenStreetMap is the default): Google Maps keys for Android and iOS from the owner's Google
+  Cloud account, restricted to the app ids, set as `GOOGLE_MAPS_ANDROID_API_KEY` / `GOOGLE_MAPS_IOS_API_KEY` with
+  `MAP_PROVIDER=google` at build time (never committed); and, before a store release, a tile provider for `MAP_OSM_TILE_URL`
+  if OpenStreetMap stays the map (tile.openstreetmap.org is for light use only) (D-49).
 - The agreement check C6 (`pnpm prices:agreement`, about 5 PriceIL requests per chain) and any chain switch to `PRICE_FILES_MODE=on`.
 - Phase 11 Layer 3 (D-48; the four stage C questions were answered on 2026-12-08):
   - after the merge and deploy: `FAST_ENGINE=shadow` on the real API for 7 days with zero differences, then `on` (approved);

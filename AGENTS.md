@@ -32,7 +32,9 @@ tracked. One-time agent setup on a new machine: [docs/AGENT_SETUP.md](docs/AGENT
   ([docs/CONTRIBUTING.md](docs/CONTRIBUTING.md#sensitive-data)). The pre-commit hook and the CI `secrets` job enforce it; if a secret
   slips into a commit, do not push, tell the owner.
 - Data only from PriceIL's API and the chains' official transparency portals; nothing scraped from the chains' websites.
-- For any UI work, load the Apple design skill (`apple-design`) and follow [docs/DESIGN_BRIEF.md](docs/DESIGN_BRIEF.md).
+- For any UI work, load an Apple HIG design skill and follow [docs/DESIGN_BRIEF.md](docs/DESIGN_BRIEF.md): either `apple-design`
+  (marketplace `tzzs/apple-design-skill`) or the directory plugin "Mobile App Design (iOS)" (UXKIN; skills `ios-screens`,
+  `ios-flows`, `ios-review`). If neither loads, no UI work (D-35).
 
 ## Autonomy mode (owner, 2026-12-06)
 

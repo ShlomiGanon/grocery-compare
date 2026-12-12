@@ -181,6 +181,37 @@ source. The plan ([WORK_PLAN.md](WORK_PLAN.md)) holds the full text of each phas
   per-user route) are still tried through winget for such an account and skipped for a standard user.
 - **Reversible:** yes; one condition in `:PLAN_ROUTES`. **Source:** owner instruction; [SETUP.md](SETUP.md#restricted-networks-and-non-admin-accounts).
 
+### D-34 · 2026-12-06 · Phase 12 starts with the non-UI foundation (default)
+- **Decision (agent, autonomy mode):** `apps/mobile` becomes `@grocery/mobile` on Expo SDK 58 with only the platform layer: secure
+  token storage, the saved state (last result and basket) in AsyncStorage in the web's format and keys, the API address from
+  `EXPO_PUBLIC_API_URL`, and `createMobileServices()` over `@grocery/client`; 9 tests with in-memory fakes. No screens, no app entry
+  and no `expo-location` yet: AGENTS.md requires the `apple-design` skill for UI work, and it is not installed on machine B. The app
+  name in `app.json` is the neutral "Grocery Compare" until the owner names it; no bundle identifiers (they need the owner's accounts).
+- **Reversible:** yes; the package is self-contained. **Source:** STATUS queue item 1, MOBILE_PLAN decisions, `apps/mobile/README.md`.
+
+### D-35 · 2026-12-07 · A second accepted Apple design skill for UI work (owner)
+- **Decision (owner):** besides `apple-design` (marketplace `tzzs/apple-design-skill`), the Anthropic directory plugin "Mobile App
+  Design (iOS)" (UXKIN; skills `ios-screens`, `ios-flows`, `ios-review`) satisfies AGENTS.md's rule for UI work. Reason: the Claude
+  desktop app has no `/plugin` dialog for `tzzs/apple-design-skill`, and `apple-design` is not in the plugin directory. Its optional
+  UXKIN MCP server is not used. With neither skill loaded, still no UI work.
+- **Update, same day:** `apple-design` was then installed on machine B from a terminal (`claude plugin marketplace add
+  tzzs/apple-design-skill`, `claude plugin install apple-design@tzzs --scope user`; [AGENT_SETUP.md](AGENT_SETUP.md)) and loads,
+  so the Phase 12 screens use it. "Mobile App Design (iOS)" stays an accepted fallback.
+- **Reversible:** yes; one rule in AGENTS.md. **Source:** owner, in the Phase 12 screens session.
+
+### D-36 · 2026-12-07 · The Expo app's navigation: expo-router with native tabs (default)
+- **Decision (agent, autonomy mode):** the app entry is `expo-router` (`main: expo-router/entry`, routes in `apps/mobile/src/app`), the
+  navigator Expo SDK 58 ships with. The three tabs (השוואה / סל / חשבון) use its `NativeTabs`: the system tab bar on iPhone (the
+  current Liquid Glass control layer) and the platform bottom navigation on Android, with SF Symbols / Material Symbols. Each tab is
+  a native stack with a large title; the store breakdown is pushed in the השוואה stack; location and clubs are `formSheet` routes of
+  the root stack (detents 60 % / full, grabber, a "סיום" button), so any tab can open them. Packages at the versions in Expo's
+  `bundledNativeModules.json`: `expo-router`, `expo-location`, `expo-localization` (its config plugin forces RTL in builds),
+  `expo-symbols`, `expo-status-bar`, `expo-linking`, `expo-constants`, `react-native-screens`, `react-native-safe-area-context`.
+  Chosen over React Navigation set up by hand because it is Expo's default and gives the native tab bar without extra code; the
+  number D-35 that the task named for it went to the design-skill decision.
+- **Reversible:** yes; the routes are thin, the screens and logic do not depend on the router beyond `router.push` and `Stack`.
+  **Source:** MOBILE_PLAN section 3 (Screens), the HIG tab-bar, navigation-bar and sheet pages through the `apple-design` skill.
+
 ### D-37 · 2026-12-08 · Machine A runs only the Phase 10 3-day run; development on machine B (owner)
 - **Context:** with the :4010 API running, machine A (6 GB) had about 500 MB free: too little for the test suite (about 2 GB free)
   or a typecheck (about 1.5 GB) without risking the run.
@@ -428,3 +459,35 @@ source. The plan ([WORK_PLAN.md](WORK_PLAN.md)) holds the full text of each phas
   p95 43.6–44.3 ms (R1 met); fast cold p95 100.6–102.3 ms (**R1 cold just over**: the cold read now includes promotions);
   snapshot 5.9 MB for 300 stores.
 - **Reversible:** yes (`FAST_ENGINE=off`). The classic query's `ORDER BY` stays: it only fixes an order that was unspecified.
+
+### D-49 · 2026-12-08 · The app's map behind a map provider; OpenStreetMap the default, Google Maps when keyed (owner)
+- **Context:** the phone app's results map used `react-native-maps` directly: Apple Maps on iOS, Google Maps on Android, so an
+  Android development or store build needed a Google Maps key the owner does not have yet. The owner asked for the map to sit
+  behind an abstract provider with Google Maps and OpenStreetMap implementations, OpenStreetMap active by default so it works
+  without a key, Google Maps kept selectable. (Numbered D-49 because D-39 to D-48 are taken on the Phase 11 layer branches.)
+- **Decision:** `apps/mobile/src/maps/`: an abstract `MapProvider` class (initialization through `availability(env)`; rendering,
+  markers and camera through its `Surface` component, a controlled `region` plus `markers` drawn by the caller's `renderMarker`;
+  the shared `regionAround()` camera fit; lifecycle through `dispose()` and unmount). `OpenStreetMapProvider` draws the
+  tile.openstreetmap.org tiles as React Native images with Web Mercator maths of our own, so it needs no SDK and no key and works in
+  Expo Go; it shows "© OpenStreetMap contributors" and sends a User-Agent naming the app (the tile policy). `GoogleMapsProvider`
+  uses `react-native-maps` with `PROVIDER_GOOGLE` and is available only with a key for the platform in the build (never in Expo
+  Go, where a development build cannot be told apart). `MAP_PROVIDER` (default `osm`) chooses; an unknown value or an unavailable
+  Google Maps falls back to OpenStreetMap with the reason logged once. The keys (`GOOGLE_MAPS_ANDROID_API_KEY`,
+  `GOOGLE_MAPS_IOS_API_KEY`) come from the environment at build time and are passed to `react-native-maps`' config plugin by
+  `app.config.ts` itself, not through the public `plugins` list, so they reach only the native project (checked: 0 occurrences of
+  a test key in `expo config --type public` and `--type prebuild`). Scope is the phone app: the web's map
+  (`apps/web/src/components/ResultsMap.tsx`) already draws OpenStreetMap tiles with Leaflet and needs no key.
+- **Consequences:** iOS no longer draws Apple Maps (not one of the providers; it could be a third). tile.openstreetmap.org suits
+  development and light use only: before a store release with many users, `MAP_OSM_TILE_URL` should point at a tile provider of the
+  owner's choosing, or the app switches to Google Maps. A Google Maps key in a mobile app can be read out of the binary; it must be
+  restricted in Google Cloud to the app id. The two surfaces are not yet seen on a phone (the owner's phone run).
+- **Checks (2026-12-08, machine B):** 24 new tests in `apps/mobile/src/maps/` (10 provider and settings, 5 tile maths, 4
+  `app.config.ts`, 5 integration from the build settings to where each marker falls on the tiles, including a check that only
+  `google-surface.tsx` imports `react-native-maps`); mobile 69 tests, typecheck, Metro bundles for iOS and Android, `expo config`
+  with a test key, local CI lint / typecheck / test and hygiene all passed. Found on the way: listing the plugin in `plugins` put
+  the key into the public config embedded in the app, hence the direct call; `extra.maps.osmTileUrl: null` came out of `expo config`
+  as `{}`, so an unset value is now left out. Not run: the surfaces on a phone, `expo prebuild` or an EAS build with a real key
+  (no key yet), and the web (unchanged).
+- **Reversible:** yes; one setting (`MAP_PROVIDER`), and the screen does not depend on either provider.
+  **Source:** owner instruction (2026-12-08); `react-native-maps` 1.29.11's config plugin; Expo's public-config filter in
+  `@expo/config` 58 (removes `mods`, `_internal`, `ios.config`, `android.config`).
