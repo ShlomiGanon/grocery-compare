@@ -54,6 +54,9 @@ describe('demo data source on a database with real price-source data (DEMO_ALLOW
         .run(firstStore(h).id),
     );
     await expect(bootstrapData(priced, new MockPriceProvider(), quiet)).rejects.toThrow(/1 cached real prices/);
+    // Phase 11: prices from the chains' files are real data too
+    const filed = await demoDb((h) => h.raw.prepare("INSERT INTO store_prices (store_id, barcode, price, source_file_id) VALUES (?, '7290000000001', 5.9, 1)").run(firstStore(h).id));
+    await expect(bootstrapData(filed, new MockPriceProvider(), quiet)).rejects.toThrow(/1 prices from the chains' files/);
   });
 
   it('with DEMO_ALLOW_REAL_DB the real data is replaced and the database is a plain demo database afterwards', async () => {

@@ -14,10 +14,12 @@
     "test:integration": "vitest run src/integration-services",
     "db:setup": "tsx scripts/setup-db.ts",
     "db:backup": "tsx scripts/backup-db.ts",
+    "db:generate": "drizzle-kit generate",
     "store-override": "tsx scripts/store-override.ts",
     "audit:positions": "tsx scripts/audit-positions.ts",
     "transparency:stores": "tsx scripts/transparency-stores.ts",
-    "transparency:impact": "tsx scripts/transparency-impact.ts"
+    "transparency:impact": "tsx scripts/transparency-impact.ts",
+    "prices:agreement": "tsx scripts/prices-agreement.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",
@@ -26,6 +28,7 @@
     "@fastify/swagger": "^9.4.0",
     "@fastify/swagger-ui": "^5.2.0",
     "better-sqlite3": "^12.2.0",
+    "drizzle-orm": "^0.45.4",
     "fastify": "^5.2.0",
     "fastify-type-provider-zod": "^4.0.2",
     "ioredis": "^5.4.1",
@@ -36,6 +39,7 @@
     "@grocery/shared": "workspace:*",
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^22.10.0",
+    "drizzle-kit": "^0.31.11",
     "pino-pretty": "^13.2.0",
     "tsup": "^8.3.5",
     "tsx": "^4.19.2",

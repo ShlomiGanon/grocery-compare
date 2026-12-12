@@ -1,0 +1,141 @@
+<Root>
+  <ChainID>7290055700007</ChainID>
+  <SubChainID>001</SubChainID>
+  <StoreID>752</StoreID>
+  <BikoretNo>5</BikoretNo>
+  <Items>
+    <Item>
+      <PriceUpdateTime>2026-10-13T06:29:06.000</PriceUpdateTime>
+      <ItemCode>7290010002344</ItemCode>
+      <LastSaleDateTime>2026-12-03T16:52:35.000</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>מימון תיבול לדג 100</ItemName>
+      <ManufactureName>א.ל ייצור ושיווק תבל</ManufactureName>
+      <ManufactureCountry>ישראל</ManufactureCountry>
+      <ManufactureItemDescription>מימון תיבול לדג 100</ManufactureItemDescription>
+      <UnitQty>גרם</UnitQty>
+      <Quantity>100.00</Quantity>
+      <UnitOfMeasure>100 גרם</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>לא ידוע</QtyInPackage>
+      <ItemPrice>13.90</ItemPrice>
+      <UnitOfMeasurePrice>13.90</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus/>
+    </Item>
+    <Item>
+      <PriceUpdateTime>2026-10-13T06:29:06.000</PriceUpdateTime>
+      <ItemCode>7290010002351</ItemCode>
+      <LastSaleDateTime>2026-12-04T10:27:07.000</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>מימון זעתר ושומשום 1</ItemName>
+      <ManufactureName>א.ל ייצור ושיווק תבל</ManufactureName>
+      <ManufactureCountry>ישראל</ManufactureCountry>
+      <ManufactureItemDescription>מימון זעתר ושומשום 1</ManufactureItemDescription>
+      <UnitQty>גרם</UnitQty>
+      <Quantity>100.00</Quantity>
+      <UnitOfMeasure>100 גרם</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>לא ידוע</QtyInPackage>
+      <ItemPrice>13.90</ItemPrice>
+      <UnitOfMeasurePrice>13.90</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus/>
+    </Item>
+    <Item>
+      <PriceUpdateTime>2026-10-13T06:29:06.000</PriceUpdateTime>
+      <ItemCode>7290010002368</ItemCode>
+      <LastSaleDateTime>2026-11-27T10:40:11.000</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>מימון תערובת חווג` ל</ItemName>
+      <ManufactureName>א.ל ייצור ושיווק תבל</ManufactureName>
+      <ManufactureCountry>ישראל</ManufactureCountry>
+      <ManufactureItemDescription>מימון תערובת חווג` ל</ManufactureItemDescription>
+      <UnitQty>גרם</UnitQty>
+      <Quantity>100.00</Quantity>
+      <UnitOfMeasure>100 גרם</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>לא ידוע</QtyInPackage>
+      <ItemPrice>13.90</ItemPrice>
+      <UnitOfMeasurePrice>13.90</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus/>
+    </Item>
+    <Item>
+      <PriceUpdateTime>2026-05-17T12:11:35.000</PriceUpdateTime>
+      <ItemCode>7290000107118</ItemCode>
+      <LastSaleDateTime>2026-11-19T12:54:30.000</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>בולגרית קשה 16% צורי</ItemName>
+      <ManufactureName>טרה</ManufactureName>
+      <ManufactureCountry>ישראל</ManufactureCountry>
+      <ManufactureItemDescription>בולגרית קשה 16% צורי</ManufactureItemDescription>
+      <UnitQty>קילוגרם</UnitQty>
+      <Quantity>1.00</Quantity>
+      <UnitOfMeasure>קילוגרם </UnitOfMeasure>
+      <bIsWeighted>1</bIsWeighted>
+      <QtyInPackage>לא ידוע</QtyInPackage>
+      <ItemPrice>73.00</ItemPrice>
+      <UnitOfMeasurePrice>73.00</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus/>
+    </Item>
+    <Item>
+      <PriceUpdateTime>2025-12-17T15:04:26.000</PriceUpdateTime>
+      <ItemCode>7290000001616</ItemCode>
+      <LastSaleDateTime>2026-12-04T14:58:23.000</LastSaleDateTime>
+      <ItemType>0</ItemType>
+      <ItemName>כוסברה כשר</ItemName>
+      <ManufactureName>כללי</ManufactureName>
+      <ManufactureCountry>לא ידוע</ManufactureCountry>
+      <ManufactureItemDescription>כוסברה כשר</ManufactureItemDescription>
+      <UnitQty>גרם</UnitQty>
+      <Quantity>60.00</Quantity>
+      <UnitOfMeasure>100 גרם</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>לא ידוע</QtyInPackage>
+      <ItemPrice>8.90</ItemPrice>
+      <UnitOfMeasurePrice>14.83</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus/>
+    </Item>
+    <Item>
+      <PriceUpdateTime>2025-10-19T15:21:15.000</PriceUpdateTime>
+      <ItemCode>7290000175777</ItemCode>
+      <LastSaleDateTime>2026-11-29T15:26:42.000</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>גבינת איבריקו 31% וי</ItemName>
+      <ManufactureName>,</ManufactureName>
+      <ManufactureCountry>ספרד</ManufactureCountry>
+      <ManufactureItemDescription>גבינת איבריקו 31% וי</ManufactureItemDescription>
+      <UnitQty>ליטר</UnitQty>
+      <Quantity>1.00</Quantity>
+      <UnitOfMeasure>ליטר</UnitOfMeasure>
+      <bIsWeighted>1</bIsWeighted>
+      <QtyInPackage>לא ידוע</QtyInPackage>
+      <ItemPrice>117.00</ItemPrice>
+      <UnitOfMeasurePrice>117.00</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus/>
+    </Item>
+    <Item>
+      <PriceUpdateTime>2024-08-01T15:11:22.000</PriceUpdateTime>
+      <ItemCode>7290000007665</ItemCode>
+      <LastSaleDateTime>2026-12-03T09:16:54.000</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>שלישיית תירס   יכין</ItemName>
+      <ManufactureName>,</ManufactureName>
+      <ManufactureCountry>לא ידוע</ManufactureCountry>
+      <ManufactureItemDescription>שלישיית תירס   יכין</ManufactureItemDescription>
+      <UnitQty>יחידות</UnitQty>
+      <Quantity>0.00</Quantity>
+      <UnitOfMeasure>יחידות</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>לא ידוע</QtyInPackage>
+      <ItemPrice>0.01</ItemPrice>
+      <UnitOfMeasurePrice>0.00</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus/>
+    </Item>
+  </Items>
+</Root>

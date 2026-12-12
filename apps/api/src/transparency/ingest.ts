@@ -108,6 +108,31 @@ export class TransparencyIngest {
 
   /** per enabled chain: file store id → the DB store ids it feeds, for the stores of the compared areas */
   async targets(): Promise<Map<string, Map<string, string[]>>> {
+    const dbIds = await this.areaStoreIds();
+    const out = new Map<string, Map<string, string[]>>();
+    for (const chainId of this.chainIds) {
+      const m = new Map<string, string[]>();
+      for (const [fid, ids] of Object.entries(this.d.mapping.chains[chainId]?.stores ?? {})) if (ids.some((id) => dbIds.has(id))) m.set(fid, ids);
+      out.set(chainId, m);
+    }
+    return out;
+  }
+
+  /** per enabled chain: its DB stores in the compared areas, and how many of them are mapped to a file store (fitness check C2) */
+  async coverage(): Promise<Map<string, { inAreas: number; mapped: number }>> {
+    const dbIds = await this.areaStoreIds();
+    const chainOf = new Map((await this.d.stores.allStores()).map((s) => [s.id, s.chainId]));
+    const out = new Map<string, { inAreas: number; mapped: number }>();
+    for (const chainId of this.chainIds) {
+      const mapped = new Set(Object.values(this.d.mapping.chains[chainId]?.stores ?? {}).flat());
+      const mine = [...dbIds].filter((id) => chainOf.get(id) === chainId);
+      out.set(chainId, { inAreas: mine.length, mapped: mine.filter((id) => mapped.has(id)).length });
+    }
+    return out;
+  }
+
+  /** the DB stores of the enabled chains inside the compared areas (the compare log and the popular baskets' areas) */
+  private async areaStoreIds(): Promise<Set<string>> {
     const { config } = this.d;
     const since = new Date(this.now().getTime() - config.REFRESH_LOG_DAYS * DAY);
     const areas = new Map<string, { lat: number; lng: number; radiusKm: number }>();
@@ -120,13 +145,7 @@ export class TransparencyIngest {
       const near = await this.d.stores.near(a.lat, a.lng, a.radiusKm, 1000, { cityLevelMinKm: config.CITY_LEVEL_MIN_DISTANCE_KM });
       for (const s of areaStores(near, config.REFRESH_STORES_PER_AREA)) if (wanted.has(s.chainId)) dbIds.add(s.id);
     }
-    const out = new Map<string, Map<string, string[]>>();
-    for (const chainId of wanted) {
-      const m = new Map<string, string[]>();
-      for (const [fid, ids] of Object.entries(this.d.mapping.chains[chainId]?.stores ?? {})) if (ids.some((id) => dbIds.has(id))) m.set(fid, ids);
-      out.set(chainId, m);
-    }
-    return out;
+    return dbIds;
   }
 
   /** one run over every enabled chain (a run already in progress is joined, not repeated) */

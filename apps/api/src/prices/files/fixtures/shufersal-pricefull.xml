@@ -1,0 +1,122 @@
+<Root>
+  <ChainID>7290027600007</ChainID>
+  <SubChainID>007</SubChainID>
+  <StoreID>263</StoreID>
+  <BikoretNo>7</BikoretNo>
+  <Items>
+    <Item>
+      <PriceUpdateTime>2026-06-29T13:56:00</PriceUpdateTime>
+      <ItemCode>1230000292009</ItemCode>
+      <LastSaleDateTime>2026-11-13T14:39:49</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>מארז אוכמניות 125 גרם</ItemName>
+      <ManufactureName>NORTH BAY</ManufactureName>
+      <ManufactureCountry>PE</ManufactureCountry>
+      <ManufactureItemDescription>מארז אוכמניות 125 גרם</ManufactureItemDescription>
+      <UnitQty>גרם</UnitQty>
+      <Quantity>125.00</Quantity>
+      <UnitOfMeasure>100 גרם</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>1</QtyInPackage>
+      <ItemPrice>19.90</ItemPrice>
+      <UnitOfMeasurePrice>15.92</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2026-11-23T19:11:00</PriceUpdateTime>
+      <ItemCode>1230000292023</ItemCode>
+      <LastSaleDateTime>2026-12-02T18:55:47</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>מארז אוכמניות  125 גרם</ItemName>
+      <ManufactureName>אגרקסקו בליברי</ManufactureName>
+      <ManufactureCountry>CL</ManufactureCountry>
+      <ManufactureItemDescription>מארז אוכמניות  125 גרם</ManufactureItemDescription>
+      <UnitQty>יחידות</UnitQty>
+      <Quantity>1.00</Quantity>
+      <UnitOfMeasure>יחידות</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>1</QtyInPackage>
+      <ItemPrice>19.90</ItemPrice>
+      <UnitOfMeasurePrice>19.90</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2026-11-02T18:21:00</PriceUpdateTime>
+      <ItemCode>30107014</ItemCode>
+      <LastSaleDateTime>2026-12-01T08:21:14</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>נייר גלגול גדול+פילטר יח</ItemName>
+      <ManufactureName />
+      <ManufactureCountry>IL</ManufactureCountry>
+      <ManufactureItemDescription>נייר גלגול גדול+פילטר יח</ManufactureItemDescription>
+      <UnitQty>יחידות</UnitQty>
+      <Quantity>1.00</Quantity>
+      <UnitOfMeasure>יחידות</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>0</QtyInPackage>
+      <ItemPrice>8.00</ItemPrice>
+      <UnitOfMeasurePrice>8.00</UnitOfMeasurePrice>
+      <AllowDiscount>0</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2025-12-30T09:05:00</PriceUpdateTime>
+      <ItemCode>3014260262693</ItemCode>
+      <LastSaleDateTime>2026-11-18T16:48:10</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>מכשיר גילוח ונוס2+סכינים</ItemName>
+      <ManufactureName>פרוקטר &amp; גמבל</ManufactureName>
+      <ManufactureCountry>PL</ManufactureCountry>
+      <ManufactureItemDescription>מכשיר גילוח ונוס+2סכינים</ManufactureItemDescription>
+      <UnitQty>יחידות</UnitQty>
+      <Quantity>1.00</Quantity>
+      <UnitOfMeasure>יחידות</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>0</QtyInPackage>
+      <ItemPrice>39.90</ItemPrice>
+      <UnitOfMeasurePrice>39.90</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2026-11-08T08:10:00</PriceUpdateTime>
+      <ItemCode>7290000000022</ItemCode>
+      <LastSaleDateTime>2026-12-04T15:03:21</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>עגבניה</ItemName>
+      <ManufactureName>קטיף.</ManufactureName>
+      <ManufactureCountry>IL</ManufactureCountry>
+      <ManufactureItemDescription>עגבניה</ManufactureItemDescription>
+      <UnitQty>קילוגרם</UnitQty>
+      <Quantity>1.00</Quantity>
+      <UnitOfMeasure>1קילוגרם</UnitOfMeasure>
+      <bIsWeighted>1</bIsWeighted>
+      <QtyInPackage>0</QtyInPackage>
+      <ItemPrice>10.90</ItemPrice>
+      <UnitOfMeasurePrice>10.90</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2024-12-18T00:51:00</PriceUpdateTime>
+      <ItemCode>7290003444009</ItemCode>
+      <LastSaleDateTime>2026-11-30T13:57:30</LastSaleDateTime>
+      <ItemType>0</ItemType>
+      <ItemName>חט.שוקו.חלב+חמאת בוטנ42ג</ItemName>
+      <ManufactureName>הרשי שוקולד</ManufactureName>
+      <ManufactureCountry>US</ManufactureCountry>
+      <ManufactureItemDescription>חט.שוקו.חלב+חמאת בוטנ42ג</ManufactureItemDescription>
+      <UnitQty>גרם</UnitQty>
+      <Quantity>42.00</Quantity>
+      <UnitOfMeasure>100 גרם</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>0</QtyInPackage>
+      <ItemPrice>7.90</ItemPrice>
+      <UnitOfMeasurePrice>18.81</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus />
+    </Item>
+  </Items>
+</Root>

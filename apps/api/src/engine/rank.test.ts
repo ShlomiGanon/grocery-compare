@@ -29,6 +29,8 @@ function opt(id: string, total: number, km: number, score: number, missing: stri
     relative: { totalDiff: 0, sameItemsOnly: false, distanceDiffKm: null },
     comparisonLine: '',
     promoData: { state: 'none' as const, publishedAt: null },
+    priceSource: null,
+    pricesPublishedAt: null,
   };
 }
 

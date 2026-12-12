@@ -41,6 +41,8 @@ export interface EvaluateInput {
   promo?: { minPurchaseBasis?: MinPurchaseBasis; maxStates?: number; maxMillis?: number };
   /** the store's promotion data (default: none) */
   promoData?: CompareOption['promoData'];
+  /** where the store's regular prices came from (basket sources; default: none, as for demo data) */
+  storePriceSource?: { source: 'files' | 'priceil'; publishedAt: string | null };
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -156,5 +158,7 @@ export function evaluateStore(input: EvaluateInput): EvaluatedOption {
     relative: { totalDiff: 0, sameItemsOnly: false, distanceDiffKm: null },
     comparisonLine: '',
     promoData: input.promoData ?? { state: 'none', publishedAt: null },
+    priceSource: input.storePriceSource?.source ?? null,
+    pricesPublishedAt: input.storePriceSource?.publishedAt ?? null,
   };
 }

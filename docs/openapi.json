@@ -408,6 +408,155 @@
                       "additionalProperties": false,
                       "nullable": true,
                       "description": "promotions from the chains' transparency files (null: demo data, or TRANSPARENCY_ENABLED=false)"
+                    },
+                    "prices": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "shadow",
+                            "on"
+                          ],
+                          "description": "PRICE_FILES_MODE: shadow = ingested and checked, the comparison stays on PriceIL"
+                        },
+                        "chains": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chain": {
+                                "type": "string"
+                              },
+                              "chainId": {
+                                "type": "string"
+                              },
+                              "servedFrom": {
+                                "type": "string",
+                                "enum": [
+                                  "files",
+                                  "priceil"
+                                ],
+                                "description": "the source the checks give the chain (in shadow mode: the source it would have)"
+                              },
+                              "since": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "when the chain last changed source (null: never checked)"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "why PriceIL: the failing check ids, 'agreement-pending' until C6 has passed, or the hysteresis wait"
+                              },
+                              "pinned": {
+                                "type": "boolean",
+                                "description": "the owner fixed the source; the checks do not move it"
+                              },
+                              "failingChecks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "failing chain-level checks of the newest pass (C5 is a warning only)"
+                              },
+                              "agreement": {
+                                "type": "object",
+                                "properties": {
+                                  "checkedAt": {
+                                    "type": "string"
+                                  },
+                                  "passed": {
+                                    "type": "boolean"
+                                  },
+                                  "medianDiff": {
+                                    "type": "number",
+                                    "nullable": true
+                                  }
+                                },
+                                "required": [
+                                  "checkedAt",
+                                  "passed",
+                                  "medianDiff"
+                                ],
+                                "additionalProperties": false,
+                                "nullable": true,
+                                "description": "the newest agreement check with PriceIL (C6); null: never run"
+                              },
+                              "stores": {
+                                "type": "number",
+                                "description": "DB stores holding prices from the chain's files"
+                              },
+                              "storesOnFiles": {
+                                "type": "number",
+                                "description": "of those, stores the store-level checks keep on files"
+                              },
+                              "lastFullAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "publish time of the newest applied full price file"
+                              },
+                              "lastDeltaAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "publish time of the newest applied hourly price file"
+                              },
+                              "meantForFiles": {
+                                "type": "boolean",
+                                "description": "PRICE_FILES_MODE=on and the chain is cleared for files (C6 passed, not pinned): on PriceIL it makes health degraded"
+                              },
+                              "shadow": {
+                                "type": "object",
+                                "properties": {
+                                  "pairs": {
+                                    "type": "number"
+                                  },
+                                  "medianDiff": {
+                                    "type": "number",
+                                    "nullable": true
+                                  },
+                                  "within5pct": {
+                                    "type": "number",
+                                    "nullable": true
+                                  }
+                                },
+                                "required": [
+                                  "pairs",
+                                  "medianDiff",
+                                  "within5pct"
+                                ],
+                                "additionalProperties": false,
+                                "description": "file price vs. PriceIL's cached exact price for the same store and barcode (no PriceIL call): pairs compared, median relative difference, share within 5 %"
+                              }
+                            },
+                            "required": [
+                              "chain",
+                              "chainId",
+                              "servedFrom",
+                              "since",
+                              "reason",
+                              "pinned",
+                              "failingChecks",
+                              "agreement",
+                              "stores",
+                              "storesOnFiles",
+                              "lastFullAt",
+                              "lastDeltaAt",
+                              "meantForFiles",
+                              "shadow"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "chains"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "regular prices from the chains' price files (null: PRICE_FILES_MODE=off, demo data, or TRANSPARENCY_ENABLED=false)"
                     }
                   },
                   "required": [
@@ -420,7 +569,8 @@
                     "queue",
                     "cache",
                     "lastRefresh",
-                    "promotions"
+                    "promotions",
+                    "prices"
                   ],
                   "additionalProperties": false
                 }
@@ -812,6 +962,155 @@
                       "additionalProperties": false,
                       "nullable": true,
                       "description": "promotions from the chains' transparency files (null: demo data, or TRANSPARENCY_ENABLED=false)"
+                    },
+                    "prices": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "shadow",
+                            "on"
+                          ],
+                          "description": "PRICE_FILES_MODE: shadow = ingested and checked, the comparison stays on PriceIL"
+                        },
+                        "chains": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chain": {
+                                "type": "string"
+                              },
+                              "chainId": {
+                                "type": "string"
+                              },
+                              "servedFrom": {
+                                "type": "string",
+                                "enum": [
+                                  "files",
+                                  "priceil"
+                                ],
+                                "description": "the source the checks give the chain (in shadow mode: the source it would have)"
+                              },
+                              "since": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "when the chain last changed source (null: never checked)"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "why PriceIL: the failing check ids, 'agreement-pending' until C6 has passed, or the hysteresis wait"
+                              },
+                              "pinned": {
+                                "type": "boolean",
+                                "description": "the owner fixed the source; the checks do not move it"
+                              },
+                              "failingChecks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "failing chain-level checks of the newest pass (C5 is a warning only)"
+                              },
+                              "agreement": {
+                                "type": "object",
+                                "properties": {
+                                  "checkedAt": {
+                                    "type": "string"
+                                  },
+                                  "passed": {
+                                    "type": "boolean"
+                                  },
+                                  "medianDiff": {
+                                    "type": "number",
+                                    "nullable": true
+                                  }
+                                },
+                                "required": [
+                                  "checkedAt",
+                                  "passed",
+                                  "medianDiff"
+                                ],
+                                "additionalProperties": false,
+                                "nullable": true,
+                                "description": "the newest agreement check with PriceIL (C6); null: never run"
+                              },
+                              "stores": {
+                                "type": "number",
+                                "description": "DB stores holding prices from the chain's files"
+                              },
+                              "storesOnFiles": {
+                                "type": "number",
+                                "description": "of those, stores the store-level checks keep on files"
+                              },
+                              "lastFullAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "publish time of the newest applied full price file"
+                              },
+                              "lastDeltaAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "publish time of the newest applied hourly price file"
+                              },
+                              "meantForFiles": {
+                                "type": "boolean",
+                                "description": "PRICE_FILES_MODE=on and the chain is cleared for files (C6 passed, not pinned): on PriceIL it makes health degraded"
+                              },
+                              "shadow": {
+                                "type": "object",
+                                "properties": {
+                                  "pairs": {
+                                    "type": "number"
+                                  },
+                                  "medianDiff": {
+                                    "type": "number",
+                                    "nullable": true
+                                  },
+                                  "within5pct": {
+                                    "type": "number",
+                                    "nullable": true
+                                  }
+                                },
+                                "required": [
+                                  "pairs",
+                                  "medianDiff",
+                                  "within5pct"
+                                ],
+                                "additionalProperties": false,
+                                "description": "file price vs. PriceIL's cached exact price for the same store and barcode (no PriceIL call): pairs compared, median relative difference, share within 5 %"
+                              }
+                            },
+                            "required": [
+                              "chain",
+                              "chainId",
+                              "servedFrom",
+                              "since",
+                              "reason",
+                              "pinned",
+                              "failingChecks",
+                              "agreement",
+                              "stores",
+                              "storesOnFiles",
+                              "lastFullAt",
+                              "lastDeltaAt",
+                              "meantForFiles",
+                              "shadow"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "chains"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "regular prices from the chains' price files (null: PRICE_FILES_MODE=off, demo data, or TRANSPARENCY_ENABLED=false)"
                     }
                   },
                   "required": [
@@ -824,7 +1123,8 @@
                     "queue",
                     "cache",
                     "lastRefresh",
-                    "promotions"
+                    "promotions",
+                    "prices"
                   ],
                   "additionalProperties": false
                 }
@@ -1109,13 +1409,162 @@
                       ],
                       "additionalProperties": false,
                       "nullable": true
+                    },
+                    "priceFiles": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "shadow",
+                            "on"
+                          ],
+                          "description": "PRICE_FILES_MODE: shadow = ingested and checked, the comparison stays on PriceIL"
+                        },
+                        "chains": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chain": {
+                                "type": "string"
+                              },
+                              "chainId": {
+                                "type": "string"
+                              },
+                              "servedFrom": {
+                                "type": "string",
+                                "enum": [
+                                  "files",
+                                  "priceil"
+                                ],
+                                "description": "the source the checks give the chain (in shadow mode: the source it would have)"
+                              },
+                              "since": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "when the chain last changed source (null: never checked)"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "why PriceIL: the failing check ids, 'agreement-pending' until C6 has passed, or the hysteresis wait"
+                              },
+                              "pinned": {
+                                "type": "boolean",
+                                "description": "the owner fixed the source; the checks do not move it"
+                              },
+                              "failingChecks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "failing chain-level checks of the newest pass (C5 is a warning only)"
+                              },
+                              "agreement": {
+                                "type": "object",
+                                "properties": {
+                                  "checkedAt": {
+                                    "type": "string"
+                                  },
+                                  "passed": {
+                                    "type": "boolean"
+                                  },
+                                  "medianDiff": {
+                                    "type": "number",
+                                    "nullable": true
+                                  }
+                                },
+                                "required": [
+                                  "checkedAt",
+                                  "passed",
+                                  "medianDiff"
+                                ],
+                                "additionalProperties": false,
+                                "nullable": true,
+                                "description": "the newest agreement check with PriceIL (C6); null: never run"
+                              },
+                              "stores": {
+                                "type": "number",
+                                "description": "DB stores holding prices from the chain's files"
+                              },
+                              "storesOnFiles": {
+                                "type": "number",
+                                "description": "of those, stores the store-level checks keep on files"
+                              },
+                              "lastFullAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "publish time of the newest applied full price file"
+                              },
+                              "lastDeltaAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "publish time of the newest applied hourly price file"
+                              },
+                              "meantForFiles": {
+                                "type": "boolean",
+                                "description": "PRICE_FILES_MODE=on and the chain is cleared for files (C6 passed, not pinned): on PriceIL it makes health degraded"
+                              },
+                              "shadow": {
+                                "type": "object",
+                                "properties": {
+                                  "pairs": {
+                                    "type": "number"
+                                  },
+                                  "medianDiff": {
+                                    "type": "number",
+                                    "nullable": true
+                                  },
+                                  "within5pct": {
+                                    "type": "number",
+                                    "nullable": true
+                                  }
+                                },
+                                "required": [
+                                  "pairs",
+                                  "medianDiff",
+                                  "within5pct"
+                                ],
+                                "additionalProperties": false,
+                                "description": "file price vs. PriceIL's cached exact price for the same store and barcode (no PriceIL call): pairs compared, median relative difference, share within 5 %"
+                              }
+                            },
+                            "required": [
+                              "chain",
+                              "chainId",
+                              "servedFrom",
+                              "since",
+                              "reason",
+                              "pinned",
+                              "failingChecks",
+                              "agreement",
+                              "stores",
+                              "storesOnFiles",
+                              "lastFullAt",
+                              "lastDeltaAt",
+                              "meantForFiles",
+                              "shadow"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "chains"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
                     }
                   },
                   "required": [
                     "provider",
                     "stores",
                     "prices",
-                    "promotions"
+                    "promotions",
+                    "priceFiles"
                   ],
                   "additionalProperties": false
                 }
@@ -2219,6 +2668,20 @@
                               "state": "none",
                               "publishedAt": null
                             }
+                          },
+                          "priceSource": {
+                            "type": "string",
+                            "enum": [
+                              "files",
+                              "priceil"
+                            ],
+                            "nullable": true,
+                            "default": null
+                          },
+                          "pricesPublishedAt": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
                           }
                         },
                         "required": [
@@ -2674,6 +3137,20 @@
                               "state": "none",
                               "publishedAt": null
                             }
+                          },
+                          "priceSource": {
+                            "type": "string",
+                            "enum": [
+                              "files",
+                              "priceil"
+                            ],
+                            "nullable": true,
+                            "default": null
+                          },
+                          "pricesPublishedAt": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
                           }
                         },
                         "required": [

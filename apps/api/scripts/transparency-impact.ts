@@ -7,7 +7,8 @@ import { CHAIN_IDS, createAdapter, parseFileName, type ChainKey } from '../src/t
 import { parsePromoFull } from '../src/transparency/parse';
 import { chainClubId, toEnginePromos } from '../src/transparency/promos';
 import { promoKey, type StoredPromotion } from '../src/transparency/repo';
-import { decodeFile, leaves, records } from '../src/transparency/xml';
+import { parsePrices } from '../src/prices/files/parse-prices';
+import { isIssue } from '../src/prices/files/price-record';
 
 /**
  * pnpm transparency:impact --dir <folder> [--fetch shufersal:1,rami_levy:737,carrefour:89] [--baskets ../../data/eval-baskets.json]
@@ -59,13 +60,15 @@ async function fetchFiles(spec: string) {
   }
 }
 
+/**
+ * A branch's regular prices through the production parser (parsePrices, design note section 3), so the measurement and Layer 1 read
+ * prices the same way. Only valid items (F1's limits); weighted items stay per kg here, as published, for the engine below.
+ */
 async function regularPrices(bytes: Uint8Array) {
   const out = new Map<string, { price: number; weighted: boolean }>();
-  for await (const node of records(decodeFile(bytes), 'Item')) {
-    const l = leaves(node);
-    const code = (l.itemcode ?? '').trim();
-    const price = Number(l.itemprice);
-    if (code && price > 0) out.set(code, { price, weighted: l.bisweighted === '1' });
+  for await (const r of parsePrices(bytes)) {
+    if (isIssue(r)) continue;
+    out.set(r.barcode, { price: r.isWeighted ? Math.round(r.price * 10 * 10_000) / 10_000 : r.price, weighted: r.isWeighted });
   }
   return out;
 }

@@ -237,6 +237,16 @@ Contract tests replay a few responses recorded from the real API (`apps/api/src/
 ## Database, geo search and product search (SQLite)
 
 - **Database**: one SQLite file (`DATABASE_PATH`, default `./data/grocery.db`; `:memory:` for throw-away runs) via better-sqlite3 + Kysely. WAL and foreign keys are on. Migrations (`apps/api/migrations/*.sql`) run on boot, each in a transaction. JSON (`users.preferences`, `baskets.items`) is TEXT guarded by `json_valid()`. The product-redirect lookup is a recursive CTE. Demo mode refuses a database with real price-source data unless `DEMO_ALLOW_REAL_DB=1` (`src/db/demo-guard.ts`); a file database is backed up daily into `<database folder>/backups/`, the newest `DB_BACKUP_KEEP` (7) kept (`DB_BACKUP_ENABLED`, `DB_BACKUP_INTERVAL_HOURS`; `pnpm db:backup`). Both: README, "Database backups" and "Demo data never overwrites real data".
+- **Migrations, two kinds, one runner** (Phase 11, `src/db/migrate.ts`): the hand-written `migrations/001-008*.sql` in name order, then
+  the drizzle-kit migrations in `migrations/drizzle/` in the order of `meta/_journal.json`, each split at drizzle-kit's statement
+  breakpoints and applied in one transaction, all recorded in `schema_migrations` (the drizzle ones as `drizzle/<tag>`). drizzle-kit only
+  generates; it never applies. `drizzle/0000_baseline` is a no-op that gives drizzle-kit the tables of 001-008
+  (`src/db/drizzle/legacy.ts`, a reviewed `drizzle-kit pull` of a scratch database). Before migrating a file database that already has
+  migrations, the API start and `pnpm db:setup` copy it into `<database folder>/backups/`. New code reads and writes the price-file
+  tables through Drizzle (`src/db/drizzle/prices.ts`); the rest stays on Kysely.
+  **To add a table or a column:** change `src/db/drizzle/*.ts` → `pnpm --filter @grocery/api db:generate` → review the generated SQL →
+  run the tests (the list and the two drift tests in `src/db/migrate.test.ts` fail until the migration is there) → commit the schema,
+  the SQL and `meta/` together.
 - **Nearby stores**: `stores(lat, lng)` is indexed. `KyselyStoreRepository.near()` prefilters with a bounding box (handles the antimeridian and poles), computes exact haversine distances in code, drops stores beyond the radius, sorts by distance. `DistanceProvider` is unchanged.
 - **Product search**: `products.search_text` (niqqud stripped, final letters folded ך→כ ם→מ ן→נ ף→פ ץ→צ, quotes removed) is indexed in an FTS5 table with the `trigram` tokenizer, kept in sync by triggers. Terms of ≥3 characters use FTS5 (substring/prefix); 1–2 character terms use `LIKE`. A 6–14 digit query is an exact barcode match.
 - **Cache**: `REDIS_URL` set → Redis (`rediss://` for TLS); otherwise an in-memory LRU with the same interface and TTLs (not shared between processes, lost on restart).
