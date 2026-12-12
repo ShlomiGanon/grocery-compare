@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
 import type { Db } from '../db/schema';
 
+import { emitPriceChange } from './change-events';
+
 export type MatchKind = 'exact' | 'name' | 'borrowed' | 'missing';
 
 /** One cached answer: what a store charges for a product (or that it does not carry it), and when that was learned. */
@@ -62,6 +64,7 @@ export class PriceCacheRepository {
         await trx.insertInto('price_cache').values(v).onConflict((oc) => oc.columns(['store_id', 'product_id']).doUpdateSet({ price: v.price, match_kind: v.match_kind, item_code: v.item_code, item_name: v.item_name, fetched_at: v.fetched_at })).execute();
       }
     });
+    emitPriceChange(this.db, [...new Set(rows.map((r) => r.storeId))]);
   }
 
   async count(): Promise<{ rows: number; oldest: string | null; newest: string | null }> {

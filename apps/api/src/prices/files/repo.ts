@@ -6,6 +6,7 @@ import { chainItems, chainSource, fitnessResults, ingestRuns, sourceFiles, store
 import { israelTime } from '../../transparency/adapters';
 import type { ChainSourceState, CheckResult } from './fitness';
 import type { PriceRecord } from './price-record';
+import { emitPriceChange } from '../change-events';
 
 /**
  * Writes of the price-file ingestion (docs/PHASE11_LAYER1_DESIGN.md, sections 4 and 5), through Drizzle on the API's better-sqlite3
@@ -56,7 +57,7 @@ function chunks<T>(xs: T[], n = CHUNK): T[][] {
 
 export class PriceFileRepository {
   readonly orm: Orm;
-  constructor(raw: Database) {
+  constructor(private readonly raw: Database) {
     this.orm = drizzle(raw, { schema });
   }
 
@@ -253,7 +254,7 @@ export class PriceFileRepository {
    */
   applyFull(runId: number, f: FileMeta, storeIds: readonly string[], records: Iterable<PriceRecord>, now: Date, stats: Record<string, number> | null = null): number {
     const items = byBarcode(records);
-    return this.orm.transaction((tx) => {
+    const id = this.orm.transaction((tx) => {
       const fileId = this.recordFile(runId, f, 'applied', now, null, stats, tx);
       tx.delete(storePrices).where(inArray(storePrices.storeId, [...storeIds])).run();
       for (const storeId of storeIds) this.insertPrices(tx, storeId, items, fileId, false);
@@ -265,6 +266,8 @@ export class PriceFileRepository {
       }
       return fileId;
     });
+    emitPriceChange(this.raw, storeIds);
+    return id;
   }
 
   /**
@@ -276,7 +279,7 @@ export class PriceFileRepository {
     const missing = storeIds.filter((id) => !states.has(id));
     if (missing.length) throw new Error(`delta ${f.fileName}: no full file applied yet for store(s) ${missing.join(', ')}`);
     const items = byBarcode(records);
-    return this.orm.transaction((tx) => {
+    const id = this.orm.transaction((tx) => {
       const fileId = this.recordFile(runId, f, 'applied', now, null, stats, tx);
       for (const storeId of storeIds) this.insertPrices(tx, storeId, items, fileId, true);
       this.upsertChainItems(tx, f.chainId, items, now);
@@ -284,6 +287,8 @@ export class PriceFileRepository {
       tx.update(storePriceState).set({ deltaPublishedAt: f.publishedAt.toISOString() }).where(inArray(storePriceState.storeId, [...storeIds])).run();
       return fileId;
     });
+    emitPriceChange(this.raw, storeIds);
+    return id;
   }
 
   /** a delta failed: later deltas of these stores wait for the next full file (the gap rule, design note section 4) */
@@ -387,7 +392,7 @@ export class PriceFileRepository {
    */
   cleanup(now: Date, keepStoreIds: readonly string[]) {
     const before = (days: number) => new Date(now.getTime() - days * DAY).toISOString();
-    return this.orm.transaction((tx) => {
+    const out = this.orm.transaction((tx) => {
       const keep = [...keepStoreIds];
       const prices = keep.length ? tx.delete(storePrices).where(notInArray(storePrices.storeId, keep)).run() : tx.delete(storePrices).run();
       const states = keep.length ? tx.delete(storePriceState).where(notInArray(storePriceState.storeId, keep)).run() : tx.delete(storePriceState).run();
@@ -404,5 +409,7 @@ export class PriceFileRepository {
         .run();
       return { prices: prices.changes, states: states.changes, chainItems: items.changes, sourceFiles: files.changes, fitness: fitness.changes, runs: runs.changes };
     });
+    if (out.prices) emitPriceChange(this.raw, 'all');
+    return out;
   }
 }

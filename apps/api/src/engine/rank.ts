@@ -5,12 +5,22 @@ const km = (n: number) => `${n.toFixed(1).replace(/\.0$/, '')} ק"מ`;
 /** the comparison line uses the same km sign as the web UI */
 const kmLine = (n: number) => `${n.toFixed(1).replace(/\.0$/, '')} ק״מ`;
 
+/** what the ranking orders by: an evaluated store, or the fast path's priced store before its detail is built */
+export interface Rankable {
+  store: { id: string; locationPrecision: CompareOption['store']['locationPrecision'] };
+  finalTotal: number;
+  distanceKm: number;
+  score: number;
+  complete: boolean;
+  missingItems: { length: number };
+}
+
 /** city-level stores have no real position inside the city: never quote a precise distance for them */
-const approx = (o: CompareOption) => o.store.locationPrecision === 'city';
+const approx = (o: Rankable) => o.store.locationPrecision === 'city';
 
 /** the order of one ranking mode; every chain ends in the store id, so the order is fully deterministic */
-export function compareByMode(mode: RankingMode): (a: CompareOption, b: CompareOption) => number {
-  const id = (a: CompareOption, b: CompareOption) => a.store.id.localeCompare(b.store.id);
+export function compareByMode(mode: RankingMode): (a: Rankable, b: Rankable) => number {
+  const id = (a: Rankable, b: Rankable) => a.store.id.localeCompare(b.store.id);
   if (mode === 'cheapest') return (a, b) => a.finalTotal - b.finalTotal || a.distanceKm - b.distanceKm || a.score - b.score || id(a, b);
   if (mode === 'nearest') return (a, b) => a.distanceKm - b.distanceKm || a.finalTotal - b.finalTotal || a.score - b.score || id(a, b);
   return (a, b) => a.score - b.score || a.finalTotal - b.finalTotal || a.distanceKm - b.distanceKm || id(a, b);
@@ -19,8 +29,24 @@ export function compareByMode(mode: RankingMode): (a: CompareOption, b: CompareO
 /** partial stores: fewest missing items first, then the mode's order (their totals cover different items, so they are never mixed with full ones) */
 const comparePartial = (mode: RankingMode) => {
   const byMode = compareByMode(mode);
-  return (a: CompareOption, b: CompareOption) => a.missingItems.length - b.missingItems.length || byMode(a, b);
+  return (a: Rankable, b: Rankable) => a.missingItems.length - b.missingItems.length || byMode(a, b);
 };
+
+/**
+ * The stores `rankOptions` reads beyond their totals: the listed ones (at most topN full and topN partial) and the two references
+ * (the cheapest and the nearest precise store). Ranking only these gives the same answer as ranking all of them, so the fast path
+ * builds the per-line detail for these alone (Phase 11 Layer 3).
+ */
+export function storesToDetail<T extends Rankable>(options: readonly T[], topN: number, mode: RankingMode): Set<T> {
+  const full = options.filter((o) => o.complete).sort(compareByMode(mode));
+  const partial = options.filter((o) => !o.complete).sort(comparePartial(mode));
+  const out = new Set<T>([...full.slice(0, topN), ...partial.slice(0, topN)]);
+  const cheapest = full.length ? [...full].sort(compareByMode('cheapest'))[0] : [...partial].sort(comparePartial('cheapest'))[0];
+  if (cheapest) out.add(cheapest);
+  const precise = options.filter((o) => !approx(o));
+  if (precise.length) out.add([...precise].sort(compareByMode('nearest'))[0]);
+  return out;
+}
 
 /**
  * Orders the evaluated stores for one ranking mode: every full-basket store first (the mode's order, at most topN), then the stores

@@ -107,6 +107,22 @@ export class KyselyProductRegistry extends BaseRegistry {
     return rows[0]?.id ?? null;
   }
 
+  /** one read for every id; only the merged ones (rare) follow their redirect chain. Same answer as one redirect per id. */
+  override async canonicalize(ids: string[]): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    const uniq = [...new Set(ids)];
+    if (!uniq.length) return out;
+    const rows = await this.db.selectFrom('products').select(['id', 'merged_into']).where('id', 'in', uniq).execute();
+    const merged = new Set<string>();
+    for (const r of rows) (r.merged_into === null ? out.set(r.id, r.id) : merged.add(r.id));
+    for (const id of merged) {
+      const c = await this.redirect(id);
+      if (c) out.set(id, c);
+    }
+    // the input order, as the per-id version gives it
+    return new Map(uniq.filter((id) => out.has(id)).map((id) => [id, out.get(id)!]));
+  }
+
   async getProducts(ids: string[]) {
     if (!ids.length) return [];
     const canon = [...new Set((await this.canonicalize(ids)).values())];

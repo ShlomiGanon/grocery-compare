@@ -185,6 +185,16 @@ export interface ChainSourceState {
 }
 
 /**
+ * The owner's pin (`pnpm prices:pin`, design note Layer 3 section 8): `priceil` takes the chain back to PriceIL and keeps it there
+ * whatever the checks say; `auto` hands it back to the checks, which decide at the next pass (files only after C6, as before).
+ * Pinning to files is not offered: a chain reaches files only through C6 and the owner.
+ */
+export function pinChainSource(state: ChainSourceState, to: 'priceil' | 'auto'): ChainSourceState {
+  if (to === 'priceil') return { ...state, servedFrom: 'priceil', reason: 'pinned', pinned: true };
+  return { ...state, pinned: false, reason: state.pinned ? 'unpinned: the next pass decides' : state.reason };
+}
+
+/**
  * Next source for a chain after a pass. Falls back to PriceIL on the first failing chain check (C1–C4); goes to files only after
  * C6 has passed once and after `returnAfterPasses` consecutive green passes. A pinned chain keeps its source.
  */

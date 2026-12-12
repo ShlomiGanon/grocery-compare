@@ -27,6 +27,8 @@ import { PriceFileRepository } from './prices/files/repo';
 import { PriceFileScheduler } from './prices/files/scheduler';
 import { priceFilesStatus } from './prices/files/status';
 import { RegistryLearner } from './catalog/learn';
+import { areaSnapshots } from './compare/snapshots';
+import { PackSizeRepository } from './prices/pack-sizes';
 import { createAdapter } from './transparency/adapters';
 import { loadTransparencyStores, parseChainList, TransparencyIngest, TransparencyScheduler } from './transparency/ingest';
 import { PromotionRepository } from './transparency/repo';
@@ -153,6 +155,9 @@ async function main() {
   if (env.PRICE_FILES_MODE === 'shadow' && !priceFiles) log.warn({}, 'PRICE_FILES_MODE=shadow needs PriceIL basket mode with TRANSPARENCY_ENABLED; price files are off');
   const app = await buildApp({
     env, data, stores, distance: straightLineDistance, accounts, geocoder, prices,
+    packSizes: basket ? new PackSizeRepository(handle.raw) : undefined,
+    snapshots: basket && env.FAST_ENGINE !== 'off' ? areaSnapshots(env, handle) : undefined,
+    warmUpSnapshots: basket && env.FAST_ENGINE !== 'off',
     // the new user's starter basket: the first popular basket's staples (curated barcodes)
     sampleBasket: { barcodes: popular[0]?.barcodes ?? [] },
     clubRegistry: loadClubRegistry(resolve(env.CLUBS_FILE), log),

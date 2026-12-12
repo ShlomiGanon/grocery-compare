@@ -261,6 +261,13 @@ export const CompareMetaSchema = z.object({
   partialStoresShown: z.boolean().default(false),
   /** Calls made to the price source for this comparison: the nationwide compare, per-store breakdowns, product lookups (cache hits count as calls); networkRequests = real HTTP requests incl. retries. */
   sourceCalls: z.object({ compare: z.number().int(), totals: z.number().int(), productDetails: z.number().int(), networkRequests: z.number().int() }).default({ compare: 0, totals: 0, productDetails: 0, networkRequests: 0 }),
+  /**
+   * Which path answered (Phase 11 Layer 3): fast = local data only, no call to the price source while answering (stores not known
+   * locally are fetched in the background and the answer is partial); classic = the path that may ask the price source.
+   */
+  engine: z.enum(['fast', 'classic']).default('classic'),
+  /** age in ms of the in-memory area snapshot the fast path read (null: no snapshot, e.g. the classic path or a cold area) */
+  snapshotAgeMs: z.number().nullable().default(null),
 });
 export type CompareMeta = z.infer<typeof CompareMetaSchema>;
 
