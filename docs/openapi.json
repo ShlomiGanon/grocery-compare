@@ -194,6 +194,505 @@
                       "additionalProperties": false,
                       "nullable": true,
                       "description": "the last plan of the background refresh (null: not run yet, or refresh off)"
+                    },
+                    "promotions": {
+                      "type": "object",
+                      "properties": {
+                        "maxAgeHours": {
+                          "type": "number",
+                          "description": "promotions from an older file are not applied"
+                        },
+                        "lastRunDay": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Israel date of the last daily run in which every chain succeeded"
+                        },
+                        "chains": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chain": {
+                                "type": "string"
+                              },
+                              "chainId": {
+                                "type": "string"
+                              },
+                              "lastRun": {
+                                "type": "object",
+                                "properties": {
+                                  "startedAt": {
+                                    "type": "string"
+                                  },
+                                  "finishedAt": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "ok": {
+                                    "type": "boolean",
+                                    "description": "false: the chain failed as a whole; it keeps regular prices (clubData false) until a run succeeds"
+                                  },
+                                  "stores": {
+                                    "type": "number",
+                                    "description": "branches inside the compared areas"
+                                  },
+                                  "stored": {
+                                    "type": "number"
+                                  },
+                                  "unchanged": {
+                                    "type": "number",
+                                    "description": "same file as last time (checksum), not parsed again"
+                                  },
+                                  "failed": {
+                                    "type": "number"
+                                  },
+                                  "kept": {
+                                    "type": "number",
+                                    "description": "promotions kept from the files parsed in this run"
+                                  },
+                                  "skipped": {
+                                    "type": "object",
+                                    "properties": {
+                                      "coupon": {
+                                        "type": "number"
+                                      },
+                                      "gift": {
+                                        "type": "number"
+                                      },
+                                      "multi_group": {
+                                        "type": "number"
+                                      },
+                                      "time_window": {
+                                        "type": "number"
+                                      },
+                                      "weighted_bundle": {
+                                        "type": "number"
+                                      },
+                                      "reward_type": {
+                                        "type": "number"
+                                      },
+                                      "club_condition": {
+                                        "type": "number"
+                                      },
+                                      "ended": {
+                                        "type": "number"
+                                      },
+                                      "invalid": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "coupon",
+                                      "gift",
+                                      "multi_group",
+                                      "time_window",
+                                      "weighted_bundle",
+                                      "reward_type",
+                                      "club_condition",
+                                      "ended",
+                                      "invalid"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "promotions skipped per reason in this run (never approximated)"
+                                  }
+                                },
+                                "required": [
+                                  "startedAt",
+                                  "finishedAt",
+                                  "ok",
+                                  "stores",
+                                  "stored",
+                                  "unchanged",
+                                  "failed",
+                                  "kept",
+                                  "skipped"
+                                ],
+                                "additionalProperties": false,
+                                "nullable": true,
+                                "description": "null: no run since the API started"
+                              },
+                              "stores": {
+                                "type": "number",
+                                "description": "DB stores with a promotions file"
+                              },
+                              "failedStores": {
+                                "type": "number"
+                              },
+                              "newestFileAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "oldestFileAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "current": {
+                                "type": "boolean",
+                                "description": "the newest file is within maxAgeHours"
+                              },
+                              "promotions": {
+                                "type": "number",
+                                "description": "promotion definitions stored"
+                              },
+                              "items": {
+                                "type": "number"
+                              },
+                              "skipped": {
+                                "type": "object",
+                                "properties": {
+                                  "coupon": {
+                                    "type": "number"
+                                  },
+                                  "gift": {
+                                    "type": "number"
+                                  },
+                                  "multi_group": {
+                                    "type": "number"
+                                  },
+                                  "time_window": {
+                                    "type": "number"
+                                  },
+                                  "weighted_bundle": {
+                                    "type": "number"
+                                  },
+                                  "reward_type": {
+                                    "type": "number"
+                                  },
+                                  "club_condition": {
+                                    "type": "number"
+                                  },
+                                  "ended": {
+                                    "type": "number"
+                                  },
+                                  "invalid": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "coupon",
+                                  "gift",
+                                  "multi_group",
+                                  "time_window",
+                                  "weighted_bundle",
+                                  "reward_type",
+                                  "club_condition",
+                                  "ended",
+                                  "invalid"
+                                ],
+                                "additionalProperties": false,
+                                "description": "promotions skipped per reason, over the files stored now"
+                              }
+                            },
+                            "required": [
+                              "chain",
+                              "chainId",
+                              "lastRun",
+                              "stores",
+                              "failedStores",
+                              "newestFileAt",
+                              "oldestFileAt",
+                              "current",
+                              "promotions",
+                              "items",
+                              "skipped"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "maxAgeHours",
+                        "lastRunDay",
+                        "chains"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "promotions from the chains' transparency files (null: demo data, or TRANSPARENCY_ENABLED=false)"
+                    },
+                    "prices": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "shadow",
+                            "on"
+                          ],
+                          "description": "PRICE_FILES_MODE: shadow = ingested and checked, the comparison stays on PriceIL"
+                        },
+                        "chains": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chain": {
+                                "type": "string"
+                              },
+                              "chainId": {
+                                "type": "string"
+                              },
+                              "servedFrom": {
+                                "type": "string",
+                                "enum": [
+                                  "files",
+                                  "priceil"
+                                ],
+                                "description": "the source the checks give the chain (in shadow mode: the source it would have)"
+                              },
+                              "since": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "when the chain last changed source (null: never checked)"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "why PriceIL: the failing check ids, 'agreement-pending' until C6 has passed, or the hysteresis wait"
+                              },
+                              "pinned": {
+                                "type": "boolean",
+                                "description": "the owner fixed the source; the checks do not move it"
+                              },
+                              "failingChecks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "failing chain-level checks of the newest pass (C5 is a warning only)"
+                              },
+                              "agreement": {
+                                "type": "object",
+                                "properties": {
+                                  "checkedAt": {
+                                    "type": "string"
+                                  },
+                                  "passed": {
+                                    "type": "boolean"
+                                  },
+                                  "medianDiff": {
+                                    "type": "number",
+                                    "nullable": true
+                                  }
+                                },
+                                "required": [
+                                  "checkedAt",
+                                  "passed",
+                                  "medianDiff"
+                                ],
+                                "additionalProperties": false,
+                                "nullable": true,
+                                "description": "the newest agreement check with PriceIL (C6); null: never run"
+                              },
+                              "stores": {
+                                "type": "number",
+                                "description": "DB stores holding prices from the chain's files"
+                              },
+                              "storesOnFiles": {
+                                "type": "number",
+                                "description": "of those, stores the store-level checks keep on files"
+                              },
+                              "lastFullAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "publish time of the newest applied full price file"
+                              },
+                              "lastDeltaAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "publish time of the newest applied hourly price file"
+                              },
+                              "meantForFiles": {
+                                "type": "boolean",
+                                "description": "PRICE_FILES_MODE=on and the chain is cleared for files (C6 passed, not pinned): on PriceIL it makes health degraded"
+                              },
+                              "shadow": {
+                                "type": "object",
+                                "properties": {
+                                  "pairs": {
+                                    "type": "number"
+                                  },
+                                  "medianDiff": {
+                                    "type": "number",
+                                    "nullable": true
+                                  },
+                                  "within5pct": {
+                                    "type": "number",
+                                    "nullable": true
+                                  }
+                                },
+                                "required": [
+                                  "pairs",
+                                  "medianDiff",
+                                  "within5pct"
+                                ],
+                                "additionalProperties": false,
+                                "description": "file price vs. PriceIL's cached exact price for the same store and barcode (no PriceIL call): pairs compared, median relative difference, share within 5 %"
+                              }
+                            },
+                            "required": [
+                              "chain",
+                              "chainId",
+                              "servedFrom",
+                              "since",
+                              "reason",
+                              "pinned",
+                              "failingChecks",
+                              "agreement",
+                              "stores",
+                              "storesOnFiles",
+                              "lastFullAt",
+                              "lastDeltaAt",
+                              "meantForFiles",
+                              "shadow"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "chains"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "regular prices from the chains' price files (null: PRICE_FILES_MODE=off, demo data, or TRANSPARENCY_ENABLED=false)"
+                    },
+                    "snapshots": {
+                      "type": "object",
+                      "properties": {
+                        "engine": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "shadow",
+                            "on"
+                          ],
+                          "description": "FAST_ENGINE"
+                        },
+                        "chains": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "all"
+                              ]
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          ],
+                          "description": "FAST_ENGINE_CHAINS: the chain ids the fast path serves"
+                        },
+                        "areas": {
+                          "type": "number"
+                        },
+                        "stores": {
+                          "type": "number"
+                        },
+                        "memoryMb": {
+                          "type": "number",
+                          "description": "estimated size of the rows held"
+                        },
+                        "capMb": {
+                          "type": "number"
+                        },
+                        "paused": {
+                          "type": "boolean",
+                          "description": "heap above 80 % of its limit: nothing new is kept (comparisons still answer)"
+                        },
+                        "pausedSeconds": {
+                          "type": "number"
+                        },
+                        "oldestAgeSeconds": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "hitRate": {
+                          "type": "number",
+                          "nullable": true,
+                          "description": "comparisons answered without a database read, of all since start"
+                        },
+                        "fastAnswers": {
+                          "type": "number"
+                        },
+                        "fallbacks": {
+                          "type": "number",
+                          "description": "fast answers dropped for the classic path (deadline or error), since start"
+                        },
+                        "lastFallback": {
+                          "type": "string",
+                          "enum": [
+                            "deadline",
+                            "error"
+                          ],
+                          "nullable": true
+                        },
+                        "shadowRate": {
+                          "type": "number"
+                        },
+                        "shadowDifferences": {
+                          "type": "number",
+                          "description": "FAST_ENGINE=shadow: sampled comparisons whose fast answer differed (any blocks moving to on)"
+                        },
+                        "shadow": {
+                          "type": "object",
+                          "properties": {
+                            "sampled": {
+                              "type": "number"
+                            },
+                            "same": {
+                              "type": "number"
+                            },
+                            "differences": {
+                              "type": "number"
+                            },
+                            "skipped": {
+                              "type": "number"
+                            },
+                            "errors": {
+                              "type": "number"
+                            },
+                            "lastDifferenceAt": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "sampled",
+                            "same",
+                            "differences",
+                            "skipped",
+                            "errors",
+                            "lastDifferenceAt"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "engine",
+                        "chains",
+                        "areas",
+                        "stores",
+                        "memoryMb",
+                        "capMb",
+                        "paused",
+                        "pausedSeconds",
+                        "oldestAgeSeconds",
+                        "hitRate",
+                        "fastAnswers",
+                        "fallbacks",
+                        "lastFallback",
+                        "shadowRate",
+                        "shadowDifferences",
+                        "shadow"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "the fast compare path and its area snapshots (null: FAST_ENGINE=off)"
                     }
                   },
                   "required": [
@@ -205,7 +704,10 @@
                     "priceSource",
                     "queue",
                     "cache",
-                    "lastRefresh"
+                    "lastRefresh",
+                    "promotions",
+                    "prices",
+                    "snapshots"
                   ],
                   "additionalProperties": false
                 }
@@ -383,6 +885,505 @@
                       "additionalProperties": false,
                       "nullable": true,
                       "description": "the last plan of the background refresh (null: not run yet, or refresh off)"
+                    },
+                    "promotions": {
+                      "type": "object",
+                      "properties": {
+                        "maxAgeHours": {
+                          "type": "number",
+                          "description": "promotions from an older file are not applied"
+                        },
+                        "lastRunDay": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Israel date of the last daily run in which every chain succeeded"
+                        },
+                        "chains": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chain": {
+                                "type": "string"
+                              },
+                              "chainId": {
+                                "type": "string"
+                              },
+                              "lastRun": {
+                                "type": "object",
+                                "properties": {
+                                  "startedAt": {
+                                    "type": "string"
+                                  },
+                                  "finishedAt": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "ok": {
+                                    "type": "boolean",
+                                    "description": "false: the chain failed as a whole; it keeps regular prices (clubData false) until a run succeeds"
+                                  },
+                                  "stores": {
+                                    "type": "number",
+                                    "description": "branches inside the compared areas"
+                                  },
+                                  "stored": {
+                                    "type": "number"
+                                  },
+                                  "unchanged": {
+                                    "type": "number",
+                                    "description": "same file as last time (checksum), not parsed again"
+                                  },
+                                  "failed": {
+                                    "type": "number"
+                                  },
+                                  "kept": {
+                                    "type": "number",
+                                    "description": "promotions kept from the files parsed in this run"
+                                  },
+                                  "skipped": {
+                                    "type": "object",
+                                    "properties": {
+                                      "coupon": {
+                                        "type": "number"
+                                      },
+                                      "gift": {
+                                        "type": "number"
+                                      },
+                                      "multi_group": {
+                                        "type": "number"
+                                      },
+                                      "time_window": {
+                                        "type": "number"
+                                      },
+                                      "weighted_bundle": {
+                                        "type": "number"
+                                      },
+                                      "reward_type": {
+                                        "type": "number"
+                                      },
+                                      "club_condition": {
+                                        "type": "number"
+                                      },
+                                      "ended": {
+                                        "type": "number"
+                                      },
+                                      "invalid": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "coupon",
+                                      "gift",
+                                      "multi_group",
+                                      "time_window",
+                                      "weighted_bundle",
+                                      "reward_type",
+                                      "club_condition",
+                                      "ended",
+                                      "invalid"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "promotions skipped per reason in this run (never approximated)"
+                                  }
+                                },
+                                "required": [
+                                  "startedAt",
+                                  "finishedAt",
+                                  "ok",
+                                  "stores",
+                                  "stored",
+                                  "unchanged",
+                                  "failed",
+                                  "kept",
+                                  "skipped"
+                                ],
+                                "additionalProperties": false,
+                                "nullable": true,
+                                "description": "null: no run since the API started"
+                              },
+                              "stores": {
+                                "type": "number",
+                                "description": "DB stores with a promotions file"
+                              },
+                              "failedStores": {
+                                "type": "number"
+                              },
+                              "newestFileAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "oldestFileAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "current": {
+                                "type": "boolean",
+                                "description": "the newest file is within maxAgeHours"
+                              },
+                              "promotions": {
+                                "type": "number",
+                                "description": "promotion definitions stored"
+                              },
+                              "items": {
+                                "type": "number"
+                              },
+                              "skipped": {
+                                "type": "object",
+                                "properties": {
+                                  "coupon": {
+                                    "type": "number"
+                                  },
+                                  "gift": {
+                                    "type": "number"
+                                  },
+                                  "multi_group": {
+                                    "type": "number"
+                                  },
+                                  "time_window": {
+                                    "type": "number"
+                                  },
+                                  "weighted_bundle": {
+                                    "type": "number"
+                                  },
+                                  "reward_type": {
+                                    "type": "number"
+                                  },
+                                  "club_condition": {
+                                    "type": "number"
+                                  },
+                                  "ended": {
+                                    "type": "number"
+                                  },
+                                  "invalid": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "coupon",
+                                  "gift",
+                                  "multi_group",
+                                  "time_window",
+                                  "weighted_bundle",
+                                  "reward_type",
+                                  "club_condition",
+                                  "ended",
+                                  "invalid"
+                                ],
+                                "additionalProperties": false,
+                                "description": "promotions skipped per reason, over the files stored now"
+                              }
+                            },
+                            "required": [
+                              "chain",
+                              "chainId",
+                              "lastRun",
+                              "stores",
+                              "failedStores",
+                              "newestFileAt",
+                              "oldestFileAt",
+                              "current",
+                              "promotions",
+                              "items",
+                              "skipped"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "maxAgeHours",
+                        "lastRunDay",
+                        "chains"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "promotions from the chains' transparency files (null: demo data, or TRANSPARENCY_ENABLED=false)"
+                    },
+                    "prices": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "shadow",
+                            "on"
+                          ],
+                          "description": "PRICE_FILES_MODE: shadow = ingested and checked, the comparison stays on PriceIL"
+                        },
+                        "chains": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chain": {
+                                "type": "string"
+                              },
+                              "chainId": {
+                                "type": "string"
+                              },
+                              "servedFrom": {
+                                "type": "string",
+                                "enum": [
+                                  "files",
+                                  "priceil"
+                                ],
+                                "description": "the source the checks give the chain (in shadow mode: the source it would have)"
+                              },
+                              "since": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "when the chain last changed source (null: never checked)"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "why PriceIL: the failing check ids, 'agreement-pending' until C6 has passed, or the hysteresis wait"
+                              },
+                              "pinned": {
+                                "type": "boolean",
+                                "description": "the owner fixed the source; the checks do not move it"
+                              },
+                              "failingChecks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "failing chain-level checks of the newest pass (C5 is a warning only)"
+                              },
+                              "agreement": {
+                                "type": "object",
+                                "properties": {
+                                  "checkedAt": {
+                                    "type": "string"
+                                  },
+                                  "passed": {
+                                    "type": "boolean"
+                                  },
+                                  "medianDiff": {
+                                    "type": "number",
+                                    "nullable": true
+                                  }
+                                },
+                                "required": [
+                                  "checkedAt",
+                                  "passed",
+                                  "medianDiff"
+                                ],
+                                "additionalProperties": false,
+                                "nullable": true,
+                                "description": "the newest agreement check with PriceIL (C6); null: never run"
+                              },
+                              "stores": {
+                                "type": "number",
+                                "description": "DB stores holding prices from the chain's files"
+                              },
+                              "storesOnFiles": {
+                                "type": "number",
+                                "description": "of those, stores the store-level checks keep on files"
+                              },
+                              "lastFullAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "publish time of the newest applied full price file"
+                              },
+                              "lastDeltaAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "publish time of the newest applied hourly price file"
+                              },
+                              "meantForFiles": {
+                                "type": "boolean",
+                                "description": "PRICE_FILES_MODE=on and the chain is cleared for files (C6 passed, not pinned): on PriceIL it makes health degraded"
+                              },
+                              "shadow": {
+                                "type": "object",
+                                "properties": {
+                                  "pairs": {
+                                    "type": "number"
+                                  },
+                                  "medianDiff": {
+                                    "type": "number",
+                                    "nullable": true
+                                  },
+                                  "within5pct": {
+                                    "type": "number",
+                                    "nullable": true
+                                  }
+                                },
+                                "required": [
+                                  "pairs",
+                                  "medianDiff",
+                                  "within5pct"
+                                ],
+                                "additionalProperties": false,
+                                "description": "file price vs. PriceIL's cached exact price for the same store and barcode (no PriceIL call): pairs compared, median relative difference, share within 5 %"
+                              }
+                            },
+                            "required": [
+                              "chain",
+                              "chainId",
+                              "servedFrom",
+                              "since",
+                              "reason",
+                              "pinned",
+                              "failingChecks",
+                              "agreement",
+                              "stores",
+                              "storesOnFiles",
+                              "lastFullAt",
+                              "lastDeltaAt",
+                              "meantForFiles",
+                              "shadow"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "chains"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "regular prices from the chains' price files (null: PRICE_FILES_MODE=off, demo data, or TRANSPARENCY_ENABLED=false)"
+                    },
+                    "snapshots": {
+                      "type": "object",
+                      "properties": {
+                        "engine": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "shadow",
+                            "on"
+                          ],
+                          "description": "FAST_ENGINE"
+                        },
+                        "chains": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "all"
+                              ]
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          ],
+                          "description": "FAST_ENGINE_CHAINS: the chain ids the fast path serves"
+                        },
+                        "areas": {
+                          "type": "number"
+                        },
+                        "stores": {
+                          "type": "number"
+                        },
+                        "memoryMb": {
+                          "type": "number",
+                          "description": "estimated size of the rows held"
+                        },
+                        "capMb": {
+                          "type": "number"
+                        },
+                        "paused": {
+                          "type": "boolean",
+                          "description": "heap above 80 % of its limit: nothing new is kept (comparisons still answer)"
+                        },
+                        "pausedSeconds": {
+                          "type": "number"
+                        },
+                        "oldestAgeSeconds": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "hitRate": {
+                          "type": "number",
+                          "nullable": true,
+                          "description": "comparisons answered without a database read, of all since start"
+                        },
+                        "fastAnswers": {
+                          "type": "number"
+                        },
+                        "fallbacks": {
+                          "type": "number",
+                          "description": "fast answers dropped for the classic path (deadline or error), since start"
+                        },
+                        "lastFallback": {
+                          "type": "string",
+                          "enum": [
+                            "deadline",
+                            "error"
+                          ],
+                          "nullable": true
+                        },
+                        "shadowRate": {
+                          "type": "number"
+                        },
+                        "shadowDifferences": {
+                          "type": "number",
+                          "description": "FAST_ENGINE=shadow: sampled comparisons whose fast answer differed (any blocks moving to on)"
+                        },
+                        "shadow": {
+                          "type": "object",
+                          "properties": {
+                            "sampled": {
+                              "type": "number"
+                            },
+                            "same": {
+                              "type": "number"
+                            },
+                            "differences": {
+                              "type": "number"
+                            },
+                            "skipped": {
+                              "type": "number"
+                            },
+                            "errors": {
+                              "type": "number"
+                            },
+                            "lastDifferenceAt": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "sampled",
+                            "same",
+                            "differences",
+                            "skipped",
+                            "errors",
+                            "lastDifferenceAt"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "engine",
+                        "chains",
+                        "areas",
+                        "stores",
+                        "memoryMb",
+                        "capMb",
+                        "paused",
+                        "pausedSeconds",
+                        "oldestAgeSeconds",
+                        "hitRate",
+                        "fastAnswers",
+                        "fallbacks",
+                        "lastFallback",
+                        "shadowRate",
+                        "shadowDifferences",
+                        "shadow"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "the fast compare path and its area snapshots (null: FAST_ENGINE=off)"
                     }
                   },
                   "required": [
@@ -394,7 +1395,10 @@
                     "priceSource",
                     "queue",
                     "cache",
-                    "lastRefresh"
+                    "lastRefresh",
+                    "promotions",
+                    "prices",
+                    "snapshots"
                   ],
                   "additionalProperties": false
                 }
@@ -466,12 +1470,549 @@
                       "type": "object",
                       "additionalProperties": {},
                       "nullable": true
+                    },
+                    "promotions": {
+                      "type": "object",
+                      "properties": {
+                        "maxAgeHours": {
+                          "type": "number",
+                          "description": "promotions from an older file are not applied"
+                        },
+                        "lastRunDay": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Israel date of the last daily run in which every chain succeeded"
+                        },
+                        "chains": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chain": {
+                                "type": "string"
+                              },
+                              "chainId": {
+                                "type": "string"
+                              },
+                              "lastRun": {
+                                "type": "object",
+                                "properties": {
+                                  "startedAt": {
+                                    "type": "string"
+                                  },
+                                  "finishedAt": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "ok": {
+                                    "type": "boolean",
+                                    "description": "false: the chain failed as a whole; it keeps regular prices (clubData false) until a run succeeds"
+                                  },
+                                  "stores": {
+                                    "type": "number",
+                                    "description": "branches inside the compared areas"
+                                  },
+                                  "stored": {
+                                    "type": "number"
+                                  },
+                                  "unchanged": {
+                                    "type": "number",
+                                    "description": "same file as last time (checksum), not parsed again"
+                                  },
+                                  "failed": {
+                                    "type": "number"
+                                  },
+                                  "kept": {
+                                    "type": "number",
+                                    "description": "promotions kept from the files parsed in this run"
+                                  },
+                                  "skipped": {
+                                    "type": "object",
+                                    "properties": {
+                                      "coupon": {
+                                        "type": "number"
+                                      },
+                                      "gift": {
+                                        "type": "number"
+                                      },
+                                      "multi_group": {
+                                        "type": "number"
+                                      },
+                                      "time_window": {
+                                        "type": "number"
+                                      },
+                                      "weighted_bundle": {
+                                        "type": "number"
+                                      },
+                                      "reward_type": {
+                                        "type": "number"
+                                      },
+                                      "club_condition": {
+                                        "type": "number"
+                                      },
+                                      "ended": {
+                                        "type": "number"
+                                      },
+                                      "invalid": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "coupon",
+                                      "gift",
+                                      "multi_group",
+                                      "time_window",
+                                      "weighted_bundle",
+                                      "reward_type",
+                                      "club_condition",
+                                      "ended",
+                                      "invalid"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "promotions skipped per reason in this run (never approximated)"
+                                  }
+                                },
+                                "required": [
+                                  "startedAt",
+                                  "finishedAt",
+                                  "ok",
+                                  "stores",
+                                  "stored",
+                                  "unchanged",
+                                  "failed",
+                                  "kept",
+                                  "skipped"
+                                ],
+                                "additionalProperties": false,
+                                "nullable": true,
+                                "description": "null: no run since the API started"
+                              },
+                              "stores": {
+                                "type": "number",
+                                "description": "DB stores with a promotions file"
+                              },
+                              "failedStores": {
+                                "type": "number"
+                              },
+                              "newestFileAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "oldestFileAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "current": {
+                                "type": "boolean",
+                                "description": "the newest file is within maxAgeHours"
+                              },
+                              "promotions": {
+                                "type": "number",
+                                "description": "promotion definitions stored"
+                              },
+                              "items": {
+                                "type": "number"
+                              },
+                              "skipped": {
+                                "type": "object",
+                                "properties": {
+                                  "coupon": {
+                                    "type": "number"
+                                  },
+                                  "gift": {
+                                    "type": "number"
+                                  },
+                                  "multi_group": {
+                                    "type": "number"
+                                  },
+                                  "time_window": {
+                                    "type": "number"
+                                  },
+                                  "weighted_bundle": {
+                                    "type": "number"
+                                  },
+                                  "reward_type": {
+                                    "type": "number"
+                                  },
+                                  "club_condition": {
+                                    "type": "number"
+                                  },
+                                  "ended": {
+                                    "type": "number"
+                                  },
+                                  "invalid": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "coupon",
+                                  "gift",
+                                  "multi_group",
+                                  "time_window",
+                                  "weighted_bundle",
+                                  "reward_type",
+                                  "club_condition",
+                                  "ended",
+                                  "invalid"
+                                ],
+                                "additionalProperties": false,
+                                "description": "promotions skipped per reason, over the files stored now"
+                              }
+                            },
+                            "required": [
+                              "chain",
+                              "chainId",
+                              "lastRun",
+                              "stores",
+                              "failedStores",
+                              "newestFileAt",
+                              "oldestFileAt",
+                              "current",
+                              "promotions",
+                              "items",
+                              "skipped"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "maxAgeHours",
+                        "lastRunDay",
+                        "chains"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "priceFiles": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "shadow",
+                            "on"
+                          ],
+                          "description": "PRICE_FILES_MODE: shadow = ingested and checked, the comparison stays on PriceIL"
+                        },
+                        "chains": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chain": {
+                                "type": "string"
+                              },
+                              "chainId": {
+                                "type": "string"
+                              },
+                              "servedFrom": {
+                                "type": "string",
+                                "enum": [
+                                  "files",
+                                  "priceil"
+                                ],
+                                "description": "the source the checks give the chain (in shadow mode: the source it would have)"
+                              },
+                              "since": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "when the chain last changed source (null: never checked)"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "why PriceIL: the failing check ids, 'agreement-pending' until C6 has passed, or the hysteresis wait"
+                              },
+                              "pinned": {
+                                "type": "boolean",
+                                "description": "the owner fixed the source; the checks do not move it"
+                              },
+                              "failingChecks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "failing chain-level checks of the newest pass (C5 is a warning only)"
+                              },
+                              "agreement": {
+                                "type": "object",
+                                "properties": {
+                                  "checkedAt": {
+                                    "type": "string"
+                                  },
+                                  "passed": {
+                                    "type": "boolean"
+                                  },
+                                  "medianDiff": {
+                                    "type": "number",
+                                    "nullable": true
+                                  }
+                                },
+                                "required": [
+                                  "checkedAt",
+                                  "passed",
+                                  "medianDiff"
+                                ],
+                                "additionalProperties": false,
+                                "nullable": true,
+                                "description": "the newest agreement check with PriceIL (C6); null: never run"
+                              },
+                              "stores": {
+                                "type": "number",
+                                "description": "DB stores holding prices from the chain's files"
+                              },
+                              "storesOnFiles": {
+                                "type": "number",
+                                "description": "of those, stores the store-level checks keep on files"
+                              },
+                              "lastFullAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "publish time of the newest applied full price file"
+                              },
+                              "lastDeltaAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "publish time of the newest applied hourly price file"
+                              },
+                              "meantForFiles": {
+                                "type": "boolean",
+                                "description": "PRICE_FILES_MODE=on and the chain is cleared for files (C6 passed, not pinned): on PriceIL it makes health degraded"
+                              },
+                              "shadow": {
+                                "type": "object",
+                                "properties": {
+                                  "pairs": {
+                                    "type": "number"
+                                  },
+                                  "medianDiff": {
+                                    "type": "number",
+                                    "nullable": true
+                                  },
+                                  "within5pct": {
+                                    "type": "number",
+                                    "nullable": true
+                                  }
+                                },
+                                "required": [
+                                  "pairs",
+                                  "medianDiff",
+                                  "within5pct"
+                                ],
+                                "additionalProperties": false,
+                                "description": "file price vs. PriceIL's cached exact price for the same store and barcode (no PriceIL call): pairs compared, median relative difference, share within 5 %"
+                              }
+                            },
+                            "required": [
+                              "chain",
+                              "chainId",
+                              "servedFrom",
+                              "since",
+                              "reason",
+                              "pinned",
+                              "failingChecks",
+                              "agreement",
+                              "stores",
+                              "storesOnFiles",
+                              "lastFullAt",
+                              "lastDeltaAt",
+                              "meantForFiles",
+                              "shadow"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "chains"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "fastEngine": {
+                      "type": "object",
+                      "properties": {
+                        "engine": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "shadow",
+                            "on"
+                          ],
+                          "description": "FAST_ENGINE"
+                        },
+                        "chains": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "all"
+                              ]
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          ],
+                          "description": "FAST_ENGINE_CHAINS: the chain ids the fast path serves"
+                        },
+                        "areas": {
+                          "type": "number"
+                        },
+                        "stores": {
+                          "type": "number"
+                        },
+                        "memoryMb": {
+                          "type": "number",
+                          "description": "estimated size of the rows held"
+                        },
+                        "capMb": {
+                          "type": "number"
+                        },
+                        "paused": {
+                          "type": "boolean",
+                          "description": "heap above 80 % of its limit: nothing new is kept (comparisons still answer)"
+                        },
+                        "pausedSeconds": {
+                          "type": "number"
+                        },
+                        "oldestAgeSeconds": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "hitRate": {
+                          "type": "number",
+                          "nullable": true,
+                          "description": "comparisons answered without a database read, of all since start"
+                        },
+                        "fastAnswers": {
+                          "type": "number"
+                        },
+                        "fallbacks": {
+                          "type": "number",
+                          "description": "fast answers dropped for the classic path (deadline or error), since start"
+                        },
+                        "lastFallback": {
+                          "type": "string",
+                          "enum": [
+                            "deadline",
+                            "error"
+                          ],
+                          "nullable": true
+                        },
+                        "shadowRate": {
+                          "type": "number"
+                        },
+                        "shadowDifferences": {
+                          "type": "number",
+                          "description": "FAST_ENGINE=shadow: sampled comparisons whose fast answer differed (any blocks moving to on)"
+                        },
+                        "shadow": {
+                          "type": "object",
+                          "properties": {
+                            "sampled": {
+                              "type": "number"
+                            },
+                            "same": {
+                              "type": "number"
+                            },
+                            "differences": {
+                              "type": "number"
+                            },
+                            "skipped": {
+                              "type": "number"
+                            },
+                            "errors": {
+                              "type": "number"
+                            },
+                            "lastDifferenceAt": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "sampled",
+                            "same",
+                            "differences",
+                            "skipped",
+                            "errors",
+                            "lastDifferenceAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "areaList": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "a hash of the area key: no location"
+                              },
+                              "radiusKm": {
+                                "type": "number"
+                              },
+                              "stores": {
+                                "type": "number"
+                              },
+                              "rows": {
+                                "type": "number"
+                              },
+                              "ageSeconds": {
+                                "type": "number"
+                              },
+                              "idleSeconds": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "radiusKm",
+                              "stores",
+                              "rows",
+                              "ageSeconds",
+                              "idleSeconds"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "engine",
+                        "chains",
+                        "areas",
+                        "stores",
+                        "memoryMb",
+                        "capMb",
+                        "paused",
+                        "pausedSeconds",
+                        "oldestAgeSeconds",
+                        "hitRate",
+                        "fastAnswers",
+                        "fallbacks",
+                        "lastFallback",
+                        "shadowRate",
+                        "shadowDifferences",
+                        "shadow",
+                        "areaList"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true,
+                      "description": "the fast compare path, with its snapshot areas, most recently used first (null: FAST_ENGINE=off)"
                     }
                   },
                   "required": [
                     "provider",
                     "stores",
-                    "prices"
+                    "prices",
+                    "promotions",
+                    "priceFiles",
+                    "fastEngine"
                   ],
                   "additionalProperties": false
                 }
@@ -1357,6 +2898,34 @@
                                   "additionalProperties": false,
                                   "nullable": true,
                                   "default": null
+                                },
+                                "promo": {
+                                  "type": "object",
+                                  "properties": {
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "clubOnly": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "label",
+                                    "clubOnly"
+                                  ],
+                                  "additionalProperties": false,
+                                  "nullable": true,
+                                  "default": null
+                                },
+                                "clubPrice": {
+                                  "type": "number",
+                                  "nullable": true,
+                                  "default": null
+                                },
+                                "promoEndsAt": {
+                                  "type": "string",
+                                  "nullable": true,
+                                  "default": null
                                 }
                               },
                               "required": [
@@ -1521,6 +3090,46 @@
                           },
                           "comparisonLine": {
                             "type": "string"
+                          },
+                          "promoData": {
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "current",
+                                  "not_current",
+                                  "none"
+                                ]
+                              },
+                              "publishedAt": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "state",
+                              "publishedAt"
+                            ],
+                            "additionalProperties": false,
+                            "default": {
+                              "state": "none",
+                              "publishedAt": null
+                            }
+                          },
+                          "priceSource": {
+                            "type": "string",
+                            "enum": [
+                              "files",
+                              "priceil"
+                            ],
+                            "nullable": true,
+                            "default": null
+                          },
+                          "pricesPublishedAt": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
                           }
                         },
                         "required": [
@@ -1758,6 +3367,34 @@
                                   "additionalProperties": false,
                                   "nullable": true,
                                   "default": null
+                                },
+                                "promo": {
+                                  "type": "object",
+                                  "properties": {
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "clubOnly": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "label",
+                                    "clubOnly"
+                                  ],
+                                  "additionalProperties": false,
+                                  "nullable": true,
+                                  "default": null
+                                },
+                                "clubPrice": {
+                                  "type": "number",
+                                  "nullable": true,
+                                  "default": null
+                                },
+                                "promoEndsAt": {
+                                  "type": "string",
+                                  "nullable": true,
+                                  "default": null
                                 }
                               },
                               "required": [
@@ -1922,6 +3559,46 @@
                           },
                           "comparisonLine": {
                             "type": "string"
+                          },
+                          "promoData": {
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "current",
+                                  "not_current",
+                                  "none"
+                                ]
+                              },
+                              "publishedAt": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "state",
+                              "publishedAt"
+                            ],
+                            "additionalProperties": false,
+                            "default": {
+                              "state": "none",
+                              "publishedAt": null
+                            }
+                          },
+                          "priceSource": {
+                            "type": "string",
+                            "enum": [
+                              "files",
+                              "priceil"
+                            ],
+                            "nullable": true,
+                            "default": null
+                          },
+                          "pricesPublishedAt": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
                           }
                         },
                         "required": [
@@ -2258,6 +3935,19 @@
                             "productDetails": 0,
                             "networkRequests": 0
                           }
+                        },
+                        "engine": {
+                          "type": "string",
+                          "enum": [
+                            "fast",
+                            "classic"
+                          ],
+                          "default": "classic"
+                        },
+                        "snapshotAgeMs": {
+                          "type": "number",
+                          "nullable": true,
+                          "default": null
                         }
                       },
                       "required": [

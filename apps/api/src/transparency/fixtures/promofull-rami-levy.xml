@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Rami Levy PromoFull: snippets of real promotions (2026-12-06), barcodes replaced; published gzip, UTF-8; club as an expression -->
+<Root>
+  <ChainID>7290058140886</ChainID>
+  <SubChainID>001</SubChainID>
+  <StoreID>733</StoreID>
+  <BikoretNo>4</BikoretNo>
+  <Promotions>
+    <Promotion>
+      <PromotionUpdateTime>2026-11-30T00:00:00.000</PromotionUpdateTime>
+      <AllowMultipleDiscounts>0</AllowMultipleDiscounts>
+      <PromotionID>0001500001</PromotionID>
+      <PromotionDescription>לחמניות שמינייה פילסברי 4ב16.90</PromotionDescription>
+      <PromotionStartDateTime>2026-12-01T00:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2026-12-15T23:59:00.000</PromotionEndDateTime>
+      <PromotionStartHour></PromotionStartHour>
+      <PromotionEndHour></PromotionEndHour>
+      <PromotionDays></PromotionDays>
+      <RedemptionLimit></RedemptionLimit>
+      <MinNoOfItemOffered>10</MinNoOfItemOffered>
+      <ClubID>0</ClubID>
+      <IsGiftItem></IsGiftItem>
+      <AdditionalIsCoupon>0</AdditionalIsCoupon>
+      <AdditionalRestrictions></AdditionalRestrictions>
+      <Remarks>לחמניות שמינייה פילסברי 4ב16.90</Remarks>
+      <Groups><Group><GroupID>1</GroupID><MinPurchaseAmount>0.00</MinPurchaseAmount><DiscountType>0</DiscountType>
+        <PromotionItems><PromotionItem><ItemCode>7290000000201</ItemCode><ItemType>1</ItemType><RewardType>1</RewardType><MinQty>4</MinQty><MaxQty></MaxQty><DiscountRate>27.16</DiscountRate><DiscountedPrice>16.90</DiscountedPrice><DiscountedPricePerMida>16.900</DiscountedPricePerMida><bIsWeighted>0</bIsWeighted></PromotionItem></PromotionItems>
+      </Group></Groups>
+    </Promotion>
+    <Promotion>
+      <PromotionID>0001500002</PromotionID>
+      <PromotionDescription>מיני סופגניה 8ב6.50 מעל 75 מו8</PromotionDescription>
+      <PromotionStartDateTime>2026-12-01T00:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2026-12-21T23:59:00.000</PromotionEndDateTime>
+      <RedemptionLimit>8</RedemptionLimit>
+      <ClubID>0</ClubID>
+      <AdditionalIsCoupon>0</AdditionalIsCoupon>
+      <Groups><Group><GroupID>1</GroupID><MinPurchaseAmount>75.00</MinPurchaseAmount><DiscountType>0</DiscountType>
+        <PromotionItems><PromotionItem><ItemCode>7290000000202</ItemCode><RewardType>10</RewardType><MinQty>8</MinQty><DiscountRate>40.00</DiscountRate><DiscountedPrice>6.50</DiscountedPrice><bIsWeighted>0</bIsWeighted></PromotionItem></PromotionItems>
+      </Group></Groups>
+    </Promotion>
+    <Promotion>
+      <PromotionID>0001500003</PromotionID>
+      <PromotionDescription>שמן קנולה 2ב20 למחזיקי כרטיס</PromotionDescription>
+      <PromotionStartDateTime>2026-12-01T00:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2026-12-21T23:59:00.000</PromotionEndDateTime>
+      <ClubID>((2=מועדון לקוחות אשראי))&amp;(3=תווי זיכוי מימוש|3=מולטיפס תו רמי לוי|3=עיגול אגורות)</ClubID>
+      <AdditionalIsCoupon>0</AdditionalIsCoupon>
+      <Groups><Group><GroupID>1</GroupID>
+        <PromotionItems><PromotionItem><ItemCode>7290000000203</ItemCode><RewardType>10</RewardType><MinQty>2</MinQty><DiscountRate>20.00</DiscountRate><DiscountedPrice>20.00</DiscountedPrice><bIsWeighted>0</bIsWeighted></PromotionItem></PromotionItems>
+      </Group></Groups>
+    </Promotion>
+    <Promotion>
+      <PromotionID>0001500004</PromotionID>
+      <PromotionDescription>קפה 3ב30 לחברי המועדון</PromotionDescription>
+      <PromotionStartDateTime>2026-12-01T00:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2026-12-21T23:59:00.000</PromotionEndDateTime>
+      <ClubID>(1=מועדון שיווק   השקמה|1=מועדון חברתי)</ClubID>
+      <AdditionalIsCoupon>0</AdditionalIsCoupon>
+      <Groups><Group><GroupID>1</GroupID>
+        <PromotionItems>
+          <PromotionItem><ItemCode>7290000000204</ItemCode><RewardType>10</RewardType><MinQty>3</MinQty><DiscountRate>25.00</DiscountRate><DiscountedPrice>30.00</DiscountedPrice><bIsWeighted>0</bIsWeighted></PromotionItem>
+          <PromotionItem><ItemCode>7290000000205</ItemCode><RewardType>10</RewardType><MinQty>3</MinQty><DiscountRate>25.00</DiscountRate><DiscountedPrice>30.00</DiscountedPrice><bIsWeighted>0</bIsWeighted></PromotionItem>
+        </PromotionItems>
+      </Group></Groups>
+    </Promotion>
+    <Promotion>
+      <PromotionID>0001500005</PromotionID>
+      <PromotionDescription>קופון יוגורט 150גר חלב הארץ מתנה</PromotionDescription>
+      <PromotionStartDateTime>2026-12-01T00:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2026-12-21T23:59:00.000</PromotionEndDateTime>
+      <ClubID>0</ClubID>
+      <AdditionalIsCoupon>0</AdditionalIsCoupon>
+      <Groups>
+        <Group><GroupID>1</GroupID><PromotionItems><PromotionItem><ItemCode>7290000000206</ItemCode><RewardType>0</RewardType><MinQty>1</MinQty><DiscountedPrice>0.20</DiscountedPrice></PromotionItem></PromotionItems></Group>
+        <Group><GroupID>2</GroupID><PromotionItems><PromotionItem><ItemCode>7290000000207</ItemCode><RewardType>0</RewardType><MinQty>2</MinQty><DiscountedPrice>0.10</DiscountedPrice></PromotionItem></PromotionItems></Group>
+      </Groups>
+    </Promotion>
+    <Promotion>
+      <PromotionID>0001400000</PromotionID>
+      <PromotionDescription>מבצע שהסתיים</PromotionDescription>
+      <PromotionStartDateTime>2026-11-01T00:00:00.000</PromotionStartDateTime>
+      <PromotionEndDateTime>2026-11-30T23:59:00.000</PromotionEndDateTime>
+      <ClubID>0</ClubID>
+      <AdditionalIsCoupon>0</AdditionalIsCoupon>
+      <Groups><Group><GroupID>1</GroupID><PromotionItems><PromotionItem><ItemCode>7290000000208</ItemCode><RewardType>3</RewardType><MinQty>1</MinQty><DiscountedPrice>9.90</DiscountedPrice></PromotionItem></PromotionItems></Group></Groups>
+    </Promotion>
+  </Promotions>
+</Root>

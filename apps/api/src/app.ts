@@ -55,6 +55,12 @@ import type { DistanceProvider, StoreRepository } from './repos/stores';
 import type { PriceFetcher } from './prices/fetcher';
 import type { PriceCacheRepository } from './prices/price-cache';
 import { ClubCatalog, type ClubRegistryFile } from './clubs/catalog';
+import { TransparencyHealthSchema, type TransparencyHealth } from './transparency/status';
+import type { FilePriceSource } from './prices/files/compare-source';
+import type { AreaSnapshots } from './compare/snapshots';
+import type { PackSizeRepository } from './prices/pack-sizes';
+import { PriceFilesHealthSchema, priceFilesTrouble, type PriceFilesHealth } from './prices/files/status';
+import type { PromotionSource } from './compare/service';
 
 /**
  * A new user's starter basket (GET /v1/baskets/sample). Staple products by barcode come first (the popular baskets' list: chosen by
@@ -99,6 +105,23 @@ export interface AppDeps {
   sampleBasket?: { barcodes: string[]; queries?: string[] };
   /** the price source's rate limiter and request queue (PriceIL), for GET /v1/health */
   priceSource?: { health(): PriceSourceHealth };
+  /** the daily promotions ingest from the chains' transparency files (Phase 10), for GET /v1/health and /v1/status */
+  transparency?: { status(now: Date): Promise<TransparencyHealth> };
+  /** chain promotions for comparisons and the clubs those chains offer (Phase 10) */
+  promotions?: PromotionSource;
+  /**
+   * the chains' price files (Phase 11 Layer 1): `status` for GET /v1/health and /v1/status (shadow and on); `compare` prices stores
+   * served from files in comparisons (only with PRICE_FILES_MODE=on)
+   */
+  priceFiles?: { status(): PriceFilesHealth; compare?: FilePriceSource };
+  /** pack sizes known locally (Phase 11 Layer 3): basket price sources */
+  packSizes?: PackSizeRepository;
+  /** the fast path's area snapshots (Phase 11 Layer 3); without them the fast path reads the database every time */
+  snapshots?: AreaSnapshots;
+  /** prepare the most compared areas' snapshots after start (main only) */
+  warmUpSnapshots?: boolean;
+  /** the FAST_ENGINE=shadow sample's draw (tests); default Math.random */
+  random?: () => number;
   now?: () => Date;
   /** capture log output (tests) */
   logStream?: Writable;
@@ -116,6 +139,28 @@ export const PriceSourceHealthSchema = z.object({
   keyed: z.boolean().describe('an API key is configured (the key itself is never shown)'),
 });
 export type PriceSourceHealth = z.infer<typeof PriceSourceHealthSchema>;
+/** the fast compare path (Phase 11 Layer 3, design section 7): counts, sizes and times only, never a location or an error text */
+export const FastEngineHealthSchema = z.object({
+  engine: z.enum(['off', 'shadow', 'on']).describe('FAST_ENGINE'),
+  chains: z.union([z.literal('all'), z.array(z.string())]).describe('FAST_ENGINE_CHAINS: the chain ids the fast path serves'),
+  areas: z.number(),
+  stores: z.number(),
+  memoryMb: z.number().describe('estimated size of the rows held'),
+  capMb: z.number(),
+  paused: z.boolean().describe('heap above 80 % of its limit: nothing new is kept (comparisons still answer)'),
+  pausedSeconds: z.number(),
+  oldestAgeSeconds: z.number().nullable(),
+  hitRate: z.number().nullable().describe('comparisons answered without a database read, of all since start'),
+  fastAnswers: z.number(),
+  fallbacks: z.number().describe('fast answers dropped for the classic path (deadline or error), since start'),
+  lastFallback: z.enum(['deadline', 'error']).nullable(),
+  shadowRate: z.number(),
+  shadowDifferences: z.number().describe('FAST_ENGINE=shadow: sampled comparisons whose fast answer differed (any blocks moving to on)'),
+  shadow: z.object({ sampled: z.number(), same: z.number(), differences: z.number(), skipped: z.number(), errors: z.number(), lastDifferenceAt: z.string().nullable() }),
+});
+/** snapshots paused for longer than this turn health degraded (design section 7) */
+const SNAPSHOT_PAUSE_DEGRADED_SECONDS = 600;
+
 export const HealthResponseSchema = z.object({
   status: z.enum(['ok', 'degraded', 'error']).describe('error (HTTP 503): the database does not answer; degraded: up, but store data is still loading or the price source is blocking us'),
   provider: z.string(),
@@ -128,6 +173,9 @@ export const HealthResponseSchema = z.object({
     .object({ rows: z.number(), stale: z.number().describe('prices older than PRICE_CACHE_TTL_HOURS (still served, refreshed in the background)'), staleAfterHours: z.number(), oldest: z.string().nullable(), newest: z.string().nullable() })
     .nullable(),
   lastRefresh: z.object({ at: z.string(), jobs: z.number() }).nullable().describe('the last plan of the background refresh (null: not run yet, or refresh off)'),
+  promotions: TransparencyHealthSchema.nullable().describe("promotions from the chains' transparency files (null: demo data, or TRANSPARENCY_ENABLED=false)"),
+  prices: PriceFilesHealthSchema.nullable().describe("regular prices from the chains' price files (null: PRICE_FILES_MODE=off, demo data, or TRANSPARENCY_ENABLED=false)"),
+  snapshots: FastEngineHealthSchema.nullable().describe('the fast compare path and its area snapshots (null: FAST_ENGINE=off)'),
 });
 
 export async function buildApp(deps: AppDeps) {
@@ -201,7 +249,7 @@ export async function buildApp(deps: AppDeps) {
 
   // streaming pays off only when prices are fetched live (basket sources); demo data answers at once
   const settings = publicSettings(env, { streaming: isBasketProvider(deps.data.provider) });
-  const clubs = new ClubCatalog({ provider: deps.data.provider, stores: deps.stores, registry: deps.clubRegistry, log: app.log });
+  const clubs = new ClubCatalog({ provider: deps.data.provider, stores: deps.stores, registry: deps.clubRegistry, transparency: deps.promotions, log: app.log });
   const compare = new CompareService({
     data: deps.data,
     stores: deps.stores,
@@ -213,7 +261,17 @@ export async function buildApp(deps: AppDeps) {
     prioritizeStores: deps.storeSync ? (ids) => deps.storeSync!.prioritize(ids) : undefined,
     prices: deps.prices,
     clubs,
+    promotions: deps.promotions,
+    files: deps.priceFiles?.compare,
+    packSizes: deps.packSizes,
+    snapshots: deps.snapshots,
+    random: deps.random,
   });
+  // the most compared areas of the last 7 days, prepared in the background once the server runs (FAST_ENGINE shadow or on)
+  if (deps.warmUpSnapshots)
+    app.addHook('onReady', async () => {
+      setImmediate(() => void compare.warmUp().then((n) => n && app.log.info({ areas: n }, `fast compare path: ${n} area snapshots prepared`)).catch((e) => app.log.warn({ err: e instanceof Error ? e.message : String(e) }, 'area snapshot warm-up failed')));
+    });
 
   /* ---------------------------------- v1 ---------------------------------- */
   await app.register(
@@ -263,9 +321,30 @@ export async function buildApp(deps: AppDeps) {
               database.ok = false;
             }
           }
-          const status = !dbOk ? 'error' : !stores.ready || (priceSource?.blockedForSeconds ?? 0) > 0 ? 'degraded' : 'ok';
+          let promotions: TransparencyHealth | null = null;
+          if (dbOk && deps.transparency) {
+            try {
+              promotions = await deps.transparency.status(now);
+            } catch {
+              promotions = null;
+            }
+          }
+          let prices: PriceFilesHealth | null = null;
+          if (dbOk && deps.priceFiles) {
+            try {
+              prices = deps.priceFiles.status();
+            } catch {
+              prices = null;
+            }
+          }
+          // a chain whose last run failed keeps regular prices: up, but degraded; so is a chain meant to be on files that fell back
+          const promoTrouble = !!promotions?.chains.some((c) => c.lastRun && !c.lastRun.ok);
+          // snapshots paused for long: degraded (cold snapshots alone never are)
+          const snapshots = compare.engineStatus(now.getTime());
+          const snapshotTrouble = (snapshots?.pausedSeconds ?? 0) > SNAPSHOT_PAUSE_DEGRADED_SECONDS;
+          const status = !dbOk ? 'error' : !stores.ready || (priceSource?.blockedForSeconds ?? 0) > 0 || promoTrouble || priceFilesTrouble(prices) || snapshotTrouble ? 'degraded' : 'ok';
           if (!dbOk) reply.status(503);
-          return { status, provider: deps.data.provider.name, uptimeSeconds: Math.round((Date.now() - startedAt) / 1000), database, stores, priceSource, queue, cache, lastRefresh } as const;
+          return { status, provider: deps.data.provider.name, uptimeSeconds: Math.round((Date.now() - startedAt) / 1000), database, stores, priceSource, queue, cache, lastRefresh, promotions, prices, snapshots } as const;
         },
       );
 
@@ -275,13 +354,26 @@ export async function buildApp(deps: AppDeps) {
           schema: {
             tags: ['meta'],
             summary: 'Store data status: ready flag, store count by location precision, background geocoding progress; price cache and refresh queue',
-            response: { 200: z.object({ provider: z.string(), stores: z.object({ ready: z.boolean(), count: z.number(), byPrecision: z.record(z.number()), geocoding: z.object({ done: z.number(), total: z.number() }).nullable() }), prices: z.record(z.unknown()).nullable() }) },
+            response: {
+              200: z.object({
+                provider: z.string(),
+                stores: z.object({ ready: z.boolean(), count: z.number(), byPrecision: z.record(z.number()), geocoding: z.object({ done: z.number(), total: z.number() }).nullable() }),
+                prices: z.record(z.unknown()).nullable(),
+                promotions: TransparencyHealthSchema.nullable(),
+                priceFiles: PriceFilesHealthSchema.nullable(),
+                fastEngine: FastEngineHealthSchema.extend({
+                  areaList: z.array(z.object({ id: z.string().describe('a hash of the area key: no location'), radiusKm: z.number(), stores: z.number(), rows: z.number(), ageSeconds: z.number(), idleSeconds: z.number() })),
+                }).nullable().describe('the fast compare path, with its snapshot areas, most recently used first (null: FAST_ENGINE=off)'),
+              }),
+            },
           },
           config: { rateLimit: false },
         },
         async () => {
           const s = deps.storeSync?.status();
-          return { provider: deps.data.provider.name, stores: { ready: s ? s.ready : true, count: s ? s.storeCount : await deps.stores.count(), byPrecision: await deps.stores.precisionCounts(), geocoding: s?.geocoding ?? null }, prices: deps.refresher ? await deps.refresher.status() : null };
+          const nowMs = (deps.now?.() ?? new Date()).getTime();
+          const engine = compare.engineStatus(nowMs);
+          return { provider: deps.data.provider.name, stores: { ready: s ? s.ready : true, count: s ? s.storeCount : await deps.stores.count(), byPrecision: await deps.stores.precisionCounts(), geocoding: s?.geocoding ?? null }, prices: deps.refresher ? await deps.refresher.status() : null, promotions: deps.transparency ? await deps.transparency.status(deps.now?.() ?? new Date()) : null, priceFiles: deps.priceFiles ? deps.priceFiles.status() : null, fastEngine: engine ? { ...engine, areaList: compare.snapshotAreas(nowMs) } : null };
         },
       );
 
@@ -360,9 +452,12 @@ export async function buildApp(deps: AppDeps) {
         });
         let open = true;
         req.raw.on('close', () => (open = false));
-        const emit = (event: string, data: unknown) => {
-          if (open) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-        };
+        // resolves once the event has been handed to the OS (the fast path waits for its first store to go out, D-48)
+        const emit = (event: string, data: unknown) =>
+          new Promise<void>((done) => {
+            if (!open) return done();
+            res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`, () => done());
+          });
         let status = 'done';
         try {
           const final = await compare.compare(parsed.data, { onProgress: (p) => emit('progress', p) });
@@ -392,6 +487,8 @@ export async function buildApp(deps: AppDeps) {
         const counts = new Map<string, number>();
         for (const s of near) counts.set(s.city, (counts.get(s.city) ?? 0) + 1);
         const area = near.length ? [...counts.entries()].sort((a, b) => b[1] - a[1] || near.findIndex((s) => s.city === a[0]) - near.findIndex((s) => s.city === b[0]))[0]![0] : null;
+        // the fast path's area snapshot for this basket, built in the background (Phase 11 Layer 3; nothing when FAST_ENGINE=off)
+        void compare.prepareArea(location, radiusKm, productIds).catch((e) => req.log.warn({ err: e instanceof Error ? e.message : String(e) }, 'area snapshot preparation failed'));
         if (!deps.refresher?.prewarm) return { area, prewarm: { enabled: false, queued: 0 } };
         let queued = 0;
         try {

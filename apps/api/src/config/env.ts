@@ -67,6 +67,8 @@ const EnvSchema = z.object({
   PRICEIL_STORE_GEOCODE: z.enum(['address', 'city', 'off']).default('address'),
   /** how often branches are re-synced from the provider (hours) */
   STORE_SYNC_INTERVAL_HOURS: z.coerce.number().default(24),
+  /** false: never ask the provider for its store list (no sync, no timer); the stores already in the database are served */
+  STORE_SYNC_ENABLED: bool.default('true'),
 
   /** nominatim | google */
   GEOCODER: z.enum(['nominatim', 'google']).default('nominatim'),
@@ -116,6 +118,49 @@ const EnvSchema = z.object({
   POPULAR_BASKETS_FILE: z.string().default('../../data/popular-baskets.json'),
   /** per chain of the real source: does it supply club prices (docs/CLUBS_DATA.md); relative to the API's working directory */
   CLUBS_FILE: z.string().default('../../data/clubs.json'),
+  // promotions and club prices from the chains' price-transparency files (Phase 10, docs/TRANSPARENCY_NOTES.md); PriceIL basket mode only
+  /** fetch the chains' PromoFull files once a day and apply their promotions on top of PriceIL's regular prices */
+  TRANSPARENCY_ENABLED: bool.default('true'),
+  /** chains to fetch: shufersal, rami_levy, carrefour, victory (comma-separated) */
+  TRANSPARENCY_CHAINS: z.string().default('shufersal,rami_levy,carrefour,victory'),
+  /** the daily run starts after this Israel time (the chains publish PromoFull between 00:10 and 06:00) */
+  TRANSPARENCY_RUN_AT: z.string().regex(/^\d{1,2}:\d{2}$/).default('06:30'),
+  /** promotions from a file published longer ago than this are not applied (regular price, "not current") */
+  TRANSPARENCY_MAX_AGE_HOURS: z.coerce.number().positive().default(36),
+  /** chain file store → DB store ids (pnpm transparency:stores); relative to the API's working directory */
+  TRANSPARENCY_STORES_FILE: z.string().default('../../data/transparency-stores.json'),
+  /** per request to a chain's portal (ms) */
+  TRANSPARENCY_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
+  // regular prices from the chains' own price files (Phase 11 Layer 1, docs/PHASE11_LAYER1_DESIGN.md section 11); PriceIL basket mode
+  // with the Phase 10 promotions on (the same target branches and store mapping)
+  /** off: nothing is ingested. shadow: the files are ingested and checked, the comparison stays on PriceIL. ("on", the per-chain
+   *  switch, comes with the compare path and needs the owner's agreement check C6 first) */
+  PRICE_FILES_MODE: z.enum(['off', 'shadow']).default('off'),
+  /** chains whose price files are ingested (a subset of TRANSPARENCY_CHAINS) */
+  PRICE_FILES_CHAINS: z.string().default('shufersal,rami_levy,carrefour,victory'),
+  /** the hourly Price files of Rami Levy and Victory (minute 20 of every hour after the daily pass, until 23:20) */
+  PRICE_FILES_DELTAS: bool.default('false'),
+  /** the daily full pass starts after this Israel time (the chains publish PriceFull by about 05:15) */
+  PRICE_FILES_RUN_AT: z.string().regex(/^\d{1,2}:\d{2}$/).default('07:00'),
+  /** the eval baskets whose barcodes fitness check C3 looks for; relative to the API's working directory */
+  PRICE_FILES_EVAL_FILE: z.string().default('../../data/eval-baskets.json'),
+  /** Phase 11 Layer 3: off = the classic compare path only; shadow = the classic path answers and, for a sample of requests, the
+   *  fast path runs afterwards and any difference is logged and counted; on = the fast path (local data only, no network while
+   *  answering), with the classic path as its fallback. Turning shadow or on for the real API is the owner's call. */
+  FAST_ENGINE: z.enum(['off', 'shadow', 'on']).default('off'),
+  /** the chains whose stores the fast path serves: `all`, or a comma list of chain keys (shufersal, rami_levy, carrefour, victory)
+   *  or chain ids; other chains' stores in the same comparison go through the classic path (fetched when not cached) */
+  FAST_ENGINE_CHAINS: z.string().default('all'),
+  /** with FAST_ENGINE=shadow: the share of comparisons that also run the fast path (0–1) */
+  FAST_ENGINE_SHADOW_RATE: z.coerce.number().min(0).max(1).default(0.1),
+  /** a fast answer that takes longer than this is dropped and the classic path answers instead */
+  FAST_ENGINE_DEADLINE_MS: z.coerce.number().int().positive().default(250),
+  /** stores the fast path considers per area (design default 4): the nearest, chain-diverse set, of which only the first
+   *  REFRESH_STORES_PER_AREA are ever fetched from PriceIL; the others count only when their prices are already local */
+  FAST_ENGINE_STORES: z.coerce.number().int().min(1).max(1000).default(300),
+  /** the fast path's area snapshots: estimated memory cap (least recently used areas go first above it) and idle expiry */
+  SNAPSHOT_MEMORY_MB: z.coerce.number().positive().default(256),
+  SNAPSHOT_IDLE_MINUTES: z.coerce.number().positive().default(120),
   /** what promo minPurchase is compared to: regular (default) | after_item_promos */
   MIN_PURCHASE_BASIS: z.enum(['regular', 'after_item_promos']).default('regular'),
   PROMO_MAX_STATES: z.coerce.number().default(50000),

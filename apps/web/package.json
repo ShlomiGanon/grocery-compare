@@ -11,6 +11,7 @@
     "lint": "eslint --max-warnings 0 src"
   },
   "dependencies": {
+    "@grocery/client": "workspace:*",
     "@grocery/shared": "workspace:*",
     "leaflet": "^1.9.4",
     "lucide-react": "0.468.0",

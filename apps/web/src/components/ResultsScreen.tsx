@@ -119,7 +119,7 @@ function OptionCard({ o, idx, index, cheapest }: { o: CompareOption; idx: number
       {/* the store next to the others: vs. the cheapest total and the nearest store */}
       <p className="comparison-line tabular" data-testid="comparison-line"><Speakable text={o.comparisonLine} /></p>
 
-      {(partial || o.savings > 0 || o.clubSavings > 0 || o.unreliableItemCount > 0 || o.staleItemCount > 0) && (
+      {(partial || o.savings > 0 || o.clubSavings > 0 || o.unreliableItemCount > 0 || o.staleItemCount > 0 || o.promoData?.state === 'not_current') && (
         <div className="store-badges">
           {partial && (
             <span className="badge warn" data-testid="missing-badge">
@@ -127,7 +127,11 @@ function OptionCard({ o, idx, index, cheapest }: { o: CompareOption; idx: number
             </span>
           )}
           {o.savings > 0 && <span className="badge ok">חיסכון <Money value={o.savings} /></span>}
-          {o.clubSavings > 0 && <span className="badge club">מועדון <Money value={o.clubSavings} /></span>}
+          {/* the club share of the saving, named in words; the colour only repeats it */}
+          {o.clubSavings > 0 && <span className="badge club" data-testid="club-savings">חיסכון מועדון <Money value={o.clubSavings} /></span>}
+          {o.promoData?.state === 'not_current' && (
+            <span className="badge warn" data-testid="promos-not-current"><AlertTriangle className="icon" aria-hidden="true" />מבצעים לא עדכניים · מחיר רגיל</span>
+          )}
           {o.unreliableItemCount > 0 && (
             <span className="badge warn" data-testid="unreliable-badge">{o.unreliableItemCount} מחירים פחות אמינים</span>
           )}
@@ -565,9 +569,10 @@ export default function ResultsScreen() {
                       where={<>{storeAddress(o.store)} · <span className="badge warn" data-testid="unknown-location">מיקום לא ידוע · אין נתוני מרחק</span></>}
                     >
                       <p className="comparison-line tabular"><Speakable text={o.comparisonLine} /></p>
-                      {(o.savings > 0 || o.unreliableItemCount > 0 || o.staleItemCount > 0) && (
+                      {(o.savings > 0 || o.clubSavings > 0 || o.unreliableItemCount > 0 || o.staleItemCount > 0) && (
                         <div className="store-badges">
                           {o.savings > 0 && <span className="badge ok">חיסכון <Money value={o.savings} /></span>}
+                          {o.clubSavings > 0 && <span className="badge club">חיסכון מועדון <Money value={o.clubSavings} /></span>}
                           {o.unreliableItemCount > 0 && <span className="badge warn">{o.unreliableItemCount} מחירים פחות אמינים</span>}
                           {o.staleItemCount > 0 && <span className="badge warn"><AlertTriangle className="icon" aria-hidden="true" />{o.staleItemCount} מחירים לא מעודכנים</span>}
                         </div>

@@ -11,7 +11,7 @@ function opt(id: string, total: number, km: number, score: number, missing: stri
     rank: 0,
     store: { id, chainId: 'c' + id, chainName: 'רשת ' + id, name: 'סניף ' + id, address: '', city: 'עיר', location: { lat: 32, lng: 34.8 }, locationPrecision: precision },
     distanceKm: km,
-    items: have.map((p) => ({ productId: p, nameHe: p, qty: 1, unitPrice: per, regularTotal: per, finalTotal: per, appliedPromos: [], priceUpdatedAt: '2026-12-01T00:00:00Z', isStale: false, priceSource: 'exact' as const, match: null })),
+    items: have.map((p) => ({ productId: p, nameHe: p, qty: 1, unitPrice: per, regularTotal: per, finalTotal: per, appliedPromos: [], priceUpdatedAt: '2026-12-01T00:00:00Z', isStale: false, priceSource: 'exact' as const, match: null, promo: null, clubPrice: null, promoEndsAt: null })),
     appliedPromos: [],
     subtotal: total,
     savings: 0,
@@ -28,6 +28,9 @@ function opt(id: string, total: number, km: number, score: number, missing: stri
     basketItemCount: all.length,
     relative: { totalDiff: 0, sameItemsOnly: false, distanceDiffKm: null },
     comparisonLine: '',
+    promoData: { state: 'none' as const, publishedAt: null },
+    priceSource: null,
+    pricesPublishedAt: null,
   };
 }
 

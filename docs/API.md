@@ -47,11 +47,17 @@ Liveness and operator state. No auth, no rate limit. 200 when the database answe
   (`priceSource.blockedForSeconds` > 0).
 - `priceSource`, `queue`, `cache` and `lastRefresh` are `null` with demo data (no external source). `keyed` says whether a
   PriceIL key is set; the key itself, the JWT secret, URLs and file paths never appear (tested).
+- `snapshots` (Phase 11 Layer 3; `null` with `FAST_ENGINE=off`): `{ engine, chains, areas, stores, memoryMb, capMb, paused,
+  pausedSeconds, oldestAgeSeconds, hitRate, fastAnswers, fallbacks, lastFallback: "deadline" | "error" | null, shadowRate,
+  shadowDifferences, shadow: { sampled, same, differences, skipped, errors, lastDifferenceAt } }`. `degraded` also when `paused` has
+  lasted more than 10 minutes.
 
 ### `GET /v1/status`
 
 Store-data and price-cache progress, for the first start with real prices: `{ provider, stores: { ready, count, byPrecision,
-geocoding: { done, total } | null }, prices: { running, lastPlan, jobs, cache, done, failed, queuedRequests } | null }`.
+geocoding: { done, total } | null }, prices: { running, lastPlan, jobs, cache, done, failed, queuedRequests } | null, promotions,
+priceFiles, fastEngine }`. `fastEngine` (null with `FAST_ENGINE=off`) is health's `snapshots` block plus `areaList`: the areas held,
+most recently used first, `{ id, radiusKm, stores, rows, ageSeconds, idleSeconds }`; `id` is a hash, never the location.
 
 ### `GET /v1/settings`
 

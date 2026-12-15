@@ -5,6 +5,19 @@ chain) and Layer 2 (`docs/PHASE11_LAYER2_DESIGN.md`: registry learning, store se
 that reads them. The engine itself (`evaluateStore`, `priceBasket`, `applyClubPricing`, `rank`) does not change: Layer 3 changes how
 its inputs are gathered and in what order stores are evaluated.
 
+Implementation (on `feature/11-layer3`, branched from `feature/11-layer2`, not merged before v1.1.0), in three stages with the
+choices in DECISIONS.md D-45. **Stage A (2026-12-08), results match:** `FAST_ENGINE=off|on` and `FAST_ENGINE_DEADLINE_MS`; the fast
+path answers from local data only (R3), kept pack sizes (`pack_sizes`), the fallback (R6, counted), `meta.engine` and
+`meta.snapshotAgeMs`, and the golden corpus of section 5 (300 seeded cases, CI). **Stage B (2026-12-08, D-46):** area snapshots of
+exact rows (section 4, read-through, invalidated by price-change events), `FAST_ENGINE_STORES`, the states-only search bound, the
+streamed first store, preparation and warm-up, the speed rows (`engine:measure` in process instead of `measure.mjs`) and the CI
+guard; R1 met warm (p95 49 ms) and at the limit cold (p95 97–108 ms), R2 not met (first store p95 56 ms). **Stage C (2026-12-08,
+D-47):** `FAST_ENGINE=shadow` with `FAST_ENGINE_SHADOW_RATE`, `FAST_ENGINE_CHAINS`, `pnpm prices:pin`, the `snapshots` block of
+`/v1/health` with the pause rule, and `fastEngine` in `/v1/status` (areas by an opaque id, not the key). Findings, with the test
+environment: [PHASE11_LAYER3_FINDINGS.md](PHASE11_LAYER3_FINDINGS.md). **After stage C (D-48):** promotions held in the snapshot in
+a fixed order shared with the classic path; R2 met (first store p95 22–25 ms); R1 met warm, cold p95 just over (101–102 ms).
+Rollout steps 2 and 3 (section 9) are approved by the owner and wait for the merge and deploy.
+
 ## 1. Requirements R1–R8
 
 | # | Requirement (plan, revision 4) | How it is met | Proven by |

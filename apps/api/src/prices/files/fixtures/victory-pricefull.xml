@@ -1,0 +1,179 @@
+<Root>
+  <ChainID>7290696200003</ChainID>
+  <SubChainID>001</SubChainID>
+  <StoreID>075</StoreID>
+  <BikoretNo>0</BikoretNo>
+  <Items>
+    <Item>
+      <PriceUpdateTime>2022-07-10T15:09:33.000</PriceUpdateTime>
+      <ItemCode>319</ItemCode>
+      <LastSaleDateTime>2026-12-04T11:39:41.000</LastSaleDateTime>
+      <ItemType>0</ItemType>
+      <ItemName>תו סיבוס פטור מעמ</ItemName>
+      <ManufactureName />
+      <ManufactureCountry />
+      <ManufactureItemDescription />
+      <UnitQty />
+      <Quantity />
+      <UnitOfMeasure />
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>1</QtyInPackage>
+      <ItemPrice>0.01</ItemPrice>
+      <UnitOfMeasurePrice>0.01</UnitOfMeasurePrice>
+      <AllowDiscount>0</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2022-07-10T15:09:33.000</PriceUpdateTime>
+      <ItemCode>321</ItemCode>
+      <LastSaleDateTime>2026-12-04T11:28:34.000</LastSaleDateTime>
+      <ItemType>0</ItemType>
+      <ItemName>תן ביס פטור מעמ</ItemName>
+      <ManufactureName />
+      <ManufactureCountry />
+      <ManufactureItemDescription />
+      <UnitQty />
+      <Quantity />
+      <UnitOfMeasure />
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>1</QtyInPackage>
+      <ItemPrice>0.01</ItemPrice>
+      <UnitOfMeasurePrice>0.01</UnitOfMeasurePrice>
+      <AllowDiscount>0</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2025-09-14T07:53:57.000</PriceUpdateTime>
+      <ItemCode>1193</ItemCode>
+      <LastSaleDateTime>2026-09-09T11:05:30.000</LastSaleDateTime>
+      <ItemType>0</ItemType>
+      <ItemName>תיבה 24 יח` פחיות קוקה קולה</ItemName>
+      <ManufactureName />
+      <ManufactureCountry />
+      <ManufactureItemDescription />
+      <UnitQty />
+      <Quantity />
+      <UnitOfMeasure />
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>1</QtyInPackage>
+      <ItemPrice>101.9</ItemPrice>
+      <UnitOfMeasurePrice>101.9</UnitOfMeasurePrice>
+      <AllowDiscount>0</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2026-11-29T15:56:29.000</PriceUpdateTime>
+      <ItemCode>2002</ItemCode>
+      <LastSaleDateTime>2026-12-04T13:23:50.000</LastSaleDateTime>
+      <ItemType>0</ItemType>
+      <ItemName>אשכולית אדומה ישראל</ItemName>
+      <ManufactureName />
+      <ManufactureCountry />
+      <ManufactureItemDescription />
+      <UnitQty>קילוגרם</UnitQty>
+      <Quantity>1</Quantity>
+      <UnitOfMeasure>1 קילוגרם</UnitOfMeasure>
+      <bIsWeighted>1</bIsWeighted>
+      <QtyInPackage>1</QtyInPackage>
+      <ItemPrice>9.9</ItemPrice>
+      <UnitOfMeasurePrice>9.9</UnitOfMeasurePrice>
+      <AllowDiscount>0</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2026-10-19T07:48:54.000</PriceUpdateTime>
+      <ItemCode>7290017043005</ItemCode>
+      <LastSaleDateTime>2026-12-04T08:03:54.000</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>כרובית ישראל</ItemName>
+      <ManufactureName />
+      <ManufactureCountry />
+      <ManufactureItemDescription />
+      <UnitQty>קילוגרם</UnitQty>
+      <Quantity>1</Quantity>
+      <UnitOfMeasure>1 קילוגרם</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>1</QtyInPackage>
+      <ItemPrice>11.9</ItemPrice>
+      <UnitOfMeasurePrice>11.9</UnitOfMeasurePrice>
+      <AllowDiscount>0</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2026-03-15T14:30:29.000</PriceUpdateTime>
+      <ItemCode>2857585808587</ItemCode>
+      <LastSaleDateTime>2026-12-04T14:04:56.000</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>שום יבש ארוז תוצרת סין</ItemName>
+      <ManufactureName />
+      <ManufactureCountry />
+      <ManufactureItemDescription />
+      <UnitQty>קילוגרם</UnitQty>
+      <Quantity>1</Quantity>
+      <UnitOfMeasure>1 קילוגרם</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>1</QtyInPackage>
+      <ItemPrice>7</ItemPrice>
+      <UnitOfMeasurePrice>7</UnitOfMeasurePrice>
+      <AllowDiscount>0</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2026-11-10T16:15:26.000</PriceUpdateTime>
+      <ItemCode>7290017593227</ItemCode>
+      <LastSaleDateTime>2026-12-04T08:35:07.000</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>פסיפלורה ארוזה</ItemName>
+      <ManufactureName />
+      <ManufactureCountry />
+      <ManufactureItemDescription />
+      <UnitQty>קילוגרם</UnitQty>
+      <Quantity>1</Quantity>
+      <UnitOfMeasure>1 קילוגרם</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>1</QtyInPackage>
+      <ItemPrice>19.9</ItemPrice>
+      <UnitOfMeasurePrice>19.9</UnitOfMeasurePrice>
+      <AllowDiscount>0</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2023-01-15T07:50:02.000</PriceUpdateTime>
+      <ItemCode>1385104</ItemCode>
+      <LastSaleDateTime>2026-11-24T22:44:12.000</LastSaleDateTime>
+      <ItemType>0</ItemType>
+      <ItemName>אוסובוקו טרי ארוז מוכשר</ItemName>
+      <ManufactureName />
+      <ManufactureCountry />
+      <ManufactureItemDescription />
+      <UnitQty>גרם</UnitQty>
+      <Quantity>1</Quantity>
+      <UnitOfMeasure>גרם 100</UnitOfMeasure>
+      <bIsWeighted>1</bIsWeighted>
+      <QtyInPackage>1</QtyInPackage>
+      <ItemPrice>52</ItemPrice>
+      <UnitOfMeasurePrice>5200</UnitOfMeasurePrice>
+      <AllowDiscount>0</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2026-10-19T07:48:54.000</PriceUpdateTime>
+      <ItemCode>195951412115</ItemCode>
+      <LastSaleDateTime>2026-11-26T13:01:36.000</LastSaleDateTime>
+      <ItemType>0</ItemType>
+      <ItemName>אייפון 18 פרומקס לבן מגירת SIM 256 GB</ItemName>
+      <ManufactureName />
+      <ManufactureCountry />
+      <ManufactureItemDescription />
+      <UnitQty />
+      <Quantity />
+      <UnitOfMeasure />
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>1</QtyInPackage>
+      <ItemPrice>5750</ItemPrice>
+      <UnitOfMeasurePrice>5750</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus />
+    </Item>
+  </Items>
+</Root>

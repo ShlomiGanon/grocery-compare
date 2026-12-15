@@ -102,7 +102,11 @@ If the run has not happened yet (before 06:30 or still running), wait and check 
 | `pnpm --filter @grocery/api openapi` | regenerate `docs/openapi.json` | small |
 | `pnpm --filter @grocery/api store-override`, `audit:positions` | fix or audit store positions | small |
 | `pnpm --filter @grocery/api transparency:stores`, `transparency:impact` (v1.1.0) | build the chain-store map; measure promotion impact from the chains' files | small, network to the portals |
-| `pnpm prices:agreement -- --chain <key>` (Phase 11, planned) | the agreement check C6 — **owner only** | small, about 5 PriceIL requests |
+| `pnpm --filter @grocery/api prices:eval-overlap` (Phase 11 Layer 2, `feature/11-layer2`) | eval-basket shelf overlap and search recall over a shadow-run database at `DATABASE_PATH`; read-only, exits 1 below 75 % / 90 % | small |
+| `pnpm --filter @grocery/api index:memory` (Phase 11 Layer 2) | memory of a synthetic 300-store area snapshot; run alone | about 300 MB |
+| `pnpm --filter @grocery/api engine:measure [-- --stores 300 --runs 40 --row N]` (Phase 11 Layer 3, `feature/11-layer3`) | the fast path's speed rows (warm, cold, classic, stream) on a synthetic area in process; no network, `:memory:`; run alone | not measured (the 300-store snapshot itself is 4.5 MB) |
+| `pnpm --filter @grocery/api prices:pin -- --chain <key> --source priceil\|auto [--dry-run]` (Phase 11 Layer 3, `feature/11-layer3`) | pin a chain to PriceIL (the checks no longer move it) or hand it back to the checks; the running API uses it from its next comparison; writes `chain_source` at `DATABASE_PATH`: **the owner's call on the real database** | small |
+| `pnpm --filter @grocery/api prices:agreement -- --chain <key> [--pairs 50] [--dry-run]` (Phase 11, `feature/11-layer1`) | the agreement check C6 against `DATABASE_PATH`: `--dry-run` lists the pairs and the request count only; without it, **owner only** (PriceIL calls, writes the C6 result) | small, about 5 PriceIL requests |
 
 ## Restoring the database
 

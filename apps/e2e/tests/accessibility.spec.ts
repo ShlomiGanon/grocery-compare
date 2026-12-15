@@ -255,8 +255,40 @@ test.describe('screen reader semantics', () => {
     }
     // a struck-through price is announced as the old price
     await page.goto('/store/0');
-    for (const strike of await page.locator('.strike').all()) await expect(strike.locator('xpath=preceding-sibling::*[1]')).toHaveText('מחיר קודם');
+    for (const strike of await page.locator('.strike').all()) await expect(strike.locator('xpath=preceding-sibling::*[1]')).toHaveText(/^\s*(מחיר קודם|מחיר רגיל ליחידה)\s*$/);
   });
+});
+
+test('promotion and club prices: "מבצע" / "מועדון" in words with an icon, struck prices named, the club saving in words; axe 0 in both schemes', async ({ browser }) => {
+  test.setTimeout(180_000);
+  for (const scheme of ['light', 'dark'] as const) {
+    const ctx = await newContext(browser, { size: 'mobile', scheme, reducedMotion: 'reduce' });
+    const page = await ctx.newPage();
+    // the demo chains run small-dairy bundles, a yogurt discount and a club-only cleaning discount; every demo club is ticked
+    await buildState(page, WEB, ['יוגורט', "קוטג'", 'שמנת', 'אבקת כביסה']);
+    await page.goto('/location');
+    for (const box of await page.getByRole('checkbox', { name: /מועדון/ }).all()) if ((await box.isEnabled()) && !(await box.isChecked())) await box.check();
+    await page.getByRole('button', { name: /^(לתוצאות|השוואת חנויות)$/ }).click();
+    await page.waitForSelector('[data-testid=progress]', { state: 'detached', timeout: 60_000 });
+    await page.waitForSelector('[data-testid=option-card]', { timeout: 60_000 });
+    await expect(page.getByTestId('club-savings').first()).toHaveText(/^חיסכון מועדון/);
+    const cards = await page.getByTestId('option-card').count();
+    let seen = { promo: false, club: false };
+    for (let i = 0; i < cards && !(seen.promo && seen.club); i++) {
+      await page.goto(`/store/${i}`);
+      await page.getByTestId('item-row').first().waitFor();
+      for (const tag of await page.getByTestId('item-promo-tag').all()) {
+        const text = (await tag.textContent())!.trim();
+        expect(text).toMatch(/^(מבצע|מועדון)$/);
+        await expect(tag.locator('svg')).toBeAttached();
+        seen = { promo: seen.promo || text === 'מבצע', club: seen.club || text === 'מועדון' };
+      }
+      for (const strike of await page.locator('.strike').all()) await expect(strike.locator('xpath=preceding-sibling::*[1]')).toHaveText(/^\s*(מחיר קודם|מחיר רגיל ליחידה)\s*$/);
+      if (await page.getByTestId('item-promo-tag').count()) expect(await axe(page), `/store/${i} (${scheme})`).toEqual([]);
+    }
+    expect(seen).toEqual({ promo: true, club: true });
+    await ctx.close();
+  }
 });
 
 test.describe('keyboard only', () => {

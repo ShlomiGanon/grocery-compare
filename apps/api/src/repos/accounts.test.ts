@@ -80,7 +80,7 @@ describe('database file, WAL and migrations', () => {
       open.push(a);
       expect(a.raw.pragma('journal_mode', { simple: true })).toBe('wal');
       expect(a.raw.pragma('foreign_keys', { simple: true })).toBe(1);
-      expect(migrate(a.raw)).toEqual(['001_init.sql', '002_products.sql', '003_priceil.sql', '004_store_locations.sql', '005_real_data_repairs.sql', '006_unlocated_stores.sql', '007_price_cache.sql']);
+      expect(migrate(a.raw)).toEqual(['001_init.sql', '002_products.sql', '003_priceil.sql', '004_store_locations.sql', '005_real_data_repairs.sql', '006_unlocated_stores.sql', '007_price_cache.sql', '008_promotions.sql', 'drizzle/0000_baseline', 'drizzle/0001_price_files', 'drizzle/0002_registry_learning', 'drizzle/0003_pack_sizes']);
       expect(migrate(a.raw)).toEqual([]);
       await new KyselyAccountRepository(a.db).createUser('a@b.co', 'h');
       await open.pop()!.close();

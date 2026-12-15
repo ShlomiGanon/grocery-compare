@@ -32,7 +32,9 @@ tracked. One-time agent setup on a new machine: [docs/AGENT_SETUP.md](docs/AGENT
   ([docs/CONTRIBUTING.md](docs/CONTRIBUTING.md#sensitive-data)). The pre-commit hook and the CI `secrets` job enforce it; if a secret
   slips into a commit, do not push, tell the owner.
 - Data only from PriceIL's API and the chains' official transparency portals; nothing scraped from the chains' websites.
-- For any UI work, load the Apple design skill (`apple-design`) and follow [docs/DESIGN_BRIEF.md](docs/DESIGN_BRIEF.md).
+- For any UI work, load an Apple HIG design skill and follow [docs/DESIGN_BRIEF.md](docs/DESIGN_BRIEF.md): either `apple-design`
+  (marketplace `tzzs/apple-design-skill`) or the directory plugin "Mobile App Design (iOS)" (UXKIN; skills `ios-screens`,
+  `ios-flows`, `ios-review`). If neither loads, no UI work (D-35).
 
 ## Autonomy mode (owner, 2026-12-06)
 
@@ -63,7 +65,7 @@ restart only with their go. After day 3 passes, finish Phase 10 without asking:
 1. impact rows for days 1–3 of run 2, CHANGELOG 1.1.0, hygiene; the test suites once there is enough free memory (stop the
    :4010 API first if needed: the run is over);
 2. merge `--no-ff`, tag `v1.1.0`, push;
-3. rebase `feature/11-layer1`, cherry-pick the spike doc (`effd5ac` plus the run-2 rows), delete `spike/11-transparency-prices`.
+3. merge `main` into `feature/11-layer1` (D-40), cherry-pick the spike doc (`effd5ac` plus the run-2 rows), delete `spike/11-transparency-prices`.
 
 **Phase 11 guard:** no Phase 11 database code is merged before v1.1.0. Groundwork (code and tests on the layer branches) goes on
 on machine B meanwhile (owner, 2026-12-08). Layers 1 → 2 → 3 are merged in order, each stopping before C6 and

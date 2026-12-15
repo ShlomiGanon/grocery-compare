@@ -9,6 +9,8 @@ out/
 build/
 .turbo/
 *.tsbuildinfo
+# Expo's local state per machine (recent devices, dev-server settings, CLI logs): never committed
+.expo/
 
 # ---- local configuration and secrets (copy .env.example to .env) ----
 .env

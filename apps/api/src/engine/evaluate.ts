@@ -1,7 +1,7 @@
 import type { AppliedPromo, CompareItem, CompareOption, UnlocatedOption } from '@grocery/shared';
 import { priceBasket } from './promo';
 import { scoreStore } from './scoring';
-import type { BasketLine, MinPurchaseBasis, PriceQuote, PricedLine, Promo, ScoringConfig } from './types';
+import type { BasketLine, BasketPricing, MinPurchaseBasis, PriceQuote, PricedLine, Promo, ScoringConfig } from './types';
 
 export interface StoreInfo {
   id: string;
@@ -39,6 +39,10 @@ export interface EvaluateInput {
   scoring: ScoringConfig;
   staleAfterHours: number;
   promo?: { minPurchaseBasis?: MinPurchaseBasis; maxStates?: number; maxMillis?: number };
+  /** the store's promotion data (default: none) */
+  promoData?: CompareOption['promoData'];
+  /** where the store's regular prices came from (basket sources; default: none, as for demo data) */
+  storePriceSource?: { source: 'files' | 'priceil'; publishedAt: string | null };
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -48,17 +52,20 @@ export function missingProducts(basket: BasketLine[], quotes: ReadonlyMap<string
   return basket.filter((b) => !quotes.has(b.product.id)).map((b) => b.product.id);
 }
 
-/** Prices one basket at one store and scores it. `rank` and `explanation` are filled by the ranker. */
-export function evaluateStore(input: EvaluateInput & { store: LocatedStoreInfo }): CompareOption;
-export function evaluateStore(input: EvaluateInput): EvaluatedOption;
-export function evaluateStore(input: EvaluateInput): EvaluatedOption {
-  const { store, basket, quotes, now, scoring } = input;
-  const staleMs = input.staleAfterHours * 3_600_000;
+/** a store's basket priced and scored: everything the ranking orders by, without the per-line detail (Phase 11 Layer 3) */
+export interface StorePricing {
+  lines: PricedLine[];
+  pricing: BasketPricing;
+  reliabilityPenalty: number;
+  score: number;
+  breakdown: CompareOption['scoreBreakdown'];
+}
 
+/** The priced half of `evaluateStore`: the promotion search, the reliability penalty and the score. */
+export function priceStore(input: EvaluateInput): StorePricing {
+  const { store, basket, quotes, now, scoring } = input;
   const lines: PricedLine[] = [];
-  const names = new Map<string, string>();
   for (const b of basket) {
-    names.set(b.product.id, b.product.nameHe);
     const q = quotes.get(b.product.id);
     if (!q) throw new Error('evaluateStore: the store does not carry every basket item (filter incomplete stores first)');
     lines.push({
@@ -71,12 +78,37 @@ export function evaluateStore(input: EvaluateInput): EvaluatedOption {
       match: q.match,
     });
   }
+  const pricing = priceBasket(lines, input.promos, { now, userClubs: input.userClubs, ...input.promo });
+  // the same sum, in the same order, as over the detailed items (lines not priced 'exact')
+  const sources = new Map(lines.map((l) => [l.productId, l.source ?? 'exact'] as const));
+  const reliabilityPenalty = pricing.lines.reduce((s, l) => ((sources.get(l.productId) ?? 'exact') !== 'exact' ? s + l.regularTotal * (scoring.fallbackPenaltyRate ?? 0) : s), 0);
+  const { score, breakdown } = scoreStore(
+    { finalTotal: pricing.total, distanceKm: store.distanceKm ?? 0, reliabilityPenalty, userDistanceWeight: input.userDistanceWeight },
+    scoring,
+  );
+  return { lines, pricing, reliabilityPenalty, score, breakdown };
+}
 
+/**
+ * Prices one basket at one store and scores it. `rank` and `explanation` are filled by the ranker. `priced` is this input's
+ * `priceStore` result when the caller has it already (the fast path prices every store first and details only those it shows).
+ */
+export function evaluateStore(input: EvaluateInput & { store: LocatedStoreInfo }, priced?: StorePricing): CompareOption;
+export function evaluateStore(input: EvaluateInput, priced?: StorePricing): EvaluatedOption;
+export function evaluateStore(input: EvaluateInput, priced: StorePricing = priceStore(input)): EvaluatedOption {
+  const { store, basket, now } = input;
+  const staleMs = input.staleAfterHours * 3_600_000;
+  const names = new Map(basket.map((b) => [b.product.id, b.product.nameHe] as const));
+  const { lines, pricing, score, breakdown } = priced;
   const sources = new Map(lines.map((l) => [l.productId, l.source ?? 'exact'] as const));
   const matches = new Map(lines.map((l) => [l.productId, l.match ?? null] as const));
-  const pricing = priceBasket(lines, input.promos, { now, userClubs: input.userClubs, ...input.promo });
 
-  const items: CompareItem[] = pricing.lines.map((l) => ({
+  const promoById = new Map(input.promos.map((p) => [p.id, p]));
+  const items: CompareItem[] = pricing.lines.map((l) => {
+    // the promotion that saved most on this line, its end, and the member price when a club promotion is involved
+    const best = [...l.promos].sort((a, b) => b.savings - a.savings)[0];
+    const club = l.promos.some((p) => p.clubOnly);
+    return {
     productId: l.productId,
     nameHe: names.get(l.productId) ?? l.productId,
     qty: l.qty,
@@ -95,9 +127,12 @@ export function evaluateStore(input: EvaluateInput): EvaluatedOption {
     isStale: now.getTime() - l.priceUpdatedAt.getTime() > staleMs,
     priceSource: sources.get(l.productId) ?? 'exact',
     match: matches.get(l.productId) ?? null,
-  }));
+    promo: best ? { label: best.label, clubOnly: best.clubOnly } : null,
+    clubPrice: club && l.qty > 0 ? r2(l.finalTotal / l.qty) : null,
+    promoEndsAt: best ? (promoById.get(best.promoId)?.endsAt.toISOString() ?? null) : null,
+    };
+  });
   const unreliable = items.filter((i) => i.priceSource !== 'exact');
-  const reliabilityPenalty = unreliable.reduce((s, i) => s + i.regularTotal * (scoring.fallbackPenaltyRate ?? 0), 0);
 
   // dedupe promos across lines (a mix-and-match promo spans several lines)
   const merged = new Map<string, AppliedPromo>();
@@ -111,11 +146,6 @@ export function evaluateStore(input: EvaluateInput): EvaluatedOption {
     }
   for (const b of pricing.basketPromos)
     merged.set(b.promoId, { promoId: b.promoId, label: b.label, scope: 'basket', savings: b.savings, clubOnly: b.clubOnly, units: null });
-
-  const { score, breakdown } = scoreStore(
-    { finalTotal: pricing.total, distanceKm: store.distanceKm ?? 0, reliabilityPenalty, userDistanceWeight: input.userDistanceWeight },
-    scoring,
-  );
 
   const storeFields = { id: store.id, chainId: store.chainId, chainName: store.chainName, name: store.name, address: store.address, city: store.city };
   const located =
@@ -144,5 +174,8 @@ export function evaluateStore(input: EvaluateInput): EvaluatedOption {
     // filled by the ranker
     relative: { totalDiff: 0, sameItemsOnly: false, distanceDiffKm: null },
     comparisonLine: '',
+    promoData: input.promoData ?? { state: 'none', publishedAt: null },
+    priceSource: input.storePriceSource?.source ?? null,
+    pricesPublishedAt: input.storePriceSource?.publishedAt ?? null,
   };
 }
