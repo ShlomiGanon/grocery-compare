@@ -1,15 +1,15 @@
 # Phase 13 design: prices, promotions and club prices for Yohananof and Tiv Taam
 
-Status: design note, 2026-12-22, second revision. Every statement about the code refers to `main` at commit `2434cc3`. No code, data
+Status: design note, 2026-12-22, third revision. Every statement about the code refers to `main` at commit `2434cc3`. No code, data
 or other document was changed for this plan. **Implementation has not been approved yet.**
 
 How to read it:
 - **[FIXED]** marks a line that corrects or sharpens the plan's first version. **[NEW]** marks something the first version did not have.
 - §1 holds facts only, each with its source. Anything uncertain is in §4, with a way to verify it.
-- "Step 0" to "Step 7" are this plan's steps. They were called phases in the first version and are renamed because the
+- "Step 0" to "Step 9" are this plan's steps. They were called phases in the first version and are renamed because the
   repository already uses Phase 10, 11 and 12 for other work.
 
-## 0. What changed in version 2
+## 0. What changed since the first version
 
 | # | Change | Where |
 |---|---|---|
@@ -18,13 +18,15 @@ How to read it:
 | 3 | Turning a chain on applies its **public** promotions at once, because a missing `promo_on_top` counts as "yes". Both chains now start with `promo_on_top: false`. | §1.4, Step 2 |
 | 4 | One failing chain makes the daily run repeat every hour for **all** chains. | §1.4, Step 1 |
 | 5 | An HTML page returned instead of a file would be stored as "no promotions" without an error. A guard is added. | §1.4, Step 1 |
-| 6 | The Docker image does not contain the store mapping file, so a container reads no promotions for any chain. | §1.4, Step 7 |
+| 6 | The Docker image does not contain the store mapping file, so a container reads no promotions for any chain. | §1.4, Step 9 |
 | 7 | Files that the first version missed: `CHAIN_WORDS`, the match-rate test, and a test that lists the hourly chains. | §1.4, Steps 1–3 |
 | 8 | Every step now has exact files, acceptance checks and a rollback. | §2 |
 | 9 | Two steps need the owner in person: the PriceIL agreement check, and any switch to file prices, which does not exist in the code yet. | Step 5 |
 | 10 | The chain key is `yochananof`, matching the name the app already uses. | Step 2 |
-| 11 | A separate step updates every project document this work affects, including the ones that still call the repository private. | Step 6 |
-| 12 | R5, R6, R12 and R14 are narrowed or answered. R15–R29 are new. | §4 |
+| 11 | A separate step updates every project document this work affects, including the ones that still call the repository private. | Step 8 |
+| 12 | A step removes every chain without club support, from the whole app and the API. | Step 6, §1.7 |
+| 13 | A step goes over all the code and deletes dead code. | Step 7 |
+| 14 | R5, R6, R12 and R14 are narrowed or answered. R15–R37 are new. | §4 |
 
 ---
 
@@ -193,11 +195,31 @@ These are other people's public reports. They agree with each other, but nobody 
   could sign in and list files, but not read a downloaded file.
 - **No raw Tiv Taam file was opened.** The repository's test suite was not run either, because that needs its packages installed.
 
+### 1.7 [NEW] Chains without club support (repository facts)
+
+- `data/clubs.json` lists 31 real chains. Four have club data today. With Yohananof and Tiv Taam there are 6, so **25 chains are
+  removed**.
+- By the branch counts in `docs/CLUBS_DATA.md`, that is 1,038 of 1,968 branches (53 %). The 6 that stay have 930.
+- Among the 25: Super-Pharm 311 branches, Netiv HaHesed 91, Good Pharm 86, Super Sapir 81, Machsanei HaShuk 72, City Market 71, Osher
+  Ad 24, Hazi Hinam 12.
+- **Every store enters through one place:** `PriceIlProvider.fetchSnapshot` reads all chains and stores from PriceIL, `StoreSync` writes
+  them to the `stores` table, and every other part reads that table. `StoreSync` also deletes stores that are no longer in the list
+  (`pruneExcept`).
+- **The city lookup learns from all stores.** `CityResolver` is built from the full PriceIL list, so the filter has to come after it.
+- **Old stores can survive.** With `STORE_SYNC_ENABLED=false` nothing is pruned, and otherwise the next sync may be up to 24 hours away,
+  unless `STORE_SYNC_LOGIC_VERSION` is raised.
+- **Leftover rows:** `price_cache` and `fetch_jobs` have no link to `stores`, so rows of deleted stores stay there.
+- **PriceIL cannot be asked for some chains only.** `/basket/compare` answers for the whole country. The app uses that answer only to
+  order branches it already chose, so other chains in it do no harm.
+- **Product search is not by chain.** With PriceIL it returns products, with no chain attached. A product sold only at a removed chain
+  can still be found.
+- **`clubData` in the API is not a safe filter.** It turns `false` whenever a chain's last daily run failed.
+
 ---
 
 ## 2. Ordered steps
 
-Order: 0 → 1 → 2 → 3 → 4 → 6 → 7 for promotions and clubs. Step 5 (file prices) is independent after Step 3 and can ship later. Each
+Order: 0 → 1 → 2 → 3 → 4 → 6 → 7 → 8 → 9. Step 5 (file prices) is independent after Step 3 and can ship later. Each
 step is its own branch, ends with `bash scripts/ci-local.sh` green, and waits for the owner's go.
 
 **Rollback at a glance [NEW]**
@@ -207,6 +229,7 @@ step is its own branch, ends with `bash scripts/ci-local.sh` green, and waits fo
 | Stop everything for one chain | remove its key from `TRANSPARENCY_CHAINS`, restart | the chain is back to PriceIL's regular prices; the other chains are untouched |
 | Keep reading files, change no price | `promo_on_top: false` for the chain in `clubs.json`, restart | dry run |
 | Hide only the club | `has_club_data: false`, restart | public promotions stay |
+| Bring back the chains that Step 6 removed | `CHAIN_SCOPE=all`, restart with store sync on | the next store sync adds their branches again |
 | Stop price-file reading for one chain | remove its key from `PRICE_FILES_CHAINS`, restart | promotions stay |
 
 ### Step 0: Discovery (no code changes)
@@ -342,9 +365,95 @@ touches only the two new chains (and the date).
 among them.
 **Rollback:** remove the keys from `PRICE_FILES_CHAINS`. Shadow never changes what users see.
 
-### Step 6: Update all project documents [NEW]
+### Step 6: Remove every chain without club support [NEW]
 
-Documents describe what was built and measured, so this step comes after the code and before the release. Small facts are still
+Goal, set by the owner: chains whose club prices the app does not support appear nowhere, not in search, not in results, not in the API.
+
+**What stays:** Shufersal, Rami Levy, Carrefour, Victory, Yohananof and Tiv Taam.
+
+**When:** after Step 4 is finished for both new chains. Earlier, their `has_club_data` is still `false`.
+
+**6a. One list of supported chains**
+1. A chain is supported when it has a profile in `chains.ts` (Step 1). Do not use the `clubData` value from the API: it turns `false`
+   after a failed run, and a supported chain would disappear for a day.
+2. Add a setting `CHAIN_SCOPE` with `all` or `supported`. Start with `all`, switch in Step 9. It is the rollback, and it is removed
+   once the release has proved itself (R35).
+
+**6b. Where to change the code**
+
+| Place | Change |
+|---|---|
+| `providers/priceil/priceil-provider.ts`, `fetchSnapshot` | with `supported`, return only supported chains and stores. Filter **after** `CityResolver` has read all stores |
+| `sync/store-sync.ts` | raise `STORE_SYNC_LOGIC_VERSION`, and also re-sync when the scope changes, so the next start prunes the other stores |
+| `repos/stores.ts` | also apply the scope when reading (`near`, `unlocatedOfChains`, `chainsWithStores`, `coverage`, `allStores`, the counts). This covers an API with store sync off and the time before the first sync |
+| `data/clubs.json` | from 31 entries to 6 |
+| `data/chains.json` | from 31 real entries to 6 (colours, names, aliases) |
+| `priceil-provider.ts`, `KNOWN_CHAIN_NAMES`, `KNOWN_STORE_ADDRESSES` | delete the entries of removed chains: Hazi Hinam and H. Cohen |
+| `providers/mock/mock-provider.ts` | the demo chains Osher Ad and Mega: see R32 |
+| a database cleanup | delete `price_cache` and `fetch_jobs` rows of stores that no longer exist, after a backup |
+
+**6c. What has to follow in the API and the apps.** These read the `stores` table, so they need a test, not new filtering:
+- `POST /v1/baskets/compare` and `GET /v1/compare/stream`: stores, `meta.clubs.chains`, stores with no known location, and the "nearest
+  store" and city list shown when nothing is in range;
+- `GET /v1/stores/near`, `GET /v1/clubs`, `POST /v1/areas/prepare`, and the store counts in `/v1/health` and `/v1/status`;
+- the background price refresh, which then spends PriceIL's free quota on supported chains only;
+- the clubs screens' list "chains without club data". Keep it: a supported chain shows there after a failed daily run.
+
+**6d. Tests to update:** `chains.test.ts` (expects 37 chains and names Osher Ad, Hazi Hinam, Machsanei HaShuk and Keshet Teamim), the
+PriceIL provider and city tests that count chains or stores, the demo club tests, and the browser tests that expect a chain without
+club data.
+
+**New tests**
+- With `supported`, a PriceIL list of all 31 chains gives stores of the 6 only, and the same cities for those stores as with `all`.
+- Each endpoint in 6c returns no removed chain id, also on an old database with store sync off.
+- A supported chain whose daily run failed still appears, with regular prices.
+- Going from `all` to `supported` and back restores the same stores and positions.
+
+**Done when:** on a copy of the real database, no response of any endpoint contains one of the 25 chain ids; the four existing chains
+give the same prices as before for the 9 eval baskets; and a table shows, for the four popular-basket areas, how many stores are left.
+**Rollback:** `CHAIN_SCOPE=all` and a store sync. Keep the removed entries of the two JSON files in git history; no copy in the code.
+
+### Step 7: Find and delete dead code [NEW]
+
+Goal, set by the owner: go over all the program's code, check that nothing in it is unused, and delete what is. It comes after Step 6,
+because removing chains leaves more unused code behind.
+
+**Method**
+1. **Compiler:** run `tsc --noEmit --noUnusedLocals --noUnusedParameters` in every package. Neither flag is on today. Turn both on in
+   `tsconfig.base.json` when the result is clean.
+2. **Whole project:** run `knip` over the monorepo for unused files, exports and dependencies. Configure its entry points first: `main.ts`,
+   `apps/api/scripts/*`, the Next.js pages, the Expo routes, `drizzle.config.ts` and the tests.
+3. **Used only by tests:** run it again in production mode. Code that only a test calls is dead, together with that test.
+4. **Data and settings:** check each env setting, each script in `package.json`, each fixture and each `data/*.json` file for a reader.
+5. **API and database:** list endpoints that neither app calls, and tables or columns that nothing reads.
+6. **Check every finding by hand** before deleting. Search for the name as text too, because some code is loaded by name.
+
+**Starting list.** A read-only text scan of `main` found these. It is not the full review:
+
+| Finding | Status |
+|---|---|
+| `usableCity` and `inferCity` (`priceil-provider.ts`), `addVat` (`canonical.ts`) | called only by tests; safe to delete with their tests |
+| `resetMapProvider` (`apps/mobile/src/maps/index.ts`), `MAP_PROVIDER_IDS` (`maps/provider.ts`) | no caller found |
+| `updateBasket` in the shared API client; `GET /v1/stores/near`; `GET` and `PUT /v1/baskets/:id` | neither app calls them. They are part of the public API, so the owner decides (R34) |
+| Code made unused by Step 6 | names, addresses, fixtures and tests of removed chains |
+
+**What looks unused but must stay unless the owner says otherwise**
+- `filePriceSource` and `SegmentIndex`: written for Phase 11 and not connected yet (R33).
+- Drizzle table definitions: they describe the database for its migration tool.
+- Migrations, including old ones: they are needed to open an older database.
+- Packages that Expo or React Native load without an import, such as `react-native-screens` and `react-native-worklets`.
+- Exports used only inside their own file: remove the word `export`, not the code.
+
+**How to delete:** a separate branch, one commit per area (API, web, mobile, shared packages, data, dependencies), and no behaviour
+change mixed in.
+
+**Done when:** `knip` and `tsc` report nothing, or every exception is listed in the `knip` configuration with a reason; the whole local
+CI passes; the eval baskets give the same prices; and CI runs `knip` from then on, so dead code does not return.
+**Rollback:** revert the commit of that area.
+
+### Step 8: Update all project documents [NEW]
+
+Documents describe what was built and measured, so this step comes after all code changes and before the release. Small facts are still
 written in the step that creates them, as Steps 0 and 2 say; this step makes sure nothing is left behind.
 
 1. **Correct "private repository".** The repository was private when these lines were written and is public now:
@@ -370,7 +479,9 @@ written in the step that creates them, as Steps 0 and 2 say; this step makes sur
    | `docs/WORK_PLAN.md` | this work as Phase 13 |
    | `docs/BACKLOG.md` | what was left out: more chains (R23), "second at X %" deals (R4), the produce map (R28) |
    | `docs/CONTRIBUTING.md` | the allowed public portal accounts, if Step 2 did not already do it |
-   | `CHANGELOG.md` | the release entry |
+   | `README.md`, `docs/TECHNICAL.md`, `docs/API.md`, `docs/BRAND_ASSETS.md`, `docs/CLUBS_DATA.md` | which chains the app covers after Step 6: the 31- and 37-chain texts and the number of branches; `CHAIN_SCOPE` |
+   | `docs/CONTRIBUTING.md` | the dead-code check as part of the merge checks |
+   | `CHANGELOG.md` | the release entry, with the removed chains named |
 
 3. **Check, do not assume.** Search all Markdown files for the four old chain names, for "four chains" and for "private". Every hit is
    updated, or left on purpose because it is history. `docs/history/` and dated measurements are not rewritten.
@@ -382,7 +493,7 @@ written in the step that creates them, as Steps 0 and 2 say; this step makes sur
 `bash scripts/hygiene.sh <branch>` shows no FAIL.
 **Rollback:** revert the documentation commit. It has no effect on the app.
 
-### Step 7: Release
+### Step 9: Release
 
 1. **[NEW]** Fix the Docker image first: copy `transparency-stores.json` and `eval-baskets.json` into `config/`, set
    `TRANSPARENCY_STORES_FILE` and `PRICE_FILES_EVAL_FILE` in the Dockerfile and in `docker-compose.yml`, and add a CI check that the
@@ -391,7 +502,8 @@ written in the step that creates them, as Steps 0 and 2 say; this step makes sur
 3. Back up the database, then release in this order, with a day between them:
    - Tiv Taam or Yohananof alone, public promotions only;
    - that chain's club;
-   - the second chain, the same way.
+   - the second chain, the same way;
+   - **[NEW]** last and on its own, `CHAIN_SCOPE=supported`, so its effect on results can be told apart from the new chains.
 4. Change the defaults in `env.ts` only after a week in production without a failed day.
 
 ---
@@ -490,7 +602,7 @@ or a mounted file.
 | R8 | Store match rate | Unknown until the script runs. | Measure. Expect manual pairs, mostly at Yohananof. Step 3 |
 | R10 **[FIXED]** | Internal item codes | Settled for Yohananof branch 020 (§1.2). Open for Tiv Taam. | Check Tiv Taam. Internal codes stay inside their chain and are not compared across chains. Step 0 |
 | R14 **[FIXED]** | Is a chain-specific fix needed? | Yes for Yohananof's short codes. None is known for Tiv Taam. | Add only that one hook. Step 5 |
-| R20 **[NEW]** | Pick-up and picking sites | Ten such sites are in public copies of the lists. Whether PriceIL lists them too is unknown. | Leave them unmapped, and list them by number in the notes. Step 3 |
+| R20 **[NEW]** | Pick-up and picking sites | Ten such sites are in public copies of the lists. The app already skips PriceIL's records of this kind (`isNonPhysicalStore` names "ליקוט נתניה" and "הדרים פיקאפ"). | They should stay unmatched by themselves. Check that none was paired with an ordinary branch by address. Step 3 |
 
 **Scope and value**
 
@@ -498,13 +610,21 @@ or a mounted file.
 |---|---|---|---|
 | R11 **[FIXED]** | Which chain first | Yohananof: about 1,300 usable promotions but only 13 club deals. Tiv Taam: a majority of club deals, but no raw file opened and more unusable rows. | For a low-risk start, Yohananof's public promotions first. For club value, Tiv Taam first, after Step 0. The owner decides. |
 | R12 **[FIXED]** | Terms of the portal | The project already found that none of its four portals, this one included, restricts automated downloads or publishes a limit (`TRANSPARENCY_NOTES.md` §1). That check was for Rami Levy's use. | Look once more at each new account's pages for a notice after sign-in. Whether anything there needs legal advice is for the owner. Step 0 |
-| R23 **[NEW]** | More chains on this portal | The ministry list also shows Osher Ad (`osherad`), Keshet Teamim (`Keshet`), Stop Market (`Stop_Market`), Politzer (`politzer`) and Dor Alon (`doralon`). Four of them are already in `clubs.json`; Dor Alon is not. | Not in this plan. Afterwards each is one profile, one store mapping and one 3-day run. Osher Ad looks like the natural next one. |
+| R23 **[NEW]** | More chains on this portal | The ministry list also shows Osher Ad (`osherad`), Keshet Teamim (`Keshet`), Stop Market (`Stop_Market`), Politzer (`politzer`) and Dor Alon (`doralon`). Four of them are already in `clubs.json`; Dor Alon is not. | Not in this plan. Afterwards each is one profile, one store mapping and one 3-day run. Step 6 removes them until then. Osher Ad looks like the natural next one. |
 | R24 **[NEW]** | One checklist per chain | Adding a chain touches a registry, two JSON files, two tests and several documents. | Write `docs/ADDING_A_CHAIN.md` from Steps 2–4 while doing this work. |
 | R25 **[NEW]** | A test that keeps the registry complete | A chain could be added without fixtures, a match rate or a `promo_on_top` value. | One test over all profiles: unique key and chain id, a `clubs.json` entry with an explicit `promo_on_top`, a fixture and a match rate. Step 2 |
 | R26 **[NEW]** | A daily check against the live portal | Fixtures do not notice when the portal changes. | A manual script, kept out of CI, that signs in per Cerberus chain, lists one branch and parses one file. Step 1 |
 | R27 **[NEW]** | Reuse of public sample files | The Yohananof sample is published under CC BY 4.0. | Do not copy third-party files into the repository. Build fixtures from the chain's own files. Step 4 |
 | R28 **[NEW]** | Loose produce across chains | Internal codes differ between chains, so carrots at Yohananof cannot be compared with carrots elsewhere by code. The backlog already has a "produce map" item. | Keep it out of this plan and tell users nothing new about produce. |
 | R29 **[NEW]** | Users who ticked a club that is later turned off | Not tested here. | Test that a saved club of a disabled chain changes no price and causes no error. Step 4 |
+| R30 **[NEW]** | What users lose in Step 6 | 53 % of branches disappear, among them discount chains such as Osher Ad and Machsanei HaShuk. The real cheapest store near a user may no longer be shown. | Before switching, compare the 9 eval baskets in the four popular-basket areas with both scopes: how often does the cheapest store change, and by how much? Say in the app which chains are compared. Step 6 |
+| R31 **[NEW]** | A new chain that turns out to have no usable club | If Yohananof's code 1 is for employees only (R2), or Tiv Taam gets a no-go in Step 0, the rule of Step 6 would remove that chain too. | Recommendation: keep a chain whose public promotions are supported. The owner decides. Before Step 6 |
+| R32 **[NEW]** | Demo mode | The demo data has Osher Ad (no club) and Mega (a made-up club), and many tests use them to show a chain without club data. | Recommendation: remove Osher Ad from the demo, keep one clearly made-up chain without a club for the tests, and hide nothing else. Step 6 |
+| R33 **[NEW]** | Parked Phase 11 code | It is unused today but was written on purpose for comparing on file prices. | Recommendation: keep it and list it in the `knip` configuration with the reason. Delete it only if the owner drops that plan. Step 7 |
+| R34 **[NEW]** | Endpoints no app calls | The repository is public now, so someone else could use them. That was not checked. | Recommendation: remove them in a release that says so in the changelog, or keep them on purpose. Step 7 |
+| R35 **[NEW]** | How long `CHAIN_SCOPE` stays | A switch that nobody uses becomes dead code itself. | Remove it, and the `all` path, after two weeks in production with no return to `all`. |
+| R36 **[NEW]** | Fewer stores to compare with | A borrowed price is checked against at least 2 other stores' own prices (`dropImplausibleBorrowed`). With fewer stores the check is skipped more often. | Count skipped checks with both scopes. If they rise, also compare with the chain's own file price. Step 6 |
+| R37 **[NEW]** | Products sold only at removed chains | Search still finds them, and the comparison then has no store for them. | Measure how often this happens. If often, mark such a product as unavailable instead of hiding it. Step 6 |
 
 ## 5. Decisions that are the owner's
 
@@ -512,3 +632,6 @@ or a mounted file.
 2. Which chain goes first (R11).
 3. Whether Yohananof's code 1 is offered as a customer club (R2).
 4. The few PriceIL requests for the double-discount check (Step 4), and the agreement check (Step 5).
+5. Whether a new chain without a usable club still stays in the app (R31).
+6. Going live with 6 chains, after seeing the comparison of R30.
+7. The API endpoints that no app calls, and the parked Phase 11 code (R33, R34).
