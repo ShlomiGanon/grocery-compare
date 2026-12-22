@@ -1,10 +1,16 @@
-# Phase 13 design: prices, promotions and club prices for Yohananof and Tiv Taam
+# Phase 13 design: promotions and club prices for Yohananof, Tiv Taam and Machsanei HaShuk, and promotions for Osher Ad
 
-Status: design note, 2026-12-22, third revision. Every statement about the code refers to `main` at commit `2434cc3`. No code, data
+Status: design note, 2026-12-22, sixth revision. Every statement about the code refers to `main` at commit `2434cc3`. No code, data
 or other document was changed for this plan. **Implementation has not been approved yet.**
 
 How to read it:
 - **[FIXED]** marks a line that corrects or sharpens the plan's first version. **[NEW]** marks something the first version did not have.
+- **[REV5]** marks what the fifth revision changed: Machsanei HaShuk gets promotions and club prices.
+- **[REV6]** marks what the sixth revision changed: Osher Ad stays, with its promotions that are open to everyone and no club.
+- **After this plan the app supports 8 chains:** 7 with promotions and club prices (Shufersal, Rami Levy, Carrefour, Victory, Yohananof,
+  Tiv Taam, Machsanei HaShuk), and Osher Ad with promotions only. Three of the 7 clubs still have to be confirmed (R44).
+- "Both chains" and "the two chains" without a name mean Yohananof and Tiv Taam. Machsanei HaShuk and Osher Ad are
+  always named. "The new chains" means all four.
 - §1 holds facts only, each with its source. Anything uncertain is in §4, with a way to verify it.
 - "Step 0" to "Step 9" are this plan's steps. They were called phases in the first version and are renamed because the
   repository already uses Phase 10, 11 and 12 for other work.
@@ -24,9 +30,11 @@ How to read it:
 | 9 | Two steps need the owner in person: the PriceIL agreement check, and any switch to file prices, which does not exist in the code yet. | Step 5 |
 | 10 | The chain key is `yochananof`, matching the name the app already uses. | Step 2 |
 | 11 | A separate step updates every project document this work affects, including the ones that still call the repository private. | Step 8 |
-| 12 | A step removes every chain without club support, from the whole app and the API. | Step 6, §1.7 |
+| 12 | A step removes the chains without club support from the whole app and the API. **[REV6]** Osher Ad stays without one. | Step 6, §1.7 |
 | 13 | A step goes over all the code and deletes dead code. | Step 7 |
-| 14 | R5, R6, R12 and R14 are narrowed or answered. R15–R37 are new. | §4 |
+| 14 | R5, R6, R12 and R14 are narrowed or answered. R15–R46 are new. | §4 |
+| 15 | **[REV5]** Machsanei HaShuk joins as a third new chain, with promotions and card prices, after the owner asked that every chain that stays has a club. | §1.8, Steps 0–4 and 6–9 |
+| 16 | **[REV6]** Osher Ad apparently has no club. The owner decided on 2026-12-22 to keep it, with the promotions that are open to everyone. It joins as the fourth new chain. | §1.9, Steps 0–4 and 6–9 |
 
 ---
 
@@ -152,8 +160,8 @@ The evaluation time was set to 2026-12-13 10:00 Israel time.
 7. **A web page instead of a file looks like an empty file.** `parsePromoFull` returns zero promotions and no error for an HTML page
    (tested), and `runChain` then replaces the branch's stored promotions with nothing. Price files are safe, because F1 rejects them.
 8. **Sessions are not shared.** Each adapter object signs in for itself and reuses its session for 20 minutes. `main.ts` creates
-   separate adapters for promotions and for prices, and chains run in parallel. Three chains on this portal mean three parallel
-   sessions, and six separate sign-ins a day once price files are on.
+   separate adapters for promotions and for prices, and chains run in parallel. Four chains on this portal **[REV6]** mean four
+   parallel sessions, and seven separate sign-ins a day once price files are on for the three that use them.
 9. **Files are read once, at start:** `clubs.json`, `transparency-stores.json` and the env. A change to any of them needs a restart.
 10. **An unknown key in `TRANSPARENCY_CHAINS` is ignored**, with only a log warning.
 11. **Docker:** `apps/api/Dockerfile` copies only `clubs.json` and `popular-baskets.json` into the image. The mapping's default path then
@@ -171,7 +179,7 @@ The evaluation time was set to 2026-12-13 10:00 Israel time.
 - One branch per unit of work, files added by name, no `Co-Authored-By` or "Generated with" lines.
 - Data comes only from PriceIL and the official transparency portals, never from the chains' own websites.
 - `docs/CONTRIBUTING.md` names Rami Levy's public account as the only portal login allowed in the repository. That line has to be
-  extended before the two new user names are used in code. Both are
+  extended before the three new user names **[REV6]** are used in code. All are
   public accounts from the ministry's list, with no password.
 
 ### 1.5 [NEW] Published findings of others (read, not reproduced)
@@ -197,11 +205,26 @@ These are other people's public reports. They agree with each other, but nobody 
 
 ### 1.7 [NEW] Chains without club support (repository facts)
 
-- `data/clubs.json` lists 31 real chains. Four have club data today. With Yohananof and Tiv Taam there are 6, so **25 chains are
-  removed**.
-- By the branch counts in `docs/CLUBS_DATA.md`, that is 1,038 of 1,968 branches (53 %). The 6 that stay have 930.
-- Among the 25: Super-Pharm 311 branches, Netiv HaHesed 91, Good Pharm 86, Super Sapir 81, Machsanei HaShuk 72, City Market 71, Osher
-  Ad 24, Hazi Hinam 12.
+- `data/clubs.json` lists 31 real chains. Four have club data today, and 7 will with Yohananof, Tiv Taam and Machsanei HaShuk **[REV5]**.
+- **The owner's decisions (2026-12-22) [REV6]:** first, every chain that stays has a club. Seven chains can meet that. Osher Ad
+  (`7290103152017`) apparently has no club (§1.9), and the owner then decided to keep it with its public promotions.
+  So **8 chains stay and 23 are removed**.
+- By the branch counts in `docs/CLUBS_DATA.md`:
+
+  | | Chains | Branches |
+  |---|---|---|
+  | With club support, after Step 4 **[REV5]** | 7 | 1,002 (Machsanei HaShuk 72 of them) |
+  | With public promotions and no club, after Step 4 **[REV6]** | 1 | 24 (Osher Ad) |
+  | **Stay** | **8** | **1,026** |
+  | **Removed** | **23** | **942 of 1,968 (48 %)** |
+
+- Among the 23: Super-Pharm 311 branches, Netiv HaHesed 91, Good Pharm 86, Super Sapir 81, City Market 71, Hazi Hinam 12.
+- **What the app shows for Osher Ad and Machsanei HaShuk today** (Step 4 changes it for both):
+  - regular prices from PriceIL, like every chain;
+  - no promotions and no club prices, because nobody reads their transparency files. Their promotion state in the API is `none`;
+  - on the clubs screen, the chain's name with "אין נתוני מועדון לרשת זו";
+  - no note in the results that promotions are missing. The badge "מבצעים לא עדכניים" appears only for the state `not_current`, which is
+    for chains whose files are read. The mobile app does not use the promotion state at all.
 - **Every store enters through one place:** `PriceIlProvider.fetchSnapshot` reads all chains and stores from PriceIL, `StoreSync` writes
   them to the `stores` table, and every other part reads that table. `StoreSync` also deletes stores that are no longer in the list
   (`pruneExcept`).
@@ -214,6 +237,42 @@ These are other people's public reports. They agree with each other, but nobody 
 - **Product search is not by chain.** With PriceIL it returns products, with no chain attached. A product sold only at a removed chain
   can still be found.
 - **`clubData` in the API is not a safe filter.** It turns `false` whenever a chain's last daily run failed.
+
+### 1.8 [REV5] Machsanei HaShuk: club and files
+
+**No original file was opened, and the owner asked not to read the files now (2026-12-22).** The deal facts below come from a public daily
+copy of the chain's files at `over.org.il`, read before that request. Checking an original file is the first task for this chain in Step 0.
+
+| Fact | Value | Source |
+|---|---|---|
+| Legal name in the official list | כ.נ מחסני השוק בע"מ | Consumer Protection Authority list, gov.il, updated 22.12.2026 |
+| Portal | `laibcatalog.co.il`, the portal Victory uses. The list gives no user name | same list |
+| Chain id | `7290661400001` | `data/clubs.json` and the public copy |
+| Branches | 72 in PriceIL's list; 72 in the public copy with this month's card deals | `docs/CLUBS_DATA.md`; public copy, 2026-12-22 |
+| Sub-chains | 4 (`1` to `4`) | public copy |
+| Card deals | descriptions start with "W CARD": 40 product deals at branch 1, 34 at 268, 39 at 202 | public copy, 2026-12-22 |
+| Their club code | bare `2` at 70 branches; bare `1` at branches **97 and 202**, for the same deals | public copy, one deal checked at all 72 |
+| Code `1` at other branches | "15 % for employees" and deliveries to institutions. Not a customer club | public copy, branches 1 and 268 |
+| Reward types seen in card deals | 3 and 10, both read by `parse.ts`. Two deals checked | public copy |
+| Limits | some deals carry `RedemptionLimit`; the blueberry deal says "limited to 2" only in its text | public copy |
+| Customer club | joining on the site is free, from age 18; points and coupons. The club's terms mention ₪30 in a branch | chain's site `m-shuk.net` |
+| Card | WINCARD, a credit card issued with max. It also serves as the club's card | chain's site |
+
+**Who gets the card deals (not verified):** probably WINCARD holders only. The name fits, and in the 2014 regulations' promotion file the value 2
+means "the chain's credit card", 1 "club", 3 "other" and 0 "none". The chain does not say so in what was read (R39).
+
+### 1.9 [REV5] Osher Ad: apparently no club, public promotions only
+
+- One original PromoFull (branch 026, 2026-12-13): all 776 promotions have `ClubID` 0. The public copy had no club deal at any branch.
+  Its reward types were 10, 3 and 1, which `parse.ts` reads, and 3 item rows of type 6, which it skips.
+- The founder said in 2018 that there is no club (Calcalist), and Ice wrote the same on 2026-06-19.
+- **[REV6]** A further search on 2026-12-22 found no sign of a club in the chain's official Telegram channel or on coupon sites.
+- Against that: the site's policy, updated March 2023, mentions joining a customer club. No terms or sign-up page was found. The site blocked
+  the research browser. **Not verified:** a page there called "Hot Osherad" was never read, so it is unknown what it offers (R45).
+- **The law:** a large retailer must publish all promotions of every branch, and anyone may use the data freely. This covers club deals, so a
+  future club should show up in the same files. It does not make a chain have a club.
+- Its files are on the Cerberus portal (user `osherad`, no password, sub-chain `001`), the portal and the sub-chain that Rami Levy
+  uses. **[REV6]** This plan reads them for the promotions that are open to everyone.
 
 ---
 
@@ -247,7 +306,19 @@ step is its own branch, ends with `bash scripts/ci-local.sh` green, and waits fo
 6. Record publication times over 2 days for `PromoFull`, `PriceFull`, `Stores`, `Price` and `Promo`.
 7. **[NEW]** Time one search for `PromoFull<chain id>-` and note its size (R13). Note what the portal answers when a session has
    expired (R17).
-8. Write the findings as a new section of `docs/TRANSPARENCY_NOTES.md` with a go or no-go per chain.
+8. **[REV5] Machsanei HaShuk, original file first.** From the machine that already reads Victory's files, download the newest `Stores` file and one
+   `PromoFull` from 4 branches: 1, 268, **97 and 202**. Do points 3–6 for them, and check above all:
+   - does an original file open, and does the app's parser read it as it reads Victory's;
+   - are the "W CARD" deals there with code 2, and with code 1 only at 97 and 202;
+   - what else uses code 1 or 2;
+   - which card deals state a limit only in their text (R41);
+   - whether `PromotionID` repeats inside a file, as at Victory.
+9. **[REV6] Osher Ad.** Sign in as `osherad` from the machine that reads Rami Levy's files. Download the newest `Stores` file and one `PromoFull` from
+   3 branches, 026 among them. Do points 3–6 for them, and check above all:
+   - is every `ClubID` still 0. Any other value may mean a club, so it goes to the owner before Step 4;
+   - which reward types appear, and how many deals are skipped because of type 6;
+   - do the file names really use sub-chain `001`.
+10. Write the findings as a new section of `docs/TRANSPARENCY_NOTES.md` with a go or no-go per chain.
 
 **Done when:** every row of §4 marked "Step 0" has an answer, and each chain has a written go or no-go.
 
@@ -259,7 +330,9 @@ step is its own branch, ends with `bash scripts/ci-local.sh` green, and waits fo
    `adapters.ts`, because tests, `ingest.ts`, `compare/service.ts` and the scripts import them from there.
 3. Turn `RamiLevyAdapter` into `CerberusAdapter`, which takes a profile. **[FIXED]** Keep `RamiLevyAdapter` as a one-line subclass
    that passes Rami Levy's profile, so the existing tests run without edits.
-4. Read chain names from the registry in `transparency-stores.ts` and `transparency-impact.ts`, and build the usage text of
+4. **[REV5]** Turn `VictoryAdapter` into `LaibAdapter`, which takes a profile, in the same way. Its only chain-specific value is the chain id, in the
+   file list request and in the file address. Keep `VictoryAdapter` as a one-line subclass.
+5. Read chain names from the registry in `transparency-stores.ts` and `transparency-impact.ts`, and build the usage text of
    `prices-agreement.ts` and `prices-pin.ts` from its keys.
 
 **1b. Guards, as separate commits [NEW]**
@@ -268,7 +341,8 @@ step is its own branch, ends with `bash scripts/ci-local.sh` green, and waits fo
 2. **Retry only what failed:** let `TransparencyScheduler` and `PriceFileScheduler` repeat only the failed chains, or save the finished day per chain. Do this
    before any new chain is turned on.
 3. **Zero branches is not success:** log a warning and show it in the status when an enabled chain has no mapped branch.
-4. **One queue for the portal:** share one request queue among adapters on the same host, so three chains do not triple the load.
+4. **One queue for the portal:** share one request queue among adapters on the same host, so four chains do not multiply the load **[REV6]**. **[REV5]** The same
+   queue serves Victory and Machsanei HaShuk on their portal.
 
 **Tests**
 - 1a: the existing adapter, ingest, parser, store and script tests pass with no edits.
@@ -279,9 +353,9 @@ step is its own branch, ends with `bash scripts/ci-local.sh` green, and waits fo
 the same files.
 **Rollback:** revert the branch. There is no data change.
 
-### Step 2: Register the two chains, switched off
+### Step 2: Register the new chains, switched off
 
-1. Add the two profiles:
+1. Add the four profiles, two of them in this table:
 
    | | Yohananof | Tiv Taam |
    |---|---|---|
@@ -294,33 +368,52 @@ the same files.
 
    The key follows the app's own spelling: `data/chains.json` calls the chain "Yochananof" and its demo chain is `yochananof`. The
    portal's user name keeps the portal's spelling, `yohananof`. The two must not be mixed up.
-2. **[NEW]** In `data/clubs.json`, set `promo_on_top: false` for both chains and leave `has_club_data: false`.
+   **[REV5]** And the third profile, Machsanei HaShuk: `key` `machsanei_hashuk`, `chainId` `7290661400001`, `portal` `laib` with no user,
+   `nameWords` `מחסני השוק`, `priceDeltas` `none`, and the club-code hook of point 5.
+   **[REV6]** And the fourth profile, Osher Ad: `key` `osher_ad`, `chainId` `7290103152017`, `portal` `cerberus` with user `osherad`, `subChain`
+   **`001`**, `nameWords` `אושר עד`, `priceDeltas` `none`, no hooks. It uses the same `CerberusAdapter` as Rami Levy, so it needs no new
+   download code. The key equals the id of the demo chain, as with Yohananof.
+2. **[NEW]** In `data/clubs.json`, set `promo_on_top: false` for all four new chains and leave `has_club_data: false`.
+   **[REV6]** For Osher Ad `has_club_data` stays `false` for good, with no `clubs` entry. The two flags are independent, so public promotions work
+   without a club. Also add a new optional flag, `no_club: true`, for Osher Ad only. It tells "has no club" apart from "we have no
+   data", which the club screen needs (Step 4, point 7).
 3. Leave all env defaults unchanged. Update only the lists of allowed keys in `env.ts` comments, `.env.example` and `README.md`.
-4. **[NEW]** Extend the allowed-accounts line in `docs/CONTRIBUTING.md`, and add a `docs/DECISIONS.md` entry for the two chains and the
+4. **[NEW]** Extend the allowed-accounts line in `docs/CONTRIBUTING.md`, and add a `docs/DECISIONS.md` entry for the new chains and the
    key spelling.
+5. **[REV5] Club code at two branches.** Give the profile an optional hook, `normalizeClub(promotion, fileStoreId)`. For Machsanei HaShuk it
+   turns code 1 into 2 only when the branch is 97 or 202 **and** the description contains "W CARD" or "WCARD". Every other code 1 stays as it is,
+   and is never offered as a club. Drop the hook if Step 0 shows that it is not needed.
 
 **Tests**
 - Sign-in sends the right user per chain, and the search is `<Kind><chain id>-000-<store>`.
+- **[REV6]** For Osher Ad the user is `osherad` and the search is `<Kind>7290103152017-001-<store>`. Rami Levy, with the same portal and
+  sub-chain, never gets Osher Ad's files, and the other way round.
+- **[REV6]** `clubs.json` is rejected when a chain has both `no_club: true` and `has_club_data: true` or a `clubs` entry.
 - The newest file per branch is chosen, and one chain's files are never taken for another's.
 - The test that lists the hourly chains is updated only if Step 0 shows hourly files.
+- **[REV5]** The file list request carries the right chain id for Victory and for Machsanei HaShuk, with no sign-in.
+- **[REV5]** The hook: a card deal with code 1 at branch 202 becomes 2; an employee deal with code 1 at branch 202 and at branch 1 does not.
 
 **Done when:** with default settings, the API's behaviour and `/v1/health` are identical to before.
 **Rollback:** nothing to undo while the env is unchanged.
 
 ### Step 3: Store mapping
 
-1. **[FIXED]** Run `pnpm --filter @grocery/api transparency:stores --db <copy of the database> --dir <folder>`. Put only the two new
+1. **[FIXED]** Run `pnpm --filter @grocery/api transparency:stores --db <copy of the database> --dir <folder>`. Put only the four new
    chains' Stores files in the folder, so the script keeps the four existing chains as they are.
 2. Expect more manual pairs for Yohananof than for other chains, because addresses are the fallback and about half are missing (§1.5).
 3. **[NEW]** Do not map pick-up and picking sites to ordinary branches (R20).
 4. **[NEW]** Check by hand names that look alike: Yohananof's נתיבות and נתיבות מנהטן, its two אור יהודה branches, אחד העם and
    ת"א - אחד העם, and Tiv Taam's two בן יהודה branches.
-5. Add both chains to `SPIKE_RATE` in `stores.test.ts` with the agreed rate. **[FIXED]** Aim for at least 90 % of PriceIL's branches,
+5. **[REV5]** Map Machsanei HaShuk's 72 branches. Check that branches 97 and 202 are paired with certainty, because their club code depends on
+   the branch number, and that numbers do not repeat between its 4 sub-chains: the app drops the sub-chain from the file name.
+6. **[REV6]** Map Osher Ad's 24 branches. With so few, check every pair by hand and write a reason for each branch left out.
+7. Add the four chains to `SPIKE_RATE` in `stores.test.ts` with the agreed rate. **[FIXED]** Aim for at least 90 % of PriceIL's branches,
    because check C2 requires 90 % in the compared areas.
-6. Commit the updated `data/transparency-stores.json`.
+8. Commit the updated `data/transparency-stores.json`.
 
 **Done when:** the match rate is at or above the agreed value, every unmatched branch has a written reason, and the diff of the file
-touches only the two new chains (and the date).
+touches only the four new chains (and the date).
 **Rollback:** revert the JSON file. The pairs are only read for chains that are enabled.
 
 ### Step 4: Promotions and club prices
@@ -328,27 +421,48 @@ touches only the two new chains (and the date).
 1. **Fixtures and parser tests.** **[FIXED]** Add `promofull-yochananof.xml` and `promofull-tiv-taam.xml` in the style of the existing
    ones: snippets of real promotions with replaced barcodes. Cover per chain:
    - a public deal, a club deal with the chain's label, a coupon, and a multi-group promotion;
-   - for Tiv Taam, also an empty reward type and type 6, both skipped and counted.
-2. **Dry run.** Set `TRANSPARENCY_CHAINS=shufersal,rami_levy,carrefour,victory,yochananof,tiv_taam` on a test instance, with
+   - for Tiv Taam, also an empty reward type and type 6, both skipped and counted;
+   - **[REV5]** `promofull-machsanei-hashuk.xml`: a public deal, a card deal with code 2, a card deal with code 1 from branch 202, an employee deal
+     with code 1, and a limit that appears only in the text;
+   - **[REV6]** `promofull-osher-ad.xml`: public deals of reward types 10, 3 and 1, a type 6 deal that is skipped and counted, and one made-up deal
+     with code 1, which must not change any price.
+2. **Dry run.** Set `TRANSPARENCY_CHAINS=shufersal,rami_levy,carrefour,victory,yochananof,tiv_taam,machsanei_hashuk,osher_ad` on a test instance, with
    `promo_on_top` still `false`. Let the daily job run unattended for 3 days, as Phase 10 did.
 3. **Double-discount check**, by the method of `TRANSPARENCY_NOTES.md` §6. **[FIXED]** Aim for at least 15 promoted items per chain for
    which PriceIL has a price, at a branch that Step 3 mapped with certainty. This uses a few PriceIL requests from the free quota, so
    it needs the owner's go.
-4. **Turn public promotions on:** set `promo_on_top: true` per chain, only if its check passed.
+4. **Turn public promotions on:** set `promo_on_top: true` per chain, only if its check passed. **[REV6]** For Osher Ad this is the last switch: there is
+   no club to turn on.
 5. **Turn clubs on:** set `has_club_data: true` with a `clubs` entry of code `1`, only after the club's identity is settled (R1–R3).
+   **[REV5]** For Machsanei HaShuk the entry has code `2` only, after R39 is settled. Working name: "כרטיס האשראי של מחסני השוק (WINCARD)". The free
+   points club is not offered, because no price for it was found.
 6. **Measure:** run `pnpm --filter @grocery/api transparency:impact` with the 9 eval baskets for one branch per chain. **[NEW]** Add one
-   small club basket per chain to `data/eval-club-check.json`, as the other four have.
+   small club basket per chain to `data/eval-club-check.json`, as the other four have. **[REV6]** Osher Ad gets no club basket.
+7. **[REV6] The club screen for a chain that has promotions and no club.** Today both apps would show "אושר עד — אין נתוני מועדון לרשת זו", which
+   sounds like missing data. Show instead: **"אושר עד — אין מועדון. המבצעים פתוחים לכולם"**, with no tick box.
+   - `ChainClubSchema` in `packages/shared/src/schemas/catalog.ts` gets two optional fields, filled by `ClubCatalog.chains()` and `forChains()`:
+     `noClub`, from `no_club`, and `publicDeals`, true while the chain's promotions are applied. Older apps keep the old text.
+   - Web: `Settings.tsx`, the list `chainsWithoutData`. Mobile: `app/clubs.tsx`, the list `withoutData`.
+   - Show the full text only while `publicDeals` is true. Before `promo_on_top` is on, or after a failed run, show only "אין מועדון".
+   - The note "לרשתות שבאזור אין נתוני מועדון במקור המחירים" (`ResultsScreen.tsx`, `logic/results.ts`) needs a second wording for an area where every chain has no
+     club: "לרשתות שבאזור אין מועדון, ולכן המועדונים שבחרתם לא השפיעו על המחירים".
 
-**Done when**, on 3 days in a row, `/v1/health` shows for both chains:
+**Done when**, on 3 days in a row, `/v1/health` shows for all four new chains:
 - `lastRun.ok: true` and `current: true`;
 - **[NEW]** `stores` above 0 and equal to `stored + unchanged`, allowing a noted single failure;
 - **[NEW]** `kept` near the Step 0 numbers, and no skip reason that jumped;
 - the four existing chains with the same results as before;
-- a non-member never gets a club price, checked with the club basket.
+- a non-member never gets a club price, checked with the club basket;
+- **[REV5]** at Machsanei HaShuk, someone who ticked the card gets the same deal at branch 1 and at branch 202, and nobody gets an employee deal;
+- **[REV6]** at Osher Ad, everyone gets the public deals, ticking any club changes no price there, `/v1/clubs` offers no Osher Ad club, and both club
+  screens show the new text;
+- **[REV6]** a promotion of Osher Ad with a `ClubID` other than 0 is not applied, and is reported as a warning in the log and the status (R45).
 
 **Rollback:** the first three lines of the rollback table.
 
 ### Step 5: Regular prices from the files, in shadow only
+
+**[REV5]** For Yohananof and Tiv Taam only. Machsanei HaShuk and Osher Ad **[REV6]** keep PriceIL's regular prices; their price files are not part of this plan.
 
 1. **[NEW]** Fix the short codes: pad `ItemType` 0 codes of 1–3 digits to 4 digits with leading zeros, in Yohananof's `normalizeItem`.
    Apply the same rule to promotion items in `parse.ts`, which has no such hook today, so both sides use the same code. Decide from
@@ -365,52 +479,63 @@ touches only the two new chains (and the date).
 among them.
 **Rollback:** remove the keys from `PRICE_FILES_CHAINS`. Shadow never changes what users see.
 
-### Step 6: Remove every chain without club support [NEW]
+### Step 6: Remove the chains without club support [NEW]
 
 Goal, set by the owner: chains whose club prices the app does not support appear nowhere, not in search, not in results, not in the API.
+**[REV6]** Osher Ad is the one exception, by the owner's decision of 2026-12-22: it has no club, and stays with its public promotions.
 
-**What stays:** Shufersal, Rami Levy, Carrefour, Victory, Yohananof and Tiv Taam.
+**What stays (8):**
+- with club support **[REV5]**: Shufersal, Rami Levy, Carrefour, Victory, Yohananof, Tiv Taam and Machsanei HaShuk;
+- with public promotions and no club **[REV6]**: Osher Ad, as it is after Step 4.
 
-**When:** after Step 4 is finished for both new chains. Earlier, their `has_club_data` is still `false`.
+**What goes:** the other 23 chains.
 
-**6a. One list of supported chains**
-1. A chain is supported when it has a profile in `chains.ts` (Step 1). Do not use the `clubData` value from the API: it turns `false`
-   after a failed run, and a supported chain would disappear for a day.
-2. Add a setting `CHAIN_SCOPE` with `all` or `supported`. Start with `all`, switch in Step 9. It is the rollback, and it is removed
+**When:** after Step 4 is finished for all four new chains, so the before and after comparison shows the removal alone.
+
+**6a. One explicit list of the chains that stay**
+1. **[REV6]** The rule is simple: a chain stays when it has a profile in `chains.ts` (Step 1). That is exactly the 8 chains, so no second list is needed.
+2. A chain with no profile is not accepted in `TRANSPARENCY_CHAINS`, and does not appear anywhere.
+3. Do not filter by `clubData` from the API or by `has_club_data`. The first turns `false` after a failed run, so a chain would disappear
+   for a day. Both would remove Osher Ad, which stays.
+4. Add a setting `CHAIN_SCOPE` with `all` or `selected`. Start with `all`, switch in Step 9. It is the rollback, and it is removed
    once the release has proved itself (R35).
 
 **6b. Where to change the code**
 
 | Place | Change |
 |---|---|
-| `providers/priceil/priceil-provider.ts`, `fetchSnapshot` | with `supported`, return only supported chains and stores. Filter **after** `CityResolver` has read all stores |
+| `providers/priceil/priceil-provider.ts`, `fetchSnapshot` | with `selected`, return only the chains that stay and their stores. Filter **after** `CityResolver` has read all stores |
 | `sync/store-sync.ts` | raise `STORE_SYNC_LOGIC_VERSION`, and also re-sync when the scope changes, so the next start prunes the other stores |
 | `repos/stores.ts` | also apply the scope when reading (`near`, `unlocatedOfChains`, `chainsWithStores`, `coverage`, `allStores`, the counts). This covers an API with store sync off and the time before the first sync |
-| `data/clubs.json` | from 31 entries to 6 |
-| `data/chains.json` | from 31 real entries to 6 (colours, names, aliases) |
+| `data/clubs.json` | from 31 entries to 8. Osher Ad has `has_club_data: false` and `no_club: true` **[REV6]** |
+| `data/chains.json` | from 31 real entries to 8 (colours, names, aliases) |
 | `priceil-provider.ts`, `KNOWN_CHAIN_NAMES`, `KNOWN_STORE_ADDRESSES` | delete the entries of removed chains: Hazi Hinam and H. Cohen |
-| `providers/mock/mock-provider.ts` | the demo chains Osher Ad and Mega: see R32 |
+| `providers/mock/mock-provider.ts` | no change needed: the demo keeps its own made-up chains, Osher Ad included. For Mega, see R32 |
 | a database cleanup | delete `price_cache` and `fetch_jobs` rows of stores that no longer exist, after a backup |
 
 **6c. What has to follow in the API and the apps.** These read the `stores` table, so they need a test, not new filtering:
 - `POST /v1/baskets/compare` and `GET /v1/compare/stream`: stores, `meta.clubs.chains`, stores with no known location, and the "nearest
   store" and city list shown when nothing is in range;
 - `GET /v1/stores/near`, `GET /v1/clubs`, `POST /v1/areas/prepare`, and the store counts in `/v1/health` and `/v1/status`;
-- the background price refresh, which then spends PriceIL's free quota on supported chains only;
-- the clubs screens' list "chains without club data". Keep it: a supported chain shows there after a failed daily run.
+- the background price refresh, which then spends PriceIL's free quota on the 8 chains only;
+- the clubs screens' list "chains without club data". Keep it: it holds Osher Ad, with the text of Step 4, and also
+  a chain with club support after a failed daily run.
 
-**6d. Tests to update:** `chains.test.ts` (expects 37 chains and names Osher Ad, Hazi Hinam, Machsanei HaShuk and Keshet Teamim), the
+**6d. Tests to update:** `chains.test.ts` (expects 37 chains, which become 14: 8 real
+and 6 demo; its list of major chains loses Hazi Hinam and Keshet Teamim, while Machsanei HaShuk and Osher Ad stay), the
 PriceIL provider and city tests that count chains or stores, the demo club tests, and the browser tests that expect a chain without
 club data.
 
 **New tests**
-- With `supported`, a PriceIL list of all 31 chains gives stores of the 6 only, and the same cities for those stores as with `all`.
+- With `selected`, a PriceIL list of all 31 chains gives stores of the 8 only, and the same cities for those stores as with `all`.
 - Each endpoint in 6c returns no removed chain id, also on an old database with store sync off.
-- A supported chain whose daily run failed still appears, with regular prices.
-- Going from `all` to `supported` and back restores the same stores and positions.
+- **[REV5]** Machsanei HaShuk appears in results, near-by stores and the clubs endpoint with its promotions and card club, as after Step 4.
+- **[REV6]** Osher Ad appears there with its public promotions, a current promotion state, `clubData: false` and `noClub: true`, as after Step 4.
+- A chain with club support whose daily run failed still appears, with regular prices.
+- Going from `all` to `selected` and back restores the same stores and positions.
 
-**Done when:** on a copy of the real database, no response of any endpoint contains one of the 25 chain ids; the four existing chains
-give the same prices as before for the 9 eval baskets; and a table shows, for the four popular-basket areas, how many stores are left.
+**Done when:** on a copy of the real database, no response of any endpoint contains one of the 23 removed chain ids; every chain
+that stays gives the same prices as before the step for the 9 eval baskets; and a table shows, for the four popular-basket areas, how many stores are left.
 **Rollback:** `CHAIN_SCOPE=all` and a store sync. Keep the removed entries of the two JSON files in git history; no copy in the code.
 
 ### Step 7: Find and delete dead code [NEW]
@@ -468,25 +593,25 @@ written in the step that creates them, as Steps 0 and 2 say; this step makes sur
    |---|---|
    | `docs/README.md` (index) | a line for this design note, and one for `ADDING_A_CHAIN.md` if it is written (R24) |
    | `docs/STATUS.md` | "Last updated", versions, the branch table, the queue, what waits on the owner |
-   | `docs/TRANSPARENCY_NOTES.md` | both chains: portal, file format, club codes, the double-discount result, 3-day run, impact |
+   | `docs/TRANSPARENCY_NOTES.md` | the four new chains: portal, file format, club codes, the double-discount result, 3-day run, impact |
    | `docs/CLUBS_DATA.md` | the table of chains that are read, the club names, and the per-chain "club data" column |
    | `README.md` | supported chains, settings, data sources and the feature table |
-   | `docs/DECISIONS.md` | one entry each for the chain key, the class-per-portal design, the short-code fix and the order of the chains |
+   | `docs/DECISIONS.md` | one entry each for the chain key, the class-per-portal design, the short-code fix, the order of the chains, and the list of chains that stay, with the owner's rule that each has a club and the exception for Osher Ad (public promotions, no club) **[REV6]**; and the club-code rule for branches 97 and 202 **[REV5]** |
    | `docs/RUNBOOK.md` | the daily job's chains, the dry run, the rollback table of this plan, re-running the store mapping |
-   | `docs/ARCHITECTURE.md`, `docs/TECHNICAL.md` | the chain registry and the Cerberus adapter, wherever adapters or settings are described |
+   | `docs/ARCHITECTURE.md`, `docs/TECHNICAL.md` | the chain registry and the Cerberus and Laib adapters, wherever adapters or settings are described |
    | `docs/PHASE11_LAYER1_DESIGN.md` | a note that two chains joined, with their price-file results; the design text stays |
    | `docs/GLOSSARY.md` | the "Portal" entry, which lists the chains; add "Cerberus" and "sub-chain" if missing |
    | `docs/WORK_PLAN.md` | this work as Phase 13 |
    | `docs/BACKLOG.md` | what was left out: more chains (R23), "second at X %" deals (R4), the produce map (R28) |
    | `docs/CONTRIBUTING.md` | the allowed public portal accounts, if Step 2 did not already do it |
-   | `README.md`, `docs/TECHNICAL.md`, `docs/API.md`, `docs/BRAND_ASSETS.md`, `docs/CLUBS_DATA.md` | which chains the app covers after Step 6: the 31- and 37-chain texts and the number of branches; `CHAIN_SCOPE` |
+   | `README.md`, `docs/TECHNICAL.md`, `docs/API.md`, `docs/BRAND_ASSETS.md`, `docs/CLUBS_DATA.md` | which chains the app covers after Step 6: the 31- and 37-chain texts and the number of branches; that Osher Ad has public promotions and no club; `CHAIN_SCOPE` |
    | `docs/CONTRIBUTING.md` | the dead-code check as part of the merge checks |
    | `CHANGELOG.md` | the release entry, with the removed chains named |
 
 3. **Check, do not assume.** Search all Markdown files for the four old chain names, for "four chains" and for "private". Every hit is
    updated, or left on purpose because it is history. `docs/history/` and dated measurements are not rewritten.
-4. Update `docs/openapi.json` and `docs/API.md` only if a response changed. This plan does not expect that, apart from the status
-   warning in Step 1.
+4. Update `docs/openapi.json` and `docs/API.md` only if a response changed. This plan expects two changes: the status
+   warning in Step 1, and the optional `noClub` and `publicDeals` in `GET /v1/clubs` and in `meta.clubs.chains` of a comparison (Step 4) **[REV6]**.
 5. Mark this note as implemented, with what differed from the plan.
 
 **Done when:** the search in point 3 has no unexplained hit, every link in the changed files opens, and
@@ -498,12 +623,15 @@ written in the step that creates them, as Steps 0 and 2 say; this step makes sur
 1. **[NEW]** Fix the Docker image first: copy `transparency-stores.json` and `eval-baskets.json` into `config/`, set
    `TRANSPARENCY_STORES_FILE` and `PRICE_FILES_EVAL_FILE` in the Dockerfile and in `docker-compose.yml`, and add a CI check that the
    container finds the mapping. This matters only if production runs in Docker, and it affects the four existing chains too.
-2. Check the clubs screen in the web and mobile apps: both new clubs appear with the right names, and ticking one changes a price.
+2. Check the clubs screen in the web and mobile apps: all three new clubs appear with the right names, and ticking one changes a price.
+   **[REV6]** Osher Ad appears with "אין מועדון. המבצעים פתוחים לכולם", and its promotions show in the results.
 3. Back up the database, then release in this order, with a day between them:
    - Tiv Taam or Yohananof alone, public promotions only;
    - that chain's club;
    - the second chain, the same way;
-   - **[NEW]** last and on its own, `CHAIN_SCOPE=supported`, so its effect on results can be told apart from the new chains.
+   - **[REV5]** Machsanei HaShuk, the same way: public promotions, then the card;
+   - **[REV6]** Osher Ad, public promotions only. It does not depend on any club question, so it can also go first;
+   - **[NEW]** last and on its own, `CHAIN_SCOPE=selected`, so its effect on results can be told apart from the new chains.
 4. Change the defaults in `env.ts` only after a week in production without a failed day.
 
 ---
@@ -527,7 +655,7 @@ right, and half of it already exists.
 | Layer | Approach | Why |
 |---|---|---|
 | Content parsing | One shared parser, no subclasses | the differences between chains are values, not behaviour |
-| Portal access | Inheritance: `BaseAdapter` → `ShufersalAdapter`, `CarrefourAdapter`, `VictoryAdapter` (Laib catalog), `CerberusAdapter` | portals behave differently |
+| Portal access | Inheritance: `BaseAdapter` → `ShufersalAdapter`, `CarrefourAdapter`, `LaibAdapter` (Victory, Machsanei HaShuk), `CerberusAdapter` | portals behave differently |
 | Chain numbers | One `ChainProfile` object per chain | a new chain is one object |
 | A real quirk of one chain | An optional hook on the profile | only code that differs is written |
 
@@ -547,6 +675,7 @@ interface ChainProfile {
     | { type: 'shufersal' | 'carrefour' | 'laib' };
   priceDeltas: 'none' | 'hourly';
   normalizeItem?: (item: PriceRecord) => PriceRecord;
+  normalizeClub?: (promo: RawPromotion, fileStoreId: string) => string;   // [REV5] Machsanei HaShuk, branches 97 and 202
 }
 ```
 
@@ -558,8 +687,8 @@ or a mounted file.
 
 ### Sub-chain 000 vs 001
 
-- Rami Levy's files are named `…-001-<store>-…`. Both new chains use `…-000-<store>-…`.
-- Reusing `RamiLevyAdapter` with only a new user name would find no files, fail the chain, and trigger the hourly repeat for all
+- Rami Levy's files are named `…-001-<store>-…`. So do Osher Ad's **[REV6]**. Yohananof and Tiv Taam use `…-000-<store>-…`.
+- For those two, reusing `RamiLevyAdapter` with only a new user name would find no files, fail the chain, and trigger the hourly repeat for all
   chains (§1.4).
 - **[NEW]** Never take the sub-chain from the Stores file. Public copies of both lists say `001` while the file names say `000` (§1.5).
 - **Option:** search by `<Kind><chain id>-` once per kind and filter branches locally. That removes the difference altogether. Choose
@@ -574,10 +703,10 @@ or a mounted file.
 | # | Item | Why it is not certain | Recommendation and how to verify |
 |---|---|---|---|
 | R1 | Tiv Taam's club code | Two public samples agree on code 1 (§1.5). No raw file was opened here. | Treat as likely. Confirm on 3 branches. Step 0 |
-| R2 | What Yohananof's code 1 is | The file calls it "מועדון עובדים" (employees' club), yet the deals read as customer-club deals. Three branches show the same label. A web search on 2026-12-22 found no official club terms. | Ask at a branch or read the club's terms by hand. If it is for employees only, do not offer it. Otherwise show a name like "מועדון הלקוחות של יוחננוף". Step 4 |
+| R2 | What Yohananof's code 1 is | The file calls it "מועדון עובדים" (employees' club), yet the deals read as customer-club deals. Three branches show the same label. A web search on 2026-12-22 found no official club terms. | Ask at a branch or read the club's terms by hand. If it is for employees only, do not offer it. Otherwise show a name like "מועדון הלקוחות של יוחננוף". Step 4. **[REV5]** The 2014 regulations define code 1 as "club" and leave employee deals out of the file, which supports a customer club. It is no proof: Machsanei HaShuk does publish employee deals under code 1. |
 | R3 | Tiv Taam's club name | The file says "המועדון החדש". Press reports say TivClub, with 3 % back in TivCoins. | Use the name members see, after checking the club's terms by hand. Do not model the 3 % back; it is not a shelf price. Step 4 |
 | R4 | Promotions the app cannot use | Yohananof loses 8 % of promotions, known in detail (§1.3). For Tiv Taam most item rows have no reward type, and the lost club deals were not counted. | Keep skipping and counting, never guess. If many real "second at X %" deals are lost, plan support for them as separate work. Step 0 |
-| R9 | Is PriceIL's price the regular one? | Not checked for either chain. | `promo_on_top` stays `false` until the check passes. Step 4 |
+| R9 | Is PriceIL's price the regular one? | Not checked for any of the four new chains. | `promo_on_top` stays `false` until the check passes. Step 4 |
 | R15 **[NEW]** | Personal offers that are not marked as coupons | The public Tiv Taam report shows "הנחה DM 10%" and "קופון 25 ש"ח הנחה אלטמן" with the coupon flag off. | List kept promotions whose text contains "קופון", "DM" or "אישי". If any would change a price, add a skip rule. Step 0 |
 | R16 **[NEW]** | Small branches and check F1 | If branch 015 (7,235 items) has the same 75 short codes, it passes only 98.96 % and its price file is rejected. | Do the short-code fix before shadow mode and test it on branch 015. Step 5 |
 | R17 **[NEW]** | What the portal sends when a session expires | The code assumes 20 minutes. The portal's real limit is unknown. | Observe it once. Then sign in again and retry once when the answer is not a file. Steps 0–1 |
@@ -589,7 +718,7 @@ or a mounted file.
 | R5 **[FIXED]** | Does a download need an Israeli address? | The machine of the Phase 10 run already downloads Rami Levy's files from this portal, so it is not a question there. It is open for any other host. | Test one download from the real production host. Step 0 |
 | R7 | Are `Price` files really hourly? | They were seen in the list. Regularity was not checked. | Decide `priceDeltas` from 2 days of file times. Step 0 |
 | R13 | One search per kind instead of per branch | Response size and speed are unknown. | Measure. Choose it if the answer stays under about 2 seconds. Step 0 |
-| R18 **[NEW]** | Load on the shared portal | No rate limit is published (`TRANSPARENCY_NOTES.md` §1). Three chains would triple today's parallel use. | One request at a time per portal, one sign-in per chain and run, and a pause after an HTTP 429 or 503. Step 1 |
+| R18 **[NEW]** | Load on the shared portal | No rate limit is published (`TRANSPARENCY_NOTES.md` §1). Four chains would mean four times today's parallel use **[REV6]**. | One request at a time per portal, one sign-in per chain and run, and a pause after an HTTP 429 or 503. Step 1 |
 | R19 **[NEW]** | Noticing quiet failures | Counters exist per run, but nothing compares them with the day before. | Warn when a chain has 0 branches, when `kept` drops by more than half, when one skip reason doubles, or when a club label never seen before appears. Step 4 |
 | R21 **[NEW]** | New and closed branches | The daily job never reads the Stores files. The mapping changes only when someone runs the script. | Re-run it monthly, or have the app compare the Stores file weekly and report new branch numbers. After release |
 | R22 **[NEW]** | Few or no compared branches | The app reads only branches inside areas users compared or the four popular-basket areas. A chain may have none there. | Before the 3-day run, compare once near a mapped branch of each chain. Step 4 |
@@ -610,21 +739,30 @@ or a mounted file.
 |---|---|---|---|
 | R11 **[FIXED]** | Which chain first | Yohananof: about 1,300 usable promotions but only 13 club deals. Tiv Taam: a majority of club deals, but no raw file opened and more unusable rows. | For a low-risk start, Yohananof's public promotions first. For club value, Tiv Taam first, after Step 0. The owner decides. |
 | R12 **[FIXED]** | Terms of the portal | The project already found that none of its four portals, this one included, restricts automated downloads or publishes a limit (`TRANSPARENCY_NOTES.md` §1). That check was for Rami Levy's use. | Look once more at each new account's pages for a notice after sign-in. Whether anything there needs legal advice is for the owner. Step 0 |
-| R23 **[NEW]** | More chains on this portal | The ministry list also shows Osher Ad (`osherad`), Keshet Teamim (`Keshet`), Stop Market (`Stop_Market`), Politzer (`politzer`) and Dor Alon (`doralon`). Four of them are already in `clubs.json`; Dor Alon is not. | Not in this plan. Afterwards each is one profile, one store mapping and one 3-day run. Step 6 removes them until then. Osher Ad looks like the natural next one. |
+| R23 **[NEW]** | More chains on this portal | The ministry list also shows Keshet Teamim (`Keshet`), Stop Market (`Stop_Market`), Politzer (`politzer`) and Dor Alon (`doralon`). The first three are already in `clubs.json`; Dor Alon is not. | Not in this plan. Afterwards each is one profile, one store mapping and one 3-day run. Step 6 removes them until then. Osher Ad is in this plan now **[REV6]**. |
 | R24 **[NEW]** | One checklist per chain | Adding a chain touches a registry, two JSON files, two tests and several documents. | Write `docs/ADDING_A_CHAIN.md` from Steps 2–4 while doing this work. |
 | R25 **[NEW]** | A test that keeps the registry complete | A chain could be added without fixtures, a match rate or a `promo_on_top` value. | One test over all profiles: unique key and chain id, a `clubs.json` entry with an explicit `promo_on_top`, a fixture and a match rate. Step 2 |
 | R26 **[NEW]** | A daily check against the live portal | Fixtures do not notice when the portal changes. | A manual script, kept out of CI, that signs in per Cerberus chain, lists one branch and parses one file. Step 1 |
 | R27 **[NEW]** | Reuse of public sample files | The Yohananof sample is published under CC BY 4.0. | Do not copy third-party files into the repository. Build fixtures from the chain's own files. Step 4 |
 | R28 **[NEW]** | Loose produce across chains | Internal codes differ between chains, so carrots at Yohananof cannot be compared with carrots elsewhere by code. The backlog already has a "produce map" item. | Keep it out of this plan and tell users nothing new about produce. |
 | R29 **[NEW]** | Users who ticked a club that is later turned off | Not tested here. | Test that a saved club of a disabled chain changes no price and causes no error. Step 4 |
-| R30 **[NEW]** | What users lose in Step 6 | 53 % of branches disappear, among them discount chains such as Osher Ad and Machsanei HaShuk. The real cheapest store near a user may no longer be shown. | Before switching, compare the 9 eval baskets in the four popular-basket areas with both scopes: how often does the cheapest store change, and by how much? Say in the app which chains are compared. Step 6 |
-| R31 **[NEW]** | A new chain that turns out to have no usable club | If Yohananof's code 1 is for employees only (R2), or Tiv Taam gets a no-go in Step 0, the rule of Step 6 would remove that chain too. | Recommendation: keep a chain whose public promotions are supported. The owner decides. Before Step 6 |
-| R32 **[NEW]** | Demo mode | The demo data has Osher Ad (no club) and Mega (a made-up club), and many tests use them to show a chain without club data. | Recommendation: remove Osher Ad from the demo, keep one clearly made-up chain without a club for the tests, and hide nothing else. Step 6 |
+| R30 **[NEW]** | What users lose in Step 6 | 48 % of branches disappear. The discount chains Machsanei HaShuk and Osher Ad stay, which lowers the risk, but the real cheapest store near a user may still be one that was removed. | Before switching, compare the 9 eval baskets in the four popular-basket areas with both scopes: how often does the cheapest store change, and by how much? Say in the app which chains are compared. Step 6 |
+| R31 **[NEW]** | A new chain that turns out to have no usable club | If Yohananof's code 1 is for employees only (R2), or Tiv Taam gets a no-go in Step 0, it would be another chain without club support. The list in Step 6 is explicit, so nothing is removed by itself. | **[REV5]** Such a chain would not meet the owner's wish that every chain that stays has a club. Bring it to the owner with the Step 0 findings. It could stay with public promotions only, like Osher Ad. Before Step 6 |
+| R32 **[NEW]** | Demo mode | Demo Osher Ad can remain as the demo's chain without a club, which now matches the real one. Mega exists only in the demo, with a made-up club. | Recommendation: leave the demo as it is. Its data is labelled as made up, and the tests depend on it. Step 6 |
 | R33 **[NEW]** | Parked Phase 11 code | It is unused today but was written on purpose for comparing on file prices. | Recommendation: keep it and list it in the `knip` configuration with the reason. Delete it only if the owner drops that plan. Step 7 |
 | R34 **[NEW]** | Endpoints no app calls | The repository is public now, so someone else could use them. That was not checked. | Recommendation: remove them in a release that says so in the changelog, or keep them on purpose. Step 7 |
 | R35 **[NEW]** | How long `CHAIN_SCOPE` stays | A switch that nobody uses becomes dead code itself. | Remove it, and the `all` path, after two weeks in production with no return to `all`. |
 | R36 **[NEW]** | Fewer stores to compare with | A borrowed price is checked against at least 2 other stores' own prices (`dropImplausibleBorrowed`). With fewer stores the check is skipped more often. | Count skipped checks with both scopes. If they rise, also compare with the chain's own file price. Step 6 |
 | R37 **[NEW]** | Products sold only at removed chains | Search still finds them, and the comparison then has no store for them. | Measure how often this happens. If often, mark such a product as unavailable instead of hiding it. Step 6 |
+| R38 **[NEW]** | Comparing chains with and without promotions | **[REV6]** Settled by the decision on Osher Ad: after Step 4 all 8 chains have promotions. Until its promotions are on, or after a failed run, a chain is compared by regular price and can look dearer than it is. | Turn Osher Ad's promotions on before Step 6 goes live. For a failed run the badge "מבצעים לא עדכניים" already exists on the web; the mobile app does not show it (§1.7). Step 9 |
+| R39 **[REV5]** | Who gets Machsanei HaShuk's "W CARD" deals | Probably only holders of the WINCARD credit card. This rests on the name and on the meaning of code 2 in the regulations (§1.8). The chain's pages that were read do not say it. | Read the card's terms or ask at a branch. Until then do not turn the club on. If free-club members get them too, change the club's name. Step 4 |
+| R40 **[REV5]** | Branches 97 and 202 | They mark the same card deals with code 1, which elsewhere means employee deals. It may be a mistake that the chain corrects, or that spreads to other branches. | The hook of Step 2 is narrow on purpose. Report any "W CARD" deal whose code is not 2 after the hook, so a new branch is noticed. Steps 0 and 4 |
+| R41 **[REV5]** | Limits written only in the text | A deal that says "limited to 2" without `RedemptionLimit` would be applied to any quantity. | Count them in Step 0. If they matter, skip or cap such a deal by a tested rule for this chain, never by guessing. Step 4 |
+| R42 **[REV5]** | Machsanei HaShuk's portal from outside Israel | It did not answer the research browser. Others report the same from foreign servers. The machine that reads Victory's files already uses this portal. | Test from the real production host. Step 0 |
+| R43 **[REV5]** | The public copy may differ from the original | Everything in §1.8 about deals rests on it. | Compare it with the original files of Step 0 and correct §1.8. |
+| R44 **[REV5]** | Every chain that stays has a club | Settled today for 4 chains. Yohananof depends on R2, Tiv Taam on R1, Machsanei HaShuk on R39. Osher Ad apparently has none and stays by the owner's decision **[REV6]**. | Check the list again after Step 0, before Step 6 removes anything. |
+| R45 **[REV6]** | A club at Osher Ad after all | The evidence against a club is good but not complete: the site's 2023 policy mentions one, and the page "Hot Osherad" was never read. | Read that page by hand once. Warn when a `ClubID` other than 0 appears in its files. If a club is found, it needs a `clubs` entry, `has_club_data: true` and no `no_club`; the rest is in place. Steps 0 and 4 |
+| R46 **[REV6]** | Osher Ad's 24 branches and the compared areas | With few branches, the chain may have none in the areas the app reads (see R22), and one unmatched branch is already 4 %. | Compare once near a mapped branch before the 3-day run. Steps 3 and 4 |
 
 ## 5. Decisions that are the owner's
 
@@ -632,6 +770,9 @@ or a mounted file.
 2. Which chain goes first (R11).
 3. Whether Yohananof's code 1 is offered as a customer club (R2).
 4. The few PriceIL requests for the double-discount check (Step 4), and the agreement check (Step 5).
-5. Whether a new chain without a usable club still stays in the app (R31).
-6. Going live with 6 chains, after seeing the comparison of R30.
+5. What to do with a new chain that turns out to have no usable club (R31, R44).
+6. Going live with 8 chains, after seeing the comparison of R30.
 7. The API endpoints that no app calls, and the parked Phase 11 code (R33, R34).
+8. **[REV6]** Closed: the "no promotion data" note is not needed once Osher Ad has promotions (R38).
+9. **[REV6]** Closed on 2026-12-22: Osher Ad stays, with the promotions that are open to everyone and no club.
+10. **[REV5]** The name shown for Machsanei HaShuk's club, after R39.
